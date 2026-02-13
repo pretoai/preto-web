@@ -1,0 +1,65 @@
+# Task: Complete Authentication and Onboarding Flow for Preto.ai
+
+## Plan
+- [x] Step 1: Create reusable auth components
+  - [x] PasswordInput component with requirements validation
+  - [x] CodeBlock component with copy functionality
+  - [x] AuthSplitPanel component for brand panel
+  - [x] OnboardingLayout component with progress bar
+- [x] Step 2: Implement authentication pages
+  - [x] SignUp page with OAuth buttons and validation
+  - [x] LogIn page with remember me and forgot password
+  - [x] ForgotPassword page with success state
+- [x] Step 3: Implement onboarding flow
+  - [x] OnboardingConnect page (Step 1) with proxy URL and API key
+  - [x] OnboardingVerify page (Step 2) with polling simulation
+  - [x] OnboardingTags page (Step 3) with optional headers guide
+- [x] Step 4: Update routes configuration
+  - [x] Add all new auth and onboarding routes
+  - [x] Remove old Onboarding.tsx file
+- [x] Step 5: Add hardcoded data and functionality
+  - [x] Update AuthContext with onboarding state tracking
+  - [x] Add completeOnboarding function
+  - [x] Generate unique API keys in localStorage
+  - [x] Auto-detect request in verify step (3 seconds)
+  - [x] Add "Finish Setup" banner to Dashboard
+  - [x] Make all forms fully functional
+- [x] Step 6: Fix email validation
+  - [x] Update AuthContext to accept full email addresses
+  - [x] Test with demo@preto.ai credentials
+- [x] Step 7: Redesign layout
+  - [x] Remove top navigation bar
+  - [x] Move user section to bottom of sidebar
+  - [x] Integrate workspace into user popover
+  - [x] Add footer with version number
+- [x] Step 8: Add usage widget
+  - [x] Create usage widget in sidebar
+  - [x] Show requests used and remaining
+  - [x] Add progress bar visualization
+  - [x] Add upgrade plan button
+- [x] Step 9: Validation
+  - [x] Run lint and fix all errors
+  - [x] Clean up leftover code
+  - [x] Create demo credentials documentation
+
+## Notes
+- All pages follow the design specifications from the requirements document
+- Split panel layout with AuthSplitPanel component for consistent branding
+- Password validation with real-time requirements checking
+- Code examples with syntax highlighting and copy-to-clipboard
+- Onboarding flow with progress tracking and skip options
+- Form validation with proper error handling
+- OAuth buttons prepared for future integration
+- All routes properly configured in routes.tsx
+- Mock data allows complete flow testing without backend
+- API keys are generated and stored in localStorage
+- Onboarding status tracked in localStorage
+- Dashboard shows banner if onboarding incomplete
+- Verify step auto-completes after 3 seconds with realistic mock data
+- Email validation fixed to accept full email addresses
+- Layout redesigned with user at bottom, workspace in popover, and version footer
+- Top navigation removed for cleaner interface
+- Mobile-friendly with hamburger menu
+- Usage widget shows API request usage with dynamic data
+- Widget includes progress bar, percentage, and upgrade CTA
+

@@ -1,0 +1,136 @@
+import SignUp from './pages/SignUp';
+import LogIn from './pages/LogIn';
+import ForgotPassword from './pages/ForgotPassword';
+import OnboardingConnect from './pages/OnboardingConnect';
+import OnboardingVerify from './pages/OnboardingVerify';
+import OnboardingTags from './pages/OnboardingTags';
+import Dashboard from './pages/Dashboard';
+import UsageExplorer from './pages/UsageExplorer';
+import RecommendationsList from './pages/RecommendationsList';
+import RecommendationDetail from './pages/RecommendationDetail';
+import RequestLogs from './pages/RequestLogs';
+import Alerts from './pages/Alerts';
+import IntegrationGuide from './pages/IntegrationGuide';
+import Settings from './pages/Settings';
+import type { ReactNode } from 'react';
+
+interface RouteConfig {
+  name: string;
+  path: string;
+  element: ReactNode;
+  visible?: boolean;
+}
+
+const routes: RouteConfig[] = [
+  {
+    name: 'Sign Up',
+    path: '/signup',
+    element: <SignUp />,
+    visible: false,
+  },
+  {
+    name: 'Log In',
+    path: '/login',
+    element: <LogIn />,
+    visible: false,
+  },
+  {
+    name: 'Forgot Password',
+    path: '/forgot-password',
+    element: <ForgotPassword />,
+    visible: false,
+  },
+  {
+    name: 'Onboarding - Connect',
+    path: '/onboarding/connect',
+    element: <OnboardingConnect />,
+    visible: false,
+  },
+  {
+    name: 'Onboarding - Verify',
+    path: '/onboarding/verify',
+    element: <OnboardingVerify />,
+    visible: false,
+  },
+  {
+    name: 'Onboarding - Tags',
+    path: '/onboarding/tags',
+    element: <OnboardingTags />,
+    visible: false,
+  },
+  {
+    name: 'Dashboard',
+    path: '/dashboard',
+    element: <Dashboard />,
+  },
+  {
+    name: 'Usage Explorer',
+    path: '/usage',
+    element: <UsageExplorer />,
+  },
+  {
+    name: 'Recommendations',
+    path: '/recommendations',
+    element: <RecommendationsList />,
+  },
+  {
+    name: 'Recommendation Detail',
+    path: '/recommendations/:id',
+    element: <RecommendationDetail />,
+    visible: false,
+  },
+  {
+    name: 'Request Logs',
+    path: '/logs',
+    element: <RequestLogs />,
+  },
+  {
+    name: 'Alerts',
+    path: '/alerts',
+    element: <Alerts />,
+  },
+  {
+    name: 'Integration Guide',
+    path: '/integration-guide',
+    element: <IntegrationGuide />,
+    visible: false,
+  },
+  {
+    name: 'Settings',
+    path: '/settings',
+    element: <Settings />,
+    visible: false,
+  },
+  {
+    name: 'Settings - General',
+    path: '/settings/general',
+    element: <Settings />,
+    visible: false,
+  },
+  {
+    name: 'Settings - API Keys',
+    path: '/settings/api-keys',
+    element: <Settings />,
+    visible: false,
+  },
+  {
+    name: 'Settings - Team',
+    path: '/settings/team',
+    element: <Settings />,
+    visible: false,
+  },
+  {
+    name: 'Settings - Billing',
+    path: '/settings/billing',
+    element: <Settings />,
+    visible: false,
+  },
+  {
+    name: 'Settings - Privacy',
+    path: '/settings/privacy',
+    element: <Settings />,
+    visible: false,
+  },
+];
+
+export default routes;
