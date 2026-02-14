@@ -123,7 +123,26 @@ export async function getRequests(params: {
   end_date?: string;
   search?: string;
 }): Promise<PaginatedResponse<Request>> {
-  return http.get<PaginatedResponse<Request>>('/logs', { params });
+  const response = await http.get<{
+    logs: Request[];
+    total: number;
+    limit: number;
+    offset: number;
+  }>('/logs', { params });
+
+  // Transform backend response to frontend PaginatedResponse format
+  const limit = params.limit || 50;
+  const offset = params.offset || 0;
+  const page = Math.floor(offset / limit) + 1;
+  const total_pages = Math.ceil(response.total / limit);
+
+  return {
+    items: response.logs,
+    total: response.total,
+    page,
+    page_size: limit,
+    total_pages,
+  };
 }
 
 export async function getRequest(requestId: string): Promise<Request> {
@@ -188,35 +207,45 @@ export async function getUsageByModel(params: {
   start_date?: string;
   end_date?: string;
 }): Promise<UsageBreakdown[]> {
-  return http.get<UsageBreakdown[]>('/usage/by-model', { params });
+  const response = await http.get<{ trend: any[]; summary: any[] }>('/usage/by-model', { params });
+  // Return the summary array (which matches UsageBreakdown format)
+  return response.summary || [];
 }
 
 export async function getUsageByFeature(params: {
   start_date?: string;
   end_date?: string;
 }): Promise<UsageBreakdown[]> {
-  return http.get<UsageBreakdown[]>('/usage/by-feature', { params });
+  const response = await http.get<{ breakdown: any[] }>('/usage/by-feature', { params });
+  // Return the breakdown array
+  return response.breakdown || [];
 }
 
 export async function getUsageByUser(params: {
   start_date?: string;
   end_date?: string;
 }): Promise<UsageBreakdown[]> {
-  return http.get<UsageBreakdown[]>('/usage/by-user', { params });
+  const response = await http.get<{ users: any[] }>('/usage/by-user', { params });
+  // Return the users array
+  return response.users || [];
 }
 
 export async function getUsageByDay(params: {
   start_date?: string;
   end_date?: string;
 }): Promise<DailySpend[]> {
-  return http.get<DailySpend[]>('/usage/by-day', { params });
+  const response = await http.get<{ daily_usage: any[] }>('/usage/by-day', { params });
+  // Return the daily_usage array
+  return response.daily_usage || [];
 }
 
 export async function getUsageByHour(params: {
   start_date?: string;
   end_date?: string;
 }): Promise<any[]> {
-  return http.get<any[]>('/usage/by-hour', { params });
+  const response = await http.get<{ hourly_usage: any[]; insights: string[] }>('/usage/by-hour', { params });
+  // Return the hourly_usage array
+  return response.hourly_usage || [];
 }
 
 export async function exportUsageCSV(params: {
@@ -300,7 +329,26 @@ export async function getAlertHistory(params?: {
   offset?: number;
   limit?: number;
 }): Promise<PaginatedResponse<AlertHistory>> {
-  return http.get<PaginatedResponse<AlertHistory>>('/alerts/events', { params });
+  const response = await http.get<{
+    events: AlertHistory[];
+    total: number;
+    limit: number;
+    offset: number;
+  }>('/alerts/events', { params });
+
+  // Transform backend response to frontend PaginatedResponse format
+  const limit = params?.limit || 10;
+  const offset = params?.offset || 0;
+  const page = Math.floor(offset / limit) + 1;
+  const total_pages = Math.ceil(response.total / limit);
+
+  return {
+    items: response.events,
+    total: response.total,
+    page,
+    page_size: limit,
+    total_pages,
+  };
 }
 
 export async function acknowledgeAlert(eventId: string): Promise<void> {
