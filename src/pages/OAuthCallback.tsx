@@ -40,10 +40,16 @@ export default function OAuthCallback() {
         setError(result.error.message);
         setTimeout(() => navigate('/login'), 3000);
       } else {
-        // Success - redirect to stored location or dashboard
-        const redirectTo = localStorage.getItem('preto_login_redirect') || '/dashboard';
+        // Success - check onboarding status
+        const onboardingStatus = localStorage.getItem('onboarding_complete');
+        const isOnboardingComplete = onboardingStatus === 'true';
+
+        // Redirect to stored location or default based on onboarding status
+        const storedRedirect = localStorage.getItem('preto_login_redirect');
         localStorage.removeItem('preto_login_redirect');
-        navigate(redirectTo, { replace: true });
+
+        const defaultRedirect = isOnboardingComplete ? '/dashboard' : '/onboarding/connect';
+        navigate(storedRedirect || defaultRedirect, { replace: true });
       }
     };
 

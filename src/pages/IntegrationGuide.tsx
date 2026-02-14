@@ -6,12 +6,13 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Copy, Check, ExternalLink } from 'lucide-react';
 import { useState } from 'react';
 import { useToast } from '@/hooks/use-toast';
+import { API_CONFIG } from '@/config/api';
 
 export default function IntegrationGuide() {
   const { toast } = useToast();
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
 
-  const proxyUrl = 'https://proxy.preto.ai/v1/openai';
+  const proxyUrl = API_CONFIG.proxyURL;
   const apiKey = 'preto_sk_demo_1234567890abcdef';
 
   const copyToClipboard = (text: string, label: string) => {

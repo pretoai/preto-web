@@ -9,8 +9,9 @@ interface AuthContextType {
   workspace: Workspace | null;
   loading: boolean;
   onboardingComplete: boolean;
+  redirectUrl: string | null;
   signInWithUsername: (username: string, password: string, rememberMe?: boolean) => Promise<{ error: Error | null }>;
-  signUpWithUsername: (username: string, password: string, companyName?: string, inviteToken?: string) => Promise<{ error: Error | null }>;
+  signUpWithUsername: (username: string, password: string, name: string, companyName?: string, inviteToken?: string) => Promise<{ error: Error | null }>;
   signInWithOAuth: (provider: OAuthProvider, redirectUrl?: string) => void;
   handleOAuthCallback: (provider: OAuthProvider, code: string, state?: string, error?: string) => Promise<{ error: Error | null }>;
   signOut: (allDevices?: boolean) => Promise<void>;
@@ -28,6 +29,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [loading, setLoading] = useState(true);
   const [onboardingComplete, setOnboardingComplete] = useState(false);
+  const [redirectUrl, setRedirectUrl] = useState<string | null>(null);
 
   const refreshProfile = async () => {
     const session = AuthService.getCurrentSession();
@@ -81,14 +83,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setProfile(authData.profile);
       setWorkspace(authData.workspace);
 
+      // Store redirect URL from backend
+      if ('redirect' in authData && authData.redirect) {
+        setRedirectUrl(authData.redirect);
+      }
+
       // Store current workspace ID for header injection
       if (authData.workspace?.id) {
         localStorage.setItem('preto_current_workspace_id', authData.workspace.id);
       }
 
-      // Check onboarding status after login
-      const onboardingStatus = localStorage.getItem('onboarding_complete');
-      setOnboardingComplete(onboardingStatus === 'true');
+      // For backward compatibility with localStorage-based logic
+      const isOnboardingComplete = authData.redirect === '/dashboard';
+      localStorage.setItem('onboarding_complete', isOnboardingComplete ? 'true' : 'false');
+      setOnboardingComplete(isOnboardingComplete);
 
       return { error: null };
     } catch (error) {
@@ -99,6 +107,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signUpWithUsername = async (
     username: string,
     password: string,
+    name: string,
     companyName?: string,
     inviteToken?: string
   ) => {
@@ -109,22 +118,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Use real API if not in mock mode
       const authData = API_CONFIG.useMockData
         ? await AuthService.signUp(email, password, companyName)
-        : await AuthService.signUpAPI(email, password, companyName, inviteToken);
+        : await AuthService.signUpAPI(email, password, name, companyName, inviteToken);
 
       // Update state
       setUser(authData.user);
       setProfile(authData.profile);
       setWorkspace(authData.workspace);
 
+      // Store redirect URL from backend
+      if ('redirect' in authData && authData.redirect) {
+        setRedirectUrl(authData.redirect);
+      }
+
       // Store current workspace ID for header injection
       if (authData.workspace?.id) {
         localStorage.setItem('preto_current_workspace_id', authData.workspace.id);
       }
 
-      // New users haven't completed onboarding (unless they joined via invite)
-      const isInvite = !!inviteToken;
-      localStorage.setItem('onboarding_complete', isInvite ? 'true' : 'false');
-      setOnboardingComplete(isInvite);
+      // For backward compatibility with localStorage-based logic
+      const isOnboardingComplete = authData.redirect === '/dashboard';
+      localStorage.setItem('onboarding_complete', isOnboardingComplete ? 'true' : 'false');
+      setOnboardingComplete(isOnboardingComplete);
 
       return { error: null };
     } catch (error) {
@@ -240,6 +254,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       workspace,
       loading,
       onboardingComplete,
+      redirectUrl,
       signInWithUsername,
       signUpWithUsername,
       signInWithOAuth,

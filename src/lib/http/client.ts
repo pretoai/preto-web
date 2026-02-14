@@ -45,7 +45,8 @@ async function retryRequest(
   }
 
   // Only retry specific status codes
-  const status = error.response?.status;
+  // Check both error.response.status (axios error) and error.statusCode (custom error)
+  const status = error.response?.status || error.statusCode;
   if (status && !retryableStatuses.includes(status)) {
     throw error;
   }

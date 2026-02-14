@@ -5,10 +5,12 @@ import OnboardingLayout from '@/components/auth/OnboardingLayout';
 import CodeBlock from '@/components/auth/CodeBlock';
 import { Tag, User, Globe } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { API_CONFIG } from '@/config/api';
 
 export default function OnboardingTags() {
   const navigate = useNavigate();
   const { completeOnboarding } = useAuth();
+  const proxyUrl = API_CONFIG.proxyURL;
 
   const pythonCode = `response = client.chat.completions.create(
     model="gpt-4",
@@ -31,7 +33,7 @@ export default function OnboardingTags() {
     }
 });`;
 
-  const curlCode = `curl https://proxy.preto.ai/v1/openai/chat/completions \\
+  const curlCode = `curl ${proxyUrl}/chat/completions \\
   -H "Authorization: Bearer sk-..." \\
   -H "X-Preto-Key: pk_live_..." \\
   -H "X-Preto-Feature: summarize" \\

@@ -17,6 +17,10 @@ export default function CodeBlock({ code, language = 'bash', showCopy = true }: 
     try {
       await navigator.clipboard.writeText(code);
       setCopied(true);
+      toast({
+        title: 'Copied to clipboard!',
+        description: 'Code snippet copied successfully',
+      });
       setTimeout(() => setCopied(false), 2000);
     } catch (err) {
       toast({
@@ -38,7 +42,7 @@ export default function CodeBlock({ code, language = 'bash', showCopy = true }: 
         <Button
           size="sm"
           variant="outline"
-          className="absolute top-2 right-2 bg-white/10 hover:bg-white/20 border-none text-gray-400"
+          className="absolute top-2 right-2 bg-white/10 hover:bg-white/30 border-white/20 text-gray-300 hover:text-white transition-colors"
           onClick={handleCopy}
         >
           {copied ? (

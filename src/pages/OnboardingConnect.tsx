@@ -1,31 +1,71 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronRight, Copy, Check, Loader2 } from 'lucide-react';
+import { toast } from '@/lib/toast';
+import { API_CONFIG } from '@/config/api';
 import OnboardingLayout from '@/components/auth/OnboardingLayout';
 import CodeBlock from '@/components/auth/CodeBlock';
+import { createApiKey } from '@/services/realApi';
 
 export default function OnboardingConnect() {
   const navigate = useNavigate();
   const [showKeyOptions, setShowKeyOptions] = useState(false);
+  const [copiedUrl, setCopiedUrl] = useState(false);
+  const [copiedKey, setCopiedKey] = useState(false);
+  const [pretoApiKey, setPretoApiKey] = useState<string | null>(null);
+  const [isLoadingKey, setIsLoadingKey] = useState(true);
+  const [keyError, setKeyError] = useState<string | null>(null);
+  const [isCreatingKey, setIsCreatingKey] = useState(false);
 
-  // Generate or retrieve mock API key
-  const getPretoApiKey = () => {
-    let apiKey = localStorage.getItem('preto_api_key');
-    if (!apiKey) {
-      // Generate a realistic-looking API key
-      const randomHex = Array.from({ length: 32 }, () => 
-        Math.floor(Math.random() * 16).toString(16)
-      ).join('');
-      apiKey = `pk_live_${randomHex}`;
-      localStorage.setItem('preto_api_key', apiKey);
-    }
-    return apiKey;
-  };
+  const proxyUrl = API_CONFIG.proxyURL;
 
-  const pretoApiKey = getPretoApiKey();
-  const proxyUrl = 'https://proxy.preto.ai/v1/openai';
+  // Fetch or create real Preto API key from backend
+  useEffect(() => {
+    const fetchOrCreateKey = async () => {
+      try {
+        setIsLoadingKey(true);
+        setKeyError(null);
+
+        // Check if there's a stored key from this session
+        const sessionKey = sessionStorage.getItem('onboarding_api_key');
+        if (sessionKey && sessionKey !== 'undefined' && sessionKey !== 'null') {
+          console.log('Found valid session key:', sessionKey);
+          setPretoApiKey(sessionKey);
+          return;
+        } else if (sessionKey) {
+          console.log('Clearing invalid session key:', sessionKey);
+          sessionStorage.removeItem('onboarding_api_key');
+        }
+
+        // Always create a fresh key for onboarding
+        console.log('Creating new onboarding key...');
+        const newKey = await createApiKey('Onboarding Key');
+        console.log('New key created:', newKey);
+
+        if (newKey && newKey.api_key) {
+          setPretoApiKey(newKey.api_key);
+          sessionStorage.setItem('onboarding_api_key', newKey.api_key);
+          toast.success('Preto API key created!');
+        } else {
+          console.error('Invalid key response:', newKey);
+          setKeyError('Failed to create API key. Please try again.');
+        }
+
+      } catch (error) {
+        console.error('Error creating API key:', error);
+        setKeyError('Failed to load API key. Please refresh the page.');
+        toast.error('Failed to load API key');
+      } finally {
+        setIsLoadingKey(false);
+      }
+    };
+
+    fetchOrCreateKey();
+  }, []);
+
+  const apiKeyPlaceholder = pretoApiKey || 'YOUR_PRETO_API_KEY';
 
   const pythonCode = `from openai import OpenAI
 
@@ -33,7 +73,7 @@ client = OpenAI(
     api_key="sk-your-openai-key",
     base_url="${proxyUrl}",
     default_headers={
-        "X-Preto-Key": "${pretoApiKey}"
+        "X-Preto-Key": "${apiKeyPlaceholder}"
     }
 )
 
@@ -49,7 +89,7 @@ const client = new OpenAI({
     apiKey: 'sk-your-openai-key',
     baseURL: '${proxyUrl}',
     defaultHeaders: {
-        'X-Preto-Key': '${pretoApiKey}'
+        'X-Preto-Key': '${apiKeyPlaceholder}'
     }
 });
 
@@ -61,7 +101,7 @@ const response = await client.chat.completions.create({
 
   const curlCode = `curl ${proxyUrl}/chat/completions \\
   -H "Authorization: Bearer sk-your-openai-key" \\
-  -H "X-Preto-Key: ${pretoApiKey}" \\
+  -H "X-Preto-Key: ${apiKeyPlaceholder}" \\
   -H "Content-Type: application/json" \\
   -d '{
     "model": "gpt-4",
@@ -74,6 +114,49 @@ const response = await client.chat.completions.create({
 
   const handleContinue = () => {
     navigate('/onboarding/verify');
+  };
+
+  const handleCopyUrl = async () => {
+    try {
+      await navigator.clipboard.writeText(proxyUrl);
+      setCopiedUrl(true);
+      toast.success('Copied to clipboard!');
+      setTimeout(() => setCopiedUrl(false), 2000);
+    } catch (err) {
+      toast.error('Failed to copy. Please try again.');
+    }
+  };
+
+  const handleCopyKey = async () => {
+    if (!pretoApiKey) {
+      toast.error('No API key to copy');
+      return;
+    }
+
+    try {
+      await navigator.clipboard.writeText(pretoApiKey);
+      setCopiedKey(true);
+      toast.success('API key copied to clipboard!');
+      setTimeout(() => setCopiedKey(false), 2000);
+    } catch (err) {
+      toast.error('Failed to copy. Please try again.');
+    }
+  };
+
+  const handleCreateNewKey = async () => {
+    try {
+      setIsCreatingKey(true);
+      const newKey = await createApiKey('Onboarding Key');
+      setPretoApiKey(newKey.api_key);
+      sessionStorage.setItem('onboarding_api_key', newKey.api_key);
+      setKeyError(null);
+      toast.success('New API key created!');
+    } catch (error) {
+      console.error('Error creating API key:', error);
+      toast.error('Failed to create API key');
+    } finally {
+      setIsCreatingKey(false);
+    }
   };
 
   return (
@@ -133,10 +216,20 @@ const response = await client.chat.completions.create({
           <Button
             size="sm"
             variant="outline"
-            className="absolute top-2 right-2 bg-white/10 hover:bg-white/20 border-none text-gray-400"
-            onClick={() => navigator.clipboard.writeText(proxyUrl)}
+            className="absolute top-2 right-2 bg-white/10 hover:bg-white/30 border-white/20 text-gray-300 hover:text-white transition-colors"
+            onClick={handleCopyUrl}
           >
-            Copy
+            {copiedUrl ? (
+              <>
+                <Check className="w-4 h-4 mr-1" />
+                Copied!
+              </>
+            ) : (
+              <>
+                <Copy className="w-4 h-4 mr-1" />
+                Copy
+              </>
+            )}
           </Button>
         </div>
       </div>
@@ -147,22 +240,67 @@ const response = await client.chat.completions.create({
           2. Your Preto API key
         </h3>
         <div className="bg-gray-900 p-4 rounded-lg relative">
-          <p className="text-sm font-mono text-gray-100 mb-3">
-            {pretoApiKey}
-          </p>
-          <div className="flex items-start space-x-2">
-            <span className="text-sm">⚠️</span>
-            <p className="text-xs text-yellow-500">
-              Copy this key now. For security, it won't be fully visible again.
-            </p>
-          </div>
+          {isLoadingKey ? (
+            <div className="flex items-center space-x-2 text-gray-400">
+              <Loader2 className="w-4 h-4 animate-spin" />
+              <p className="text-sm">Loading API key...</p>
+            </div>
+          ) : keyError ? (
+            <div className="space-y-3">
+              <div className="text-sm text-yellow-400">
+                {keyError}
+              </div>
+              <Button
+                size="sm"
+                variant="outline"
+                className="bg-white/10 hover:bg-white/30 border-white/20 text-gray-300 hover:text-white"
+                onClick={handleCreateNewKey}
+                disabled={isCreatingKey}
+              >
+                {isCreatingKey ? (
+                  <>
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    Creating...
+                  </>
+                ) : (
+                  'Create New Key'
+                )}
+              </Button>
+            </div>
+          ) : (
+            <>
+              <p className="text-sm font-mono text-gray-100 mb-3 break-all">
+                {pretoApiKey || 'No API key available'}
+              </p>
+              <div className="flex items-start space-x-2">
+                <span className="text-sm">⚠️</span>
+                <p className="text-xs text-yellow-500">
+                  {pretoApiKey?.includes('*')
+                    ? 'This is a masked key. The full key was shown only once during creation.'
+                    : 'Copy this key now. For security, it won\'t be fully visible again.'
+                  }
+                </p>
+              </div>
+            </>
+          )}
           <Button
             size="sm"
             variant="outline"
-            className="absolute top-2 right-2 bg-white/10 hover:bg-white/20 border-none text-gray-400"
-            onClick={() => navigator.clipboard.writeText(pretoApiKey)}
+            className="absolute top-2 right-2 bg-white/10 hover:bg-white/30 border-white/20 text-gray-300 hover:text-white transition-colors"
+            onClick={handleCopyKey}
+            disabled={isLoadingKey || !pretoApiKey}
           >
-            Copy
+            {copiedKey ? (
+              <>
+                <Check className="w-4 h-4 mr-1" />
+                Copied!
+              </>
+            ) : (
+              <>
+                <Copy className="w-4 h-4 mr-1" />
+                Copy
+              </>
+            )}
           </Button>
         </div>
       </div>

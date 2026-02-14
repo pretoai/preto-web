@@ -30,6 +30,7 @@ import LoadingSpinner from '@/components/common/LoadingSpinner';
 import ErrorMessage from '@/components/common/ErrorMessage';
 import type { ProviderKey } from '@/types';
 import { getProviderKeys, createProviderKey, testProviderKey, deleteProviderKey } from '@/services/api';
+import { API_CONFIG } from '@/config/api';
 
 // Hardcoded mock data for Preto API keys
 const mockApiKeys = [
@@ -62,6 +63,7 @@ const mockApiKeys = [
 export default function SettingsApiKeys() {
   const { toast } = useToast();
   const { profile } = useAuth();
+  const proxyUrl = API_CONFIG.proxyURL;
   const [apiKeys, setApiKeys] = useState(mockApiKeys);
   const [newKeyName, setNewKeyName] = useState('');
   const [newKeyValue, setNewKeyValue] = useState('');
@@ -622,12 +624,12 @@ export default function SettingsApiKeys() {
             <Label>OpenAI</Label>
             <div className="flex items-center space-x-2">
               <code className="flex-1 bg-muted px-3 py-2 rounded border border-border text-sm">
-                https://proxy.preto.ai/v1/openai
+                {proxyUrl}
               </code>
               <Button
                 variant="outline"
                 size="icon"
-                onClick={() => copyToClipboard('https://proxy.preto.ai/v1/openai')}
+                onClick={() => copyToClipboard(proxyUrl)}
               >
                 <Copy className="w-4 h-4" />
               </Button>
@@ -638,12 +640,12 @@ export default function SettingsApiKeys() {
             <Label>Anthropic</Label>
             <div className="flex items-center space-x-2">
               <code className="flex-1 bg-muted px-3 py-2 rounded border border-border text-sm">
-                https://proxy.preto.ai/v1/anthropic
+                {proxyUrl.replace('/openai', '/anthropic')}
               </code>
               <Button
                 variant="outline"
                 size="icon"
-                onClick={() => copyToClipboard('https://proxy.preto.ai/v1/anthropic')}
+                onClick={() => copyToClipboard(proxyUrl.replace('/openai', '/anthropic'))}
               >
                 <Copy className="w-4 h-4" />
               </Button>
@@ -672,7 +674,7 @@ export default function SettingsApiKeys() {
                 <code>{`from openai import OpenAI
 
 client = OpenAI(
-    base_url="https://proxy.preto.ai/v1/openai",
+    base_url="${proxyUrl}",
     api_key="YOUR_OPENAI_KEY",
     default_headers={
         "X-Preto-Key": "YOUR_PRETO_KEY"
@@ -685,7 +687,7 @@ client = OpenAI(
                 <code>{`import OpenAI from 'openai';
 
 const client = new OpenAI({
-  baseURL: 'https://proxy.preto.ai/v1/openai',
+  baseURL: '${proxyUrl}',
   apiKey: 'YOUR_OPENAI_KEY',
   defaultHeaders: {
     'X-Preto-Key': 'YOUR_PRETO_KEY'
@@ -695,7 +697,7 @@ const client = new OpenAI({
             </TabsContent>
             <TabsContent value="curl" className="mt-4">
               <pre className="bg-muted p-4 rounded-lg text-sm overflow-x-auto">
-                <code>{`curl https://proxy.preto.ai/v1/openai/chat/completions \\
+                <code>{`curl ${proxyUrl}/chat/completions \\
   -H "Authorization: Bearer YOUR_OPENAI_KEY" \\
   -H "X-Preto-Key: YOUR_PRETO_KEY" \\
   -H "Content-Type: application/json" \\
@@ -705,7 +707,7 @@ const client = new OpenAI({
             <TabsContent value="go" className="mt-4">
               <pre className="bg-muted p-4 rounded-lg text-sm overflow-x-auto">
                 <code>{`config := openai.DefaultConfig("YOUR_OPENAI_KEY")
-config.BaseURL = "https://proxy.preto.ai/v1/openai"
+config.BaseURL = "${proxyUrl}"
 config.HTTPClient.Transport = &headerTransport{
     Transport: http.DefaultTransport,
     Headers: map[string]string{

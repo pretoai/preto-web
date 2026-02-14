@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Eye, EyeOff, Check, X } from 'lucide-react';
@@ -28,10 +28,12 @@ export default function PasswordInput({
 
   const isValid = requirements.length && requirements.uppercase && requirements.number;
 
-  // Notify parent of validity changes
-  if (onValidityChange && showRequirements) {
-    onValidityChange(isValid);
-  }
+  // Notify parent of validity changes (using useEffect to avoid setState during render)
+  useEffect(() => {
+    if (onValidityChange && showRequirements) {
+      onValidityChange(isValid);
+    }
+  }, [isValid, onValidityChange, showRequirements]);
 
   return (
     <div className="space-y-2">

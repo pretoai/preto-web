@@ -4,7 +4,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { useToast } from '@/hooks/use-toast';
+import { toast } from '@/lib/toast';
 import AuthSplitPanel from '@/components/auth/AuthSplitPanel';
 import PasswordInput from '@/components/auth/PasswordInput';
 import { Check } from 'lucide-react';
@@ -19,16 +19,16 @@ export default function SignUp() {
   const [passwordValid, setPasswordValid] = useState(false);
   const [emailError, setEmailError] = useState('');
   const [nameError, setNameError] = useState('');
-  const { signUpWithUsername, user } = useAuth();
+  const { signUpWithUsername, user, redirectUrl } = useAuth();
   const navigate = useNavigate();
-  const { toast } = useToast();
 
   // Redirect if already logged in
   useEffect(() => {
-    if (user) {
-      navigate('/dashboard');
+    if (user && redirectUrl) {
+      // Use redirect URL from backend (based on onboarding status)
+      navigate(redirectUrl, { replace: true });
     }
-  }, [user, navigate]);
+  }, [user, redirectUrl, navigate]);
 
   const validateEmail = (email: string) => {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -79,45 +79,66 @@ export default function SignUp() {
       return;
     }
     if (!passwordValid) {
-      toast({
-        title: 'Invalid password',
-        description: 'Please meet all password requirements',
-        variant: 'destructive',
-      });
+      toast.error('Please meet all password requirements');
       return;
     }
 
     setLoading(true);
 
-    const { error } = await signUpWithUsername(email, password, companyName || fullName);
+    const { error } = await signUpWithUsername(email, password, fullName, companyName);
 
     if (error) {
-      if (error.message.includes('already registered') || error.message.includes('already exists')) {
-        setEmailError('This email is already registered.');
-        toast({
-          title: 'Email already exists',
-          description: 'This email is already registered. Try logging in instead.',
-          variant: 'destructive',
-        });
-      } else {
-        toast({
-          title: 'Sign up failed',
-          description: error.message || 'Something went wrong. Please try again.',
-          variant: 'destructive',
-        });
-      }
       setLoading(false);
+
+      // Get error details - check both .data and .details for compatibility
+      const errorData = (error as any);
+      const statusCode = errorData.statusCode || errorData.status || 500;
+      const responseData = errorData.data || errorData.details || {};
+
+      let toastShown = false;
+
+      // Handle 4xx validation errors from backend (400, 422, etc.)
+      if (statusCode >= 400 && statusCode < 500 && responseData.detail) {
+        if (Array.isArray(responseData.detail)) {
+          // FastAPI validation error format (array of field errors)
+          const firstError = responseData.detail[0];
+          const fieldName = firstError.loc?.[firstError.loc.length - 1] || 'field';
+          const message = firstError.msg || error.message;
+
+          toast.error(`${fieldName}: ${message}`);
+          toastShown = true;
+
+          // Show additional errors if multiple
+          if (responseData.detail.length > 1) {
+            responseData.detail.slice(1, 3).forEach((err: any, index: number) => {
+              const field = err.loc?.[err.loc.length - 1] || 'field';
+              setTimeout(() => toast.error(`${field}: ${err.msg}`), (index + 1) * 200);
+            });
+          }
+        } else if (typeof responseData.detail === 'string') {
+          // FastAPI validation error format (string message)
+          toast.error(responseData.detail);
+          toastShown = true;
+        }
+      } else if (error.message.includes('already registered') || error.message.includes('already exists')) {
+        setEmailError('This email is already registered.');
+        toast.error('This email is already registered. Try logging in instead.');
+        toastShown = true;
+      }
+
+      // Fallback - always show SOMETHING
+      if (!toastShown) {
+        toast.error(error.message || 'Signup failed. Please try again.');
+      }
     } else {
-      // Success - navigate to onboarding
-      navigate('/onboarding/connect');
+      // Success - the useEffect will handle the redirect based on onboarding status
+      // Just reset loading state here
+      setLoading(false);
     }
   };
 
   const handleOAuthSignup = (provider: 'google' | 'github') => {
-    toast({
-      title: 'OAuth Coming Soon',
-      description: `${provider === 'google' ? 'Google' : 'GitHub'} sign-in will be available soon.`,
-    });
+    toast.info(`${provider === 'google' ? 'Google' : 'GitHub'} sign-in will be available soon.`);
   };
 
   return (

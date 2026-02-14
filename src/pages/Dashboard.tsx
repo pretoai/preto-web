@@ -42,11 +42,20 @@ export default function Dashboard() {
   useEffect(() => {
     const fetchDashboardData = async () => {
       try {
+        // Get date range for recent requests (last 7 days)
+        const endDate = new Date();
+        const startDate = new Date();
+        startDate.setDate(startDate.getDate() - 7);
+
         const [models, features, recs, requests] = await Promise.all([
           getUsageByModel({}),
           getUsageByFeature({}),
           getRecommendations('active'),
-          getRequests({ limit: 5 }),
+          getRequests({
+            limit: 5,
+            start_date: startDate.toISOString(),
+            end_date: endDate.toISOString(),
+          }),
         ]);
 
         setModelBreakdown(models);

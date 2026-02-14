@@ -76,8 +76,8 @@ export async function getApiKeys(): Promise<ApiKey[]> {
   return http.get<ApiKey[]>('/keys/preto');
 }
 
-export async function createApiKey(name: string): Promise<ApiKey & { key: string }> {
-  return http.post<ApiKey & { key: string }>('/keys/preto', { name });
+export async function createApiKey(name: string): Promise<ApiKey & { api_key: string }> {
+  return http.post<ApiKey & { api_key: string }>('/keys/preto', { name });
 }
 
 export async function revokeApiKey(keyId: string): Promise<void> {
@@ -151,7 +151,33 @@ export async function getKPIData(params?: {
   end_date?: string;
   model?: string;
 }): Promise<KPIData> {
-  return http.get<KPIData>('/dashboard', { params });
+  const response = await http.get<{
+    kpis: {
+      total_cost_cents: number;
+      total_requests: number;
+      total_tokens: number;
+      avg_latency_ms: number;
+      cost_change_percent: number;
+      requests_change_percent: number;
+    };
+  }>('/dashboard', { params });
+
+  // Transform backend response to frontend format
+  const { kpis } = response;
+  const totalSpend = kpis.total_cost_cents / 100; // Convert cents to dollars
+  const avgCostPerRequest = kpis.total_requests > 0
+    ? totalSpend / kpis.total_requests
+    : 0;
+
+  return {
+    total_spend: totalSpend,
+    total_requests: kpis.total_requests,
+    avg_cost_per_request: avgCostPerRequest,
+    available_savings: 0, // TODO: Calculate from recommendations
+    spend_change: kpis.cost_change_percent,
+    requests_change: kpis.requests_change_percent,
+    avg_cost_change: 0, // TODO: Calculate month-over-month avg cost change
+  };
 }
 
 // ============================================================================
@@ -357,7 +383,16 @@ export async function getOnboardingStatus(): Promise<{
   return http.get('/onboarding/status');
 }
 
-export async function checkFirstRequest(): Promise<{ received: boolean }> {
+export async function checkFirstRequest(): Promise<{
+  has_request: boolean;
+  details: {
+    timestamp: string;
+    model: string;
+    feature: string;
+    total_tokens: number;
+    total_cost_cents: number;
+  } | null;
+}> {
   return http.get('/onboarding/check-first-request');
 }
 

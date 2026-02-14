@@ -30,12 +30,13 @@ export interface Workspace {
 
 export interface ApiKey {
   id: string;
-  workspace_id: string;
   name: string;
-  key_preview: string;
-  key_hash: string;
-  status: string;
+  description?: string;
+  key_prefix: string;
+  hint: string;
+  is_active: boolean;
   created_at: string;
+  last_used_at?: string;
 }
 
 export interface ProviderKey {

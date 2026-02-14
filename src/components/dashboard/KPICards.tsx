@@ -23,7 +23,8 @@ const KPICards = memo(function KPICards({ data }: KPICardsProps) {
     return new Intl.NumberFormat('en-US').format(num);
   };
 
-  const formatPercentage = (num: number) => {
+  const formatPercentage = (num: number | null | undefined) => {
+    if (num === null || num === undefined) return '+0.0%';
     const sign = num >= 0 ? '+' : '';
     return `${sign}${num.toFixed(1)}%`;
   };

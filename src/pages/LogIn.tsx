@@ -18,7 +18,7 @@ export default function LogIn() {
   const [oauthLoading, setOauthLoading] = useState<'google' | 'github' | null>(null);
   const [accountLocked, setAccountLocked] = useState(false);
   const [lockedUntil, setLockedUntil] = useState<Date | null>(null);
-  const { signInWithUsername, signInWithOAuth, user } = useAuth();
+  const { signInWithUsername, signInWithOAuth, user, redirectUrl } = useAuth();
   const navigate = useNavigate();
   const { toast } = useToast();
 
@@ -34,10 +34,19 @@ export default function LogIn() {
 
   // Redirect if already logged in
   useEffect(() => {
-    if (user) {
-      navigate('/dashboard');
+    if (user && redirectUrl) {
+      // Check for stored redirect from deep linking
+      const storedRedirect = localStorage.getItem('preto_login_redirect');
+      if (storedRedirect) {
+        localStorage.removeItem('preto_login_redirect');
+        navigate(storedRedirect, { replace: true });
+        return;
+      }
+
+      // Use redirect URL from backend (based on onboarding status)
+      navigate(redirectUrl, { replace: true });
     }
-  }, [user, navigate]);
+  }, [user, redirectUrl, navigate]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -80,10 +89,9 @@ export default function LogIn() {
       setPassword('');
       setLoading(false);
     } else {
-      // Success - navigate to stored redirect or default
-      const storedRedirect = localStorage.getItem('preto_login_redirect');
-      localStorage.removeItem('preto_login_redirect');
-      navigate(storedRedirect || redirect, { replace: true });
+      // Success - the useEffect will handle the redirect based on onboarding status
+      // Just reset loading state here
+      setLoading(false);
     }
   };
 

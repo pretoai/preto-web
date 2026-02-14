@@ -34,7 +34,21 @@ const App: React.FC = () => {
                 </Routes>
               </main>
             </div>
-            <Toaster position="top-right" richColors />
+            <Toaster
+              position="top-right"
+              toastOptions={{
+                style: {
+                  fontSize: '14px',
+                  padding: '12px 16px',
+                  minHeight: '48px',
+                },
+                classNames: {
+                  toast: 'sonner-toast',
+                  success: 'sonner-success',
+                  error: 'sonner-error',
+                },
+              }}
+            />
             <RadixToaster />
           </RouteGuard>
         </AuthProvider>

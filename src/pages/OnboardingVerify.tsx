@@ -4,8 +4,10 @@ import { motion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import OnboardingLayout from '@/components/auth/OnboardingLayout';
 import CodeBlock from '@/components/auth/CodeBlock';
-import { CheckCircle, AlertCircle } from 'lucide-react';
+import { CheckCircle, AlertCircle, Copy, Check } from 'lucide-react';
 import { pulseVariants, scaleVariants } from '@/lib/animations';
+import { API_CONFIG } from '@/config/api';
+import { checkFirstRequest } from '@/services/realApi';
 
 type VerificationState = 'waiting' | 'received' | 'timeout';
 
@@ -13,6 +15,7 @@ export default function OnboardingVerify() {
   const navigate = useNavigate();
   const [state, setState] = useState<VerificationState>('waiting');
   const [elapsedTime, setElapsedTime] = useState(0);
+  const [copiedKey, setCopiedKey] = useState(false);
   const [requestDetails, setRequestDetails] = useState({
     model: 'gpt-4',
     tokens: 1245,
@@ -20,39 +23,63 @@ export default function OnboardingVerify() {
     latency: 2340,
   });
 
-  // Simulate polling for first request
+  // Poll for first request every 5 seconds
   useEffect(() => {
-    const timer = setInterval(() => {
+    let isActive = true;
+    let elapsedTimer: NodeJS.Timeout;
+    let pollTimer: NodeJS.Timeout;
+    let timeoutTimer: NodeJS.Timeout;
+
+    // Update elapsed time every second
+    elapsedTimer = setInterval(() => {
       setElapsedTime((prev) => prev + 1);
     }, 1000);
 
-    // Simulate request received after 3 seconds (for demo)
-    const demoTimeout = setTimeout(() => {
-      setState('received');
-      // Generate realistic mock data
-      const models = ['gpt-4', 'gpt-4-turbo', 'gpt-3.5-turbo'];
-      const randomModel = models[Math.floor(Math.random() * models.length)];
-      const randomTokens = Math.floor(Math.random() * 2000) + 500;
-      const costPerToken = randomModel === 'gpt-4' ? 0.00003 : randomModel === 'gpt-4-turbo' ? 0.00002 : 0.000002;
-      
-      setRequestDetails({
-        model: randomModel,
-        tokens: randomTokens,
-        cost: randomTokens * costPerToken,
-        latency: Math.floor(Math.random() * 3000) + 1000,
-      });
-    }, 3000);
+    // Poll backend every 5 seconds
+    const pollForRequest = async () => {
+      if (!isActive) return;
+
+      try {
+        const response = await checkFirstRequest();
+
+        if (response.has_request && response.details) {
+          setState('received');
+          setRequestDetails({
+            model: response.details.model,
+            tokens: response.details.total_tokens,
+            cost: response.details.total_cost_cents / 100, // Convert cents to dollars
+            latency: 0, // Backend doesn't track latency yet
+          });
+        } else {
+          // Continue polling
+          if (isActive) {
+            pollTimer = setTimeout(pollForRequest, 5000);
+          }
+        }
+      } catch (error) {
+        console.error('Error polling for first request:', error);
+        // Continue polling even on error
+        if (isActive) {
+          pollTimer = setTimeout(pollForRequest, 5000);
+        }
+      }
+    };
+
+    // Start polling immediately
+    pollForRequest();
 
     // Timeout after 5 minutes
-    const timeoutTimer = setTimeout(() => {
+    timeoutTimer = setTimeout(() => {
       if (state === 'waiting') {
         setState('timeout');
+        isActive = false;
       }
     }, 300000);
 
     return () => {
-      clearInterval(timer);
-      clearTimeout(demoTimeout);
+      isActive = false;
+      clearInterval(elapsedTimer);
+      clearTimeout(pollTimer);
       clearTimeout(timeoutTimer);
     };
   }, [state]);
@@ -63,10 +90,11 @@ export default function OnboardingVerify() {
     return `${mins}:${secs.toString().padStart(2, '0')}`;
   };
 
-  // Get the API key from localStorage
-  const pretoApiKey = localStorage.getItem('preto_api_key') || 'pk_live_...';
+  // Get the API key from sessionStorage (set during onboarding connect step)
+  const pretoApiKey = sessionStorage.getItem('onboarding_api_key') || 'YOUR_PRETO_API_KEY';
+  const proxyUrl = API_CONFIG.proxyURL;
 
-  const testCommand = `curl -X POST https://proxy.preto.ai/v1/openai/chat/completions \\
+  const testCommand = `curl -X POST ${proxyUrl}/chat/completions \\
   -H "Authorization: Bearer YOUR_OPENAI_KEY" \\
   -H "X-Preto-Key: ${pretoApiKey}" \\
   -H "Content-Type: application/json" \\
@@ -82,6 +110,16 @@ export default function OnboardingVerify() {
 
   const handleSkip = () => {
     navigate('/onboarding/tags');
+  };
+
+  const handleCopyKey = async () => {
+    try {
+      await navigator.clipboard.writeText(pretoApiKey);
+      setCopiedKey(true);
+      setTimeout(() => setCopiedKey(false), 2000);
+    } catch (err) {
+      console.error('Failed to copy:', err);
+    }
   };
 
   return (
@@ -118,6 +156,36 @@ export default function OnboardingVerify() {
       <p className="text-sm text-gray-500 mb-6">
         Send a request through the proxy to confirm everything's working.
       </p>
+
+      {/* API Key Display */}
+      <div className="mb-6">
+        <h3 className="text-sm font-semibold text-gray-900 mb-2">
+          Your Preto API key
+        </h3>
+        <div className="bg-gray-900 p-4 rounded-lg relative">
+          <p className="text-sm font-mono text-gray-100 break-all pr-20">
+            {pretoApiKey}
+          </p>
+          <Button
+            size="sm"
+            variant="outline"
+            className="absolute top-2 right-2 bg-white/10 hover:bg-white/30 border-white/20 text-gray-300 hover:text-white transition-colors"
+            onClick={handleCopyKey}
+          >
+            {copiedKey ? (
+              <>
+                <Check className="w-4 h-4 mr-1" />
+                Copied!
+              </>
+            ) : (
+              <>
+                <Copy className="w-4 h-4 mr-1" />
+                Copy
+              </>
+            )}
+          </Button>
+        </div>
+      </div>
 
       {/* Status Area */}
       <div className="mb-6">
