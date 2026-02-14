@@ -17,6 +17,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import LoadingSpinner from '@/components/common/LoadingSpinner';
 import ErrorMessage from '@/components/common/ErrorMessage';
+import { getBillingInfo, createCheckoutSession, downgradePlan, getCustomerPortal, getInvoices } from '@/services/api';
 
 type PlanTier = 'free' | 'pro' | 'business';
 
@@ -120,22 +121,23 @@ export default function SettingsBilling() {
       setLoading(true);
       setError(null);
 
-      // Mock data for now - replace with real API calls
-      const mockBillingInfo: BillingInfo = {
-        current_plan: 'free',
+      // Fetch real billing info from API
+      const billingData = await getBillingInfo();
+      const invoicesData = await getInvoices();
+
+      const mappedBillingInfo: BillingInfo = {
+        current_plan: billingData.plan as PlanTier,
         billing_cycle: 'monthly',
         usage: {
-          requests_this_month: 2450,
-          requests_limit: 10000,
-          seats_used: 1,
-          seats_limit: 1,
+          requests_this_month: billingData.usage,
+          requests_limit: billingData.limit,
+          seats_used: billingData.seats,
+          seats_limit: billingData.seat_limit,
         },
       };
 
-      const mockInvoices: Invoice[] = [];
-
-      setBillingInfo(mockBillingInfo);
-      setInvoices(mockInvoices);
+      setBillingInfo(mappedBillingInfo);
+      setInvoices(invoicesData);
     } catch (err) {
       setError(err as Error);
     } finally {
@@ -156,17 +158,14 @@ export default function SettingsBilling() {
     try {
       setIsProcessing(true);
 
-      // Call backend to create Stripe checkout session
-      // const { checkout_url } = await createCheckoutSession(plan);
-      // window.location.href = checkout_url;
-
       toast({
         title: 'Redirecting to checkout...',
         description: 'You will be redirected to Stripe',
       });
 
-      // Mock redirect
-      console.log(`Would redirect to Stripe for plan: ${plan}`);
+      // Call backend to create Stripe checkout session
+      const { checkout_url } = await createCheckoutSession(plan);
+      window.location.href = checkout_url;
     } catch (err) {
       toast({
         title: 'Upgrade failed',
@@ -199,7 +198,7 @@ export default function SettingsBilling() {
       setIsProcessing(true);
 
       // Call backend to schedule downgrade
-      // await downgradePlan(selectedPlan);
+      await downgradePlan(selectedPlan);
 
       toast({
         title: 'Downgrade scheduled',
@@ -232,16 +231,14 @@ export default function SettingsBilling() {
     try {
       setIsProcessing(true);
 
-      // Call backend to get Stripe Customer Portal URL
-      // const { portal_url } = await getCustomerPortal();
-      // window.location.href = portal_url;
-
       toast({
         title: 'Opening payment portal...',
         description: 'You will be redirected to Stripe',
       });
 
-      console.log('Would redirect to Stripe Customer Portal');
+      // Call backend to get Stripe Customer Portal URL
+      const { portal_url } = await getCustomerPortal();
+      window.location.href = portal_url;
     } catch (err) {
       toast({
         title: 'Failed to open portal',

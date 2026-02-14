@@ -1,4 +1,4 @@
-import { ReactNode, useState } from 'react';
+import { ReactNode, useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import {
@@ -16,6 +16,7 @@ import {
   Building2,
   Check,
 } from 'lucide-react';
+import { getRecommendationsSummary, getBillingInfo } from '@/services/api';
 import { Button } from '@/components/ui/button';
 import {
   Popover,
@@ -49,9 +50,42 @@ function Sidebar() {
   const navigate = useNavigate();
   const [userPopoverOpen, setUserPopoverOpen] = useState(false);
   const { unreadCount } = useNotifications();
+  const [activeRecommendationsCount, setActiveRecommendationsCount] = useState(0);
+  const [billingInfo, setBillingInfo] = useState({
+    plan: 'Free Plan',
+    usage: 0,
+    limit: 10000,
+  });
 
-  // Mock: active recommendations count (in real app, this would come from API)
-  const activeRecommendationsCount = 5;
+  // Fetch recommendations summary
+  useEffect(() => {
+    const fetchRecommendations = async () => {
+      try {
+        const summary = await getRecommendationsSummary();
+        setActiveRecommendationsCount(summary.active_count);
+      } catch (error) {
+        console.error('Failed to fetch recommendations summary:', error);
+      }
+    };
+    fetchRecommendations();
+  }, []);
+
+  // Fetch billing info
+  useEffect(() => {
+    const fetchBilling = async () => {
+      try {
+        const info = await getBillingInfo();
+        setBillingInfo({
+          plan: info.plan === 'free' ? 'Free Plan' : info.plan === 'pro' ? 'Pro Plan' : 'Business Plan',
+          usage: info.usage,
+          limit: info.limit,
+        });
+      } catch (error) {
+        console.error('Failed to fetch billing info:', error);
+      }
+    };
+    fetchBilling();
+  }, []);
 
   const handleSignOut = async () => {
     await signOut();
@@ -71,25 +105,14 @@ function Sidebar() {
     return username.charAt(0).toUpperCase() + username.slice(1);
   };
 
-  // Mock usage data - in real app, this would come from API
-  const getUsageData = () => {
-    // Generate consistent mock data based on user
-    const seed = profile?.email ? String(profile.email).length : 5;
-    const used = 7000 + (seed * 123);
-    const limit = 10000;
-    const remaining = limit - used;
-    const percentage = Math.round((used / limit) * 100);
-    
-    return {
-      used,
-      limit,
-      remaining,
-      percentage,
-      plan: 'Free Plan'
-    };
+  // Calculate usage data from billing info
+  const usage = {
+    used: billingInfo.usage,
+    limit: billingInfo.limit,
+    remaining: billingInfo.limit - billingInfo.usage,
+    percentage: billingInfo.limit > 0 ? Math.round((billingInfo.usage / billingInfo.limit) * 100) : 0,
+    plan: billingInfo.plan,
   };
-
-  const usage = getUsageData();
 
   return (
     <div className="flex flex-col h-full bg-white border-r border-gray-200">
