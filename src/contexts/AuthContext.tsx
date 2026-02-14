@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { AuthService } from '@/services/auth';
+import { AuthService, type OAuthProvider } from '@/services/auth';
+import { API_CONFIG } from '@/config/api';
 import type { User, Profile, Workspace } from '@/types';
 
 interface AuthContextType {
@@ -8,11 +9,15 @@ interface AuthContextType {
   workspace: Workspace | null;
   loading: boolean;
   onboardingComplete: boolean;
-  signInWithUsername: (username: string, password: string) => Promise<{ error: Error | null }>;
-  signUpWithUsername: (username: string, password: string, companyName?: string) => Promise<{ error: Error | null }>;
-  signOut: () => Promise<void>;
+  signInWithUsername: (username: string, password: string, rememberMe?: boolean) => Promise<{ error: Error | null }>;
+  signUpWithUsername: (username: string, password: string, companyName?: string, inviteToken?: string) => Promise<{ error: Error | null }>;
+  signInWithOAuth: (provider: OAuthProvider, redirectUrl?: string) => void;
+  handleOAuthCallback: (provider: OAuthProvider, code: string, state?: string, error?: string) => Promise<{ error: Error | null }>;
+  signOut: (allDevices?: boolean) => Promise<void>;
   refreshProfile: () => Promise<void>;
-  completeOnboarding: () => void;
+  completeOnboarding: () => Promise<void>;
+  resendVerificationEmail: () => Promise<{ error: Error | null }>;
+  verifyEmail: (token: string) => Promise<{ error: Error | null }>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -61,17 +66,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setLoading(false);
   }, []);
 
-  const signInWithUsername = async (username: string, password: string) => {
+  const signInWithUsername = async (username: string, password: string, rememberMe: boolean = false) => {
     try {
       // If username contains @, use it as email directly, otherwise append @miaoda.com
       const email = username.includes('@') ? username : `${username}@miaoda.com`;
 
-      const authData = await AuthService.signIn(email, password);
+      // Use real API if not in mock mode
+      const authData = API_CONFIG.useMockData
+        ? await AuthService.signIn(email, password)
+        : await AuthService.signInAPI(email, password, rememberMe);
 
       // Update state
       setUser(authData.user);
       setProfile(authData.profile);
       setWorkspace(authData.workspace);
+
+      // Store current workspace ID for header injection
+      if (authData.workspace?.id) {
+        localStorage.setItem('preto_current_workspace_id', authData.workspace.id);
+      }
 
       // Check onboarding status after login
       const onboardingStatus = localStorage.getItem('onboarding_complete');
@@ -83,21 +96,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const signUpWithUsername = async (username: string, password: string, companyName?: string) => {
+  const signUpWithUsername = async (
+    username: string,
+    password: string,
+    companyName?: string,
+    inviteToken?: string
+  ) => {
     try {
       // If username contains @, use it as email directly, otherwise append @miaoda.com
       const email = username.includes('@') ? username : `${username}@miaoda.com`;
 
-      const authData = await AuthService.signUp(email, password, companyName);
+      // Use real API if not in mock mode
+      const authData = API_CONFIG.useMockData
+        ? await AuthService.signUp(email, password, companyName)
+        : await AuthService.signUpAPI(email, password, companyName, inviteToken);
 
       // Update state
       setUser(authData.user);
       setProfile(authData.profile);
       setWorkspace(authData.workspace);
 
-      // New users haven't completed onboarding
-      localStorage.setItem('onboarding_complete', 'false');
-      setOnboardingComplete(false);
+      // Store current workspace ID for header injection
+      if (authData.workspace?.id) {
+        localStorage.setItem('preto_current_workspace_id', authData.workspace.id);
+      }
+
+      // New users haven't completed onboarding (unless they joined via invite)
+      const isInvite = !!inviteToken;
+      localStorage.setItem('onboarding_complete', isInvite ? 'true' : 'false');
+      setOnboardingComplete(isInvite);
 
       return { error: null };
     } catch (error) {
@@ -105,32 +132,123 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const signOut = async () => {
-    await AuthService.signOut();
+  const signOut = async (allDevices: boolean = false) => {
+    // Use real API if not in mock mode
+    if (API_CONFIG.useMockData) {
+      await AuthService.signOut();
+    } else {
+      await AuthService.signOutAPI(allDevices);
+    }
+
     setUser(null);
     setProfile(null);
     setWorkspace(null);
     setOnboardingComplete(false);
     localStorage.removeItem('onboarding_complete');
+    localStorage.removeItem('preto_current_workspace_id');
   };
 
-  const completeOnboarding = () => {
-    localStorage.setItem('onboarding_complete', 'true');
-    setOnboardingComplete(true);
+  const signInWithOAuth = (provider: OAuthProvider, redirectUrl?: string) => {
+    // OAuth sign-in redirects to provider, always uses real API
+    if (provider === 'google') {
+      AuthService.signInWithGoogleAPI(redirectUrl);
+    } else if (provider === 'github') {
+      AuthService.signInWithGitHubAPI(redirectUrl);
+    }
+  };
+
+  const handleOAuthCallback = async (
+    provider: OAuthProvider,
+    code: string,
+    state?: string,
+    error?: string
+  ) => {
+    try {
+      if (error) {
+        throw new Error(error);
+      }
+
+      const authData = await AuthService.handleOAuthCallbackAPI(provider, code, state, error);
+
+      // Update state
+      setUser(authData.user);
+      setProfile(authData.profile);
+      setWorkspace(authData.workspace);
+
+      // Store current workspace ID
+      if (authData.workspace?.id) {
+        localStorage.setItem('preto_current_workspace_id', authData.workspace.id);
+      }
+
+      // OAuth accounts are auto-verified, check onboarding status
+      const onboardingStatus = localStorage.getItem('onboarding_complete');
+      setOnboardingComplete(onboardingStatus === 'true');
+
+      return { error: null };
+    } catch (error) {
+      return { error: error as Error };
+    }
+  };
+
+  const resendVerificationEmail = async () => {
+    try {
+      await AuthService.resendVerificationAPI();
+      return { error: null };
+    } catch (error) {
+      return { error: error as Error };
+    }
+  };
+
+  const verifyEmail = async (token: string) => {
+    try {
+      await AuthService.verifyEmailAPI(token);
+
+      // Update user state to mark email as verified
+      if (user) {
+        setUser({ ...user, email_verified: true });
+      }
+
+      return { error: null };
+    } catch (error) {
+      return { error: error as Error };
+    }
+  };
+
+  const completeOnboarding = async () => {
+    try {
+      // Call backend API if not in mock mode
+      if (!API_CONFIG.useMockData) {
+        const { completeOnboarding: completeOnboardingAPI } = await import('@/services/api');
+        await completeOnboardingAPI();
+      }
+
+      // Update local state
+      localStorage.setItem('onboarding_complete', 'true');
+      setOnboardingComplete(true);
+    } catch (error) {
+      console.error('Failed to complete onboarding:', error);
+      // Still update local state even if API call fails
+      localStorage.setItem('onboarding_complete', 'true');
+      setOnboardingComplete(true);
+    }
   };
 
   return (
-    <AuthContext.Provider value={{ 
-      user, 
-      profile, 
-      workspace, 
-      loading, 
+    <AuthContext.Provider value={{
+      user,
+      profile,
+      workspace,
+      loading,
       onboardingComplete,
-      signInWithUsername, 
-      signUpWithUsername, 
-      signOut, 
+      signInWithUsername,
+      signUpWithUsername,
+      signInWithOAuth,
+      handleOAuthCallback,
+      signOut,
       refreshProfile,
-      completeOnboarding 
+      completeOnboarding,
+      resendVerificationEmail,
+      verifyEmail,
     }}>
       {children}
     </AuthContext.Provider>

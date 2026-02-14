@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import AppLayout from '@/components/layouts/AppLayout';
@@ -9,95 +9,76 @@ import { Badge } from '@/components/ui/badge';
 import { TrendingUp, TrendingDown, DollarSign, Activity, Zap, Lightbulb, Clock, Tag, Wrench, X } from 'lucide-react';
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis, Cell, Pie, PieChart, Bar, BarChart } from 'recharts';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
-
-// Hardcoded mock data
-const mockKPIData = {
-  total_spend: 1247.83,
-  spend_change: 12.5,
-  total_requests: 45678,
-  requests_change: 8.3,
-  avg_cost_per_request: 0.0273,
-  cost_change: -3.2,
-  available_savings: 312.50,
-};
-
-const mockDailySpend = [
-  { date: '2026-02-01', 'gpt-4': 45.20, 'gpt-3.5-turbo': 12.30, 'gpt-4-turbo': 28.50 },
-  { date: '2026-02-02', 'gpt-4': 52.10, 'gpt-3.5-turbo': 15.20, 'gpt-4-turbo': 31.20 },
-  { date: '2026-02-03', 'gpt-4': 48.30, 'gpt-3.5-turbo': 13.80, 'gpt-4-turbo': 29.10 },
-  { date: '2026-02-04', 'gpt-4': 55.40, 'gpt-3.5-turbo': 16.50, 'gpt-4-turbo': 33.80 },
-  { date: '2026-02-05', 'gpt-4': 51.20, 'gpt-3.5-turbo': 14.90, 'gpt-4-turbo': 30.50 },
-];
-
-const mockModelBreakdown = [
-  { name: 'gpt-4', requests: 12500, tokens: 2500000, cost: 625.00, percentage: 50.1, color: '#635BFF' },
-  { name: 'gpt-4-turbo', requests: 8200, tokens: 1640000, cost: 328.00, percentage: 26.3, color: '#8B7FFF' },
-  { name: 'gpt-3.5-turbo', requests: 24978, tokens: 1498680, cost: 294.83, percentage: 23.6, color: '#B8AFFF' },
-];
-
-const mockFeatureBreakdown = [
-  { name: 'chat-completion', requests: 18500, tokens: 3700000, cost: 555.00, percentage: 44.5 },
-  { name: 'code-generation', requests: 12300, tokens: 2460000, cost: 369.00, percentage: 29.6 },
-  { name: 'summarization', requests: 8900, tokens: 1780000, cost: 213.60, percentage: 17.1 },
-  { name: 'translation', requests: 5978, tokens: 898680, cost: 110.23, percentage: 8.8 },
-];
-
-const mockRecommendations = [
-  {
-    id: '1',
-    type: 'model_downgrade',
-    title: 'Switch simple tasks to GPT-3.5 Turbo',
-    description: '8,234 requests with <500 tokens could use a cheaper model',
-    severity: 'high' as const,
-    monthly_savings: 156.80,
-    affected_requests: 8234,
-    effort: 'easy' as const,
-    risk_level: 'low' as const,
-  },
-  {
-    id: '2',
-    type: 'duplicate_caching',
-    title: 'Cache duplicate prompts',
-    description: '2,145 identical prompts detected in the last 7 days',
-    severity: 'medium' as const,
-    monthly_savings: 89.40,
-    affected_requests: 2145,
-    effort: 'medium' as const,
-    risk_level: 'low' as const,
-  },
-  {
-    id: '3',
-    type: 'prompt_optimization',
-    title: 'Optimize bloated prompts',
-    description: '1,523 prompts exceed 2000 tokens with repetitive content',
-    severity: 'medium' as const,
-    monthly_savings: 66.30,
-    affected_requests: 1523,
-    effort: 'hard' as const,
-    risk_level: 'medium' as const,
-  },
-];
-
-const mockRecentRequests = [
-  { id: '1', timestamp: '2026-02-05T14:32:15Z', model: 'gpt-4', input_tokens: 450, output_tokens: 320, cost: 0.0385, feature: 'chat-completion', status: 200 },
-  { id: '2', timestamp: '2026-02-05T14:31:42Z', model: 'gpt-3.5-turbo', input_tokens: 280, output_tokens: 150, cost: 0.0086, feature: 'summarization', status: 200 },
-  { id: '3', timestamp: '2026-02-05T14:30:18Z', model: 'gpt-4-turbo', input_tokens: 620, output_tokens: 480, cost: 0.0550, feature: 'code-generation', status: 200 },
-  { id: '4', timestamp: '2026-02-05T14:29:05Z', model: 'gpt-4', input_tokens: 380, output_tokens: 290, cost: 0.0335, feature: 'translation', status: 200 },
-  { id: '5', timestamp: '2026-02-05T14:27:33Z', model: 'gpt-3.5-turbo', input_tokens: 195, output_tokens: 120, cost: 0.0063, feature: 'chat-completion', status: 200 },
-];
+import { useDashboard } from '@/hooks/useDashboard';
+import { getUsageByModel, getUsageByFeature, getRecommendations, getRequests } from '@/services/api';
+import { DashboardKPISkeleton, ChartSkeleton } from '@/components/common/SkeletonLoader';
+import ErrorMessage from '@/components/common/ErrorMessage';
+import FilterBanner from '@/components/dashboard/FilterBanner';
+import KPICards from '@/components/dashboard/KPICards';
+import FinishSetupBanner from '@/components/dashboard/FinishSetupBanner';
+import RequestDetailSlideOver from '@/components/RequestDetailSlideOver';
 
 export default function Dashboard() {
   const [dateRange, setDateRange] = useState<'today' | '7d' | 'month' | '30d'>('month');
   const [showBanner, setShowBanner] = useState(true);
+  const [modelFilter, setModelFilter] = useState<string | null>(null);
+  const [selectedRequestId, setSelectedRequestId] = useState<string | null>(null);
+  const [showSlideOver, setShowSlideOver] = useState(false);
+  const [modelBreakdown, setModelBreakdown] = useState<any[]>([]);
+  const [featureBreakdown, setFeatureBreakdown] = useState<any[]>([]);
+  const [recommendations, setRecommendations] = useState<any[]>([]);
+  const [recentRequests, setRecentRequests] = useState<any[]>([]);
+  const [dailySpend, setDailySpend] = useState<any[]>([]);
+
   const { onboardingComplete } = useAuth();
   const navigate = useNavigate();
-  
-  const kpiData = mockKPIData;
-  const dailySpend = mockDailySpend;
-  const modelBreakdown = mockModelBreakdown;
-  const featureBreakdown = mockFeatureBreakdown;
-  const recommendations = mockRecommendations;
-  const recentRequests = mockRecentRequests;
+
+  // Fetch KPI data with model filter
+  const { data: kpiData, loading, error, refetch } = useDashboard({
+    modelFilter: modelFilter || undefined
+  });
+
+  // Fetch additional dashboard data
+  useEffect(() => {
+    const fetchDashboardData = async () => {
+      try {
+        const [models, features, recs, requests] = await Promise.all([
+          getUsageByModel({}),
+          getUsageByFeature({}),
+          getRecommendations('active'),
+          getRequests({ limit: 5 }),
+        ]);
+
+        setModelBreakdown(models);
+        setFeatureBreakdown(features);
+        setRecommendations(recs || []);
+        setRecentRequests(requests.items || []);
+      } catch (err) {
+        console.error('Error fetching dashboard data:', err);
+      }
+    };
+
+    fetchDashboardData();
+  }, [modelFilter]);
+
+  // Interactive click handlers
+  const handleModelClick = (modelName: string) => {
+    setModelFilter(modelName);
+    refetch();
+  };
+
+  const handleFeatureClick = (featureName: string) => {
+    navigate(`/usage?view=feature&feature=${featureName}`);
+  };
+
+  const handleRecommendationClick = (recId: string) => {
+    navigate(`/recommendations/${recId}`);
+  };
+
+  const handleRequestClick = (requestId: string) => {
+    setSelectedRequestId(requestId);
+    setShowSlideOver(true);
+  };
 
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat('en-US', {
@@ -124,30 +105,19 @@ export default function Dashboard() {
       <div className="p-6 space-y-6">
         {/* Finish Setup Banner */}
         {!onboardingComplete && showBanner && (
-          <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 flex items-center justify-between">
-            <div className="flex items-center space-x-3">
-              <Wrench className="w-5 h-5 text-blue-600" />
-              <p className="text-sm text-gray-700">
-                Finish setting up Preto to start tracking costs.
-              </p>
-            </div>
-            <div className="flex items-center space-x-2">
-              <Button
-                size="sm"
-                onClick={() => navigate('/onboarding/connect')}
-                className="bg-brand-primary hover:bg-brand-primary-hover"
-              >
-                Complete Setup →
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => setShowBanner(false)}
-              >
-                <X className="w-4 h-4" />
-              </Button>
-            </div>
-          </div>
+          <FinishSetupBanner onDismiss={() => setShowBanner(false)} />
+        )}
+
+        {/* Filter Banner */}
+        {modelFilter && (
+          <FilterBanner
+            filterType="Model"
+            filterValue={modelFilter}
+            onClear={() => {
+              setModelFilter(null);
+              refetch();
+            }}
+          />
         )}
 
         {/* Header */}
@@ -170,90 +140,9 @@ export default function Dashboard() {
         </div>
 
         {/* KPI Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          <Card className="border-gray-200 bg-white">
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium text-gray-600">Total Spend</CardTitle>
-              <div className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center">
-                <DollarSign className="w-4 h-4 text-gray-600" />
-              </div>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-gray-900">{formatCurrency(kpiData.total_spend)}</div>
-              <div className="flex items-center mt-1 text-xs">
-                {kpiData.spend_change >= 0 ? (
-                  <TrendingUp className="w-3 h-3 text-danger mr-1" />
-                ) : (
-                  <TrendingDown className="w-3 h-3 text-success mr-1" />
-                )}
-                <span className={kpiData.spend_change >= 0 ? 'text-danger' : 'text-success'}>
-                  {formatPercentage(kpiData.spend_change)}
-                </span>
-                <span className="text-gray-500 ml-1">vs last period</span>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border-gray-200 bg-white">
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium text-gray-600">Total Requests</CardTitle>
-              <div className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center">
-                <Activity className="w-4 h-4 text-gray-600" />
-              </div>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-gray-900">{formatNumber(kpiData.total_requests)}</div>
-              <div className="flex items-center mt-1 text-xs">
-                {kpiData.requests_change >= 0 ? (
-                  <TrendingUp className="w-3 h-3 text-brand-primary mr-1" />
-                ) : (
-                  <TrendingDown className="w-3 h-3 text-gray-400 mr-1" />
-                )}
-                <span className="text-gray-500">
-                  {formatPercentage(kpiData.requests_change)} vs last period
-                </span>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border-gray-200 bg-white">
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium text-gray-600">Avg Cost/Request</CardTitle>
-              <div className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center">
-                <Zap className="w-4 h-4 text-gray-600" />
-              </div>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-gray-900">{formatCurrency(kpiData.avg_cost_per_request)}</div>
-              <div className="flex items-center mt-1 text-xs">
-                {kpiData.cost_change >= 0 ? (
-                  <TrendingUp className="w-3 h-3 text-danger mr-1" />
-                ) : (
-                  <TrendingDown className="w-3 h-3 text-success mr-1" />
-                )}
-                <span className={kpiData.cost_change >= 0 ? 'text-danger' : 'text-success'}>
-                  {formatPercentage(kpiData.cost_change)}
-                </span>
-                <span className="text-gray-500 ml-1">vs last period</span>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border-success bg-success-light">
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium text-gray-600">Available Savings</CardTitle>
-              <div className="w-8 h-8 rounded-full bg-white flex items-center justify-center">
-                <Lightbulb className="w-4 h-4 text-success" />
-              </div>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-success">{formatCurrency(kpiData.available_savings)}</div>
-              <p className="text-xs text-gray-600 mt-1">
-                {recommendations.length} optimization{recommendations.length !== 1 ? 's' : ''} available
-              </p>
-            </CardContent>
-          </Card>
-        </div>
+        {loading && <DashboardKPISkeleton />}
+        {error && <ErrorMessage message={error.message} onRetry={refetch} />}
+        {kpiData && !loading && !error && <KPICards data={kpiData} />}
 
         {/* Spend Over Time - Full Width */}
         <Card className="border-gray-200 bg-white">
@@ -337,10 +226,16 @@ export default function Dashboard() {
                           cx="50%"
                           cy="50%"
                           outerRadius={100}
-                          label={(entry) => `${entry.name}: ${entry.percentage.toFixed(1)}%`}
+                          label={(entry) => `${entry.name}: ${entry.percentage ? entry.percentage.toFixed(1) : '0'}%`}
+                          onClick={(data) => handleModelClick(data.name)}
                         >
-                          {modelBreakdown.map((_, index) => (
-                            <Cell key={`cell-${index}`} fill={CHART_COLORS[index % CHART_COLORS.length]} />
+                          {modelBreakdown.map((entry, index) => (
+                            <Cell
+                              key={`cell-${index}`}
+                              fill={CHART_COLORS[index % CHART_COLORS.length]}
+                              className="cursor-pointer hover:opacity-80"
+                              onClick={() => handleModelClick(entry.name)}
+                            />
                           ))}
                         </Pie>
                         <Tooltip formatter={(value: number) => formatCurrency(value)} />
@@ -378,7 +273,13 @@ export default function Dashboard() {
                       <XAxis type="number" tickFormatter={(value) => `$${value.toFixed(2)}`} stroke="hsl(var(--gray-400))" fontSize={12} />
                       <YAxis type="category" dataKey="name" stroke="hsl(var(--gray-400))" fontSize={12} width={100} />
                       <ChartTooltip content={<ChartTooltipContent />} />
-                      <Bar dataKey="cost" fill="hsl(var(--chart-2))" radius={[0, 4, 4, 0]} />
+                      <Bar
+                        dataKey="cost"
+                        fill="hsl(var(--chart-2))"
+                        radius={[0, 4, 4, 0]}
+                        onClick={(data) => handleFeatureClick(data.name)}
+                        className="cursor-pointer"
+                      />
                     </BarChart>
                   </ResponsiveContainer>
                 </ChartContainer>

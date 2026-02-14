@@ -1,0 +1,440 @@
+// Real API Service Layer for Preto.ai
+// All methods call actual backend endpoints
+
+import { http } from '@/lib/http/client';
+import type { PaginatedResponse } from '@/lib/http/types';
+import type {
+  Profile,
+  Workspace,
+  ApiKey,
+  Request,
+  KPIData,
+  UsageBreakdown,
+  DailySpend,
+  Recommendation,
+  Alert,
+  AlertHistory,
+  TeamInvitation,
+  UserRole,
+} from '@/types';
+
+// ============================================================================
+// PROFILE OPERATIONS
+// ============================================================================
+
+export async function getProfile(userId: string): Promise<Profile> {
+  return http.get<Profile>(`/profiles/${userId}`);
+}
+
+export async function getWorkspaceProfiles(workspaceId: string): Promise<Profile[]> {
+  return http.get<Profile[]>(`/workspaces/${workspaceId}/profiles`);
+}
+
+export async function updateProfileRole(
+  profileId: string,
+  role: UserRole
+): Promise<Profile> {
+  return http.patch<Profile>(`/profiles/${profileId}`, { role });
+}
+
+// ============================================================================
+// WORKSPACE OPERATIONS
+// ============================================================================
+
+export async function getWorkspace(workspaceId: string): Promise<Workspace> {
+  return http.get<Workspace>(`/workspaces/${workspaceId}`);
+}
+
+export async function updateWorkspace(
+  workspaceId: string,
+  data: Partial<Workspace>
+): Promise<Workspace> {
+  return http.patch<Workspace>(`/workspaces/${workspaceId}`, data);
+}
+
+export async function getWorkspaces(): Promise<Workspace[]> {
+  return http.get<Workspace[]>('/workspaces');
+}
+
+export async function createWorkspace(name: string): Promise<Workspace> {
+  return http.post<Workspace>('/workspaces', { name });
+}
+
+export async function deleteWorkspace(workspaceId: string): Promise<void> {
+  return http.delete<void>(`/workspaces/${workspaceId}`);
+}
+
+export async function cancelWorkspaceDeletion(workspaceId: string): Promise<void> {
+  return http.post<void>(`/workspaces/${workspaceId}/cancel-deletion`);
+}
+
+// ============================================================================
+// API KEYS OPERATIONS
+// ============================================================================
+
+export async function getApiKeys(): Promise<ApiKey[]> {
+  return http.get<ApiKey[]>('/keys/preto');
+}
+
+export async function createApiKey(name: string): Promise<ApiKey & { key: string }> {
+  return http.post<ApiKey & { key: string }>('/keys/preto', { name });
+}
+
+export async function revokeApiKey(keyId: string): Promise<void> {
+  return http.delete<void>(`/keys/preto/${keyId}`);
+}
+
+// Provider keys (OpenAI, Anthropic)
+export async function getProviderKeys(): Promise<any[]> {
+  return http.get<any[]>('/keys/provider');
+}
+
+export async function createProviderKey(data: {
+  provider: string;
+  name: string;
+  api_key: string;
+}): Promise<any> {
+  return http.post<any>('/keys/provider', data);
+}
+
+export async function testProviderKey(keyId: string): Promise<{ valid: boolean }> {
+  return http.post<{ valid: boolean }>(`/keys/provider/${keyId}/test`);
+}
+
+export async function deleteProviderKey(keyId: string): Promise<void> {
+  return http.delete<void>(`/keys/provider/${keyId}`);
+}
+
+// ============================================================================
+// REQUEST/LOGS OPERATIONS
+// ============================================================================
+
+export async function getRequests(params: {
+  offset?: number;
+  limit?: number;
+  model?: string;
+  feature?: string;
+  user_id?: string;
+  environment?: string;
+  status_code?: number;
+  cost_min?: number;
+  cost_max?: number;
+  start_date?: string;
+  end_date?: string;
+  search?: string;
+}): Promise<PaginatedResponse<Request>> {
+  return http.get<PaginatedResponse<Request>>('/logs', { params });
+}
+
+export async function getRequest(requestId: string): Promise<Request> {
+  return http.get<Request>(`/logs/${requestId}`);
+}
+
+export async function getRequestCount(filters?: any): Promise<number> {
+  const response = await http.get<{ count: number }>('/logs/count', { params: filters });
+  return response.count;
+}
+
+export async function exportLogsCSV(filters?: any): Promise<Blob> {
+  const response = await http.post('/logs/export', filters, {
+    responseType: 'blob',
+  });
+  return response as any; // Blob type
+}
+
+// ============================================================================
+// KPI/DASHBOARD OPERATIONS
+// ============================================================================
+
+export async function getKPIData(params?: {
+  start_date?: string;
+  end_date?: string;
+  model?: string;
+}): Promise<KPIData> {
+  return http.get<KPIData>('/dashboard', { params });
+}
+
+// ============================================================================
+// USAGE BREAKDOWN OPERATIONS
+// ============================================================================
+
+export async function getUsageByModel(params: {
+  start_date?: string;
+  end_date?: string;
+}): Promise<UsageBreakdown[]> {
+  return http.get<UsageBreakdown[]>('/usage/by-model', { params });
+}
+
+export async function getUsageByFeature(params: {
+  start_date?: string;
+  end_date?: string;
+}): Promise<UsageBreakdown[]> {
+  return http.get<UsageBreakdown[]>('/usage/by-feature', { params });
+}
+
+export async function getUsageByUser(params: {
+  start_date?: string;
+  end_date?: string;
+}): Promise<UsageBreakdown[]> {
+  return http.get<UsageBreakdown[]>('/usage/by-user', { params });
+}
+
+export async function getUsageByDay(params: {
+  start_date?: string;
+  end_date?: string;
+}): Promise<DailySpend[]> {
+  return http.get<DailySpend[]>('/usage/by-day', { params });
+}
+
+export async function getUsageByHour(params: {
+  start_date?: string;
+  end_date?: string;
+}): Promise<any[]> {
+  return http.get<any[]>('/usage/by-hour', { params });
+}
+
+export async function exportUsageCSV(params: {
+  view: string;
+  start_date?: string;
+  end_date?: string;
+}): Promise<Blob> {
+  const response = await http.get('/usage/export', {
+    params,
+    responseType: 'blob',
+  });
+  return response as any; // Blob type
+}
+
+// Alias for backward compatibility
+export const getDailySpend = getUsageByDay;
+
+// ============================================================================
+// RECOMMENDATION OPERATIONS
+// ============================================================================
+
+export async function getRecommendations(status?: string): Promise<Recommendation[]> {
+  return http.get<Recommendation[]>('/recommendations', {
+    params: status ? { status } : undefined,
+  });
+}
+
+export async function getRecommendation(id: string): Promise<Recommendation> {
+  return http.get<Recommendation>(`/recommendations/${id}`);
+}
+
+export async function updateRecommendationStatus(
+  id: string,
+  status: string,
+  data?: any
+): Promise<Recommendation> {
+  return http.patch<Recommendation>(`/recommendations/${id}`, {
+    status,
+    ...data,
+  });
+}
+
+export async function generateRecommendations(): Promise<{ message: string; count: number }> {
+  return http.post<{ message: string; count: number }>('/recommendations/generate');
+}
+
+export async function getRecommendationsSummary(): Promise<{
+  active_count: number;
+  total_savings: number;
+}> {
+  return http.get<{ active_count: number; total_savings: number }>(
+    '/recommendations/summary'
+  );
+}
+
+// ============================================================================
+// ALERT OPERATIONS
+// ============================================================================
+
+export async function getAlerts(): Promise<Alert[]> {
+  return http.get<Alert[]>('/alerts/rules');
+}
+
+export async function getAlert(id: string): Promise<Alert> {
+  return http.get<Alert>(`/alerts/rules/${id}`);
+}
+
+export async function createAlert(data: Partial<Alert>): Promise<Alert> {
+  return http.post<Alert>('/alerts/rules', data);
+}
+
+export async function updateAlert(id: string, data: Partial<Alert>): Promise<Alert> {
+  return http.patch<Alert>(`/alerts/rules/${id}`, data);
+}
+
+export async function deleteAlert(id: string): Promise<void> {
+  return http.delete<void>(`/alerts/rules/${id}`);
+}
+
+export async function getAlertHistory(params?: {
+  offset?: number;
+  limit?: number;
+}): Promise<PaginatedResponse<AlertHistory>> {
+  return http.get<PaginatedResponse<AlertHistory>>('/alerts/events', { params });
+}
+
+export async function acknowledgeAlert(eventId: string): Promise<void> {
+  return http.post<void>(`/alerts/events/${eventId}/acknowledge`);
+}
+
+// ============================================================================
+// TEAM/INVITATION OPERATIONS
+// ============================================================================
+
+export async function getTeamInvitations(): Promise<TeamInvitation[]> {
+  return http.get<TeamInvitation[]>('/team/invitations');
+}
+
+export async function createTeamInvitation(data: {
+  email: string;
+  role: UserRole;
+}): Promise<TeamInvitation> {
+  return http.post<TeamInvitation>('/team/invitations', data);
+}
+
+export async function deleteTeamInvitation(id: string): Promise<void> {
+  return http.delete<void>(`/team/invitations/${id}`);
+}
+
+export async function getTeamMembers(): Promise<Profile[]> {
+  return http.get<Profile[]>('/team');
+}
+
+export async function removeTeamMember(memberId: string): Promise<void> {
+  return http.delete<void>(`/team/${memberId}`);
+}
+
+export async function updateTeamMemberRole(
+  memberId: string,
+  role: UserRole
+): Promise<Profile> {
+  return http.patch<Profile>(`/team/${memberId}`, { role });
+}
+
+export async function getInviteLink(): Promise<{
+  token: string;
+  url: string;
+  expires_at: string;
+  max_uses: number;
+  role: UserRole;
+}> {
+  return http.get('/team/invite-link');
+}
+
+export async function createInviteLink(data: {
+  expires_in_days: number;
+  max_uses: number;
+  role: UserRole;
+}): Promise<{
+  token: string;
+  url: string;
+  expires_at: string;
+}> {
+  return http.post('/team/invite-link', data);
+}
+
+export async function revokeInviteLink(): Promise<void> {
+  return http.delete('/team/invite-link');
+}
+
+export async function transferOwnership(newOwnerId: string): Promise<void> {
+  return http.post('/team/transfer-ownership', { new_owner_id: newOwnerId });
+}
+
+// ============================================================================
+// ONBOARDING OPERATIONS
+// ============================================================================
+
+export async function getOnboardingStatus(): Promise<{
+  completed: boolean;
+  api_key_hint: string;
+  first_request_received: boolean;
+}> {
+  return http.get('/onboarding/status');
+}
+
+export async function checkFirstRequest(): Promise<{ received: boolean }> {
+  return http.get('/onboarding/check-first-request');
+}
+
+export async function completeOnboarding(): Promise<void> {
+  return http.post('/onboarding/complete');
+}
+
+// ============================================================================
+// NOTIFICATIONS OPERATIONS
+// ============================================================================
+
+export async function getUnreadCount(): Promise<{ count: number }> {
+  return http.get('/notifications/unread-count');
+}
+
+export async function getRecentNotifications(limit: number = 5): Promise<any[]> {
+  return http.get('/notifications/recent', { params: { limit } });
+}
+
+export async function acknowledgeNotification(id: string): Promise<void> {
+  return http.post(`/notifications/${id}/acknowledge`);
+}
+
+export async function acknowledgeAllNotifications(): Promise<void> {
+  return http.post('/notifications/acknowledge-all');
+}
+
+// ============================================================================
+// SETTINGS OPERATIONS
+// ============================================================================
+
+export async function getPrivacySettings(): Promise<{
+  log_prompts: boolean;
+  log_completions: boolean;
+}> {
+  return http.get('/settings/privacy');
+}
+
+export async function updatePrivacySettings(data: {
+  log_prompts?: boolean;
+  log_completions?: boolean;
+}): Promise<void> {
+  return http.patch('/settings/privacy', data);
+}
+
+export async function requestDataExport(): Promise<{ message: string }> {
+  return http.post('/settings/privacy/export-all');
+}
+
+// ============================================================================
+// BILLING OPERATIONS
+// ============================================================================
+
+export async function getBillingInfo(): Promise<{
+  plan: string;
+  usage: number;
+  limit: number;
+  seats: number;
+  seat_limit: number;
+}> {
+  return http.get('/billing');
+}
+
+export async function createCheckoutSession(tier: string): Promise<{
+  checkout_url: string;
+}> {
+  return http.post('/billing/checkout', { tier });
+}
+
+export async function downgradePlan(tier: string): Promise<void> {
+  return http.post('/billing/downgrade', { tier });
+}
+
+export async function getCustomerPortal(): Promise<{ portal_url: string }> {
+  return http.get('/billing/portal');
+}
+
+export async function getInvoices(): Promise<any[]> {
+  return http.get('/billing/invoices');
+}

@@ -1,9 +1,12 @@
 // JWT Authentication Service for Preto.ai
 import type { Profile, Workspace } from '@/types';
+import { http } from '@/lib/http/client';
+import { API_CONFIG } from '@/config/api';
 
 export interface User {
   id: string;
   email: string;
+  email_verified?: boolean;
   created_at: string;
 }
 
@@ -21,6 +24,19 @@ interface Session {
   workspace: Workspace;
   token: string;
   expiresAt: number;
+}
+
+// OAuth provider types
+export type OAuthProvider = 'google' | 'github';
+
+// Password reset types
+interface PasswordResetResponse {
+  message: string;
+}
+
+interface VerificationResponse {
+  message: string;
+  verified: boolean;
 }
 
 // Mock user database
@@ -265,5 +281,271 @@ export class AuthService {
     localStorage.setItem(STORAGE_KEYS.EXPIRES_AT, expiresAt.toString());
 
     return newToken;
+  }
+
+  // ============================================================================
+  // REAL API METHODS (used when VITE_USE_MOCK_DATA=false)
+  // ============================================================================
+
+  /**
+   * Sign in with email and password (Real API)
+   */
+  static async signInAPI(
+    email: string,
+    password: string,
+    rememberMe: boolean = false
+  ): Promise<AuthResponse> {
+    const response = await http.post<{
+      access_token: string;
+      refresh_token: string;
+      user: User;
+      profile: Profile;
+      workspace: Workspace;
+    }>('/auth/login', {
+      email,
+      password,
+      remember_me: rememberMe,
+    });
+
+    // Calculate token expiry based on remember_me
+    const expiresAt = rememberMe
+      ? Date.now() + 30 * 24 * 60 * 60 * 1000  // 30 days
+      : Date.now() + 24 * 60 * 60 * 1000;      // 24 hours
+
+    // Store tokens and session data
+    localStorage.setItem(STORAGE_KEYS.TOKEN, response.access_token);
+    localStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, response.refresh_token);
+    localStorage.setItem(STORAGE_KEYS.EXPIRES_AT, expiresAt.toString());
+    localStorage.setItem(STORAGE_KEYS.USER_DATA, JSON.stringify({
+      user: response.user,
+      profile: response.profile,
+      workspace: response.workspace,
+    }));
+
+    return {
+      user: response.user,
+      profile: response.profile,
+      workspace: response.workspace,
+      token: response.access_token,
+      refreshToken: response.refresh_token,
+    };
+  }
+
+  /**
+   * Sign up with email, password, and optional company name (Real API)
+   */
+  static async signUpAPI(
+    email: string,
+    password: string,
+    companyName?: string,
+    inviteToken?: string
+  ): Promise<AuthResponse> {
+    const response = await http.post<{
+      access_token: string;
+      refresh_token: string;
+      user: User;
+      profile: Profile;
+      workspace: Workspace;
+    }>('/auth/signup', {
+      email,
+      password,
+      company_name: companyName,
+      invite_token: inviteToken,
+    });
+
+    const expiresAt = Date.now() + 24 * 60 * 60 * 1000; // 24 hours
+
+    // Store tokens and session data
+    localStorage.setItem(STORAGE_KEYS.TOKEN, response.access_token);
+    localStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, response.refresh_token);
+    localStorage.setItem(STORAGE_KEYS.EXPIRES_AT, expiresAt.toString());
+    localStorage.setItem(STORAGE_KEYS.USER_DATA, JSON.stringify({
+      user: response.user,
+      profile: response.profile,
+      workspace: response.workspace,
+    }));
+
+    return {
+      user: response.user,
+      profile: response.profile,
+      workspace: response.workspace,
+      token: response.access_token,
+      refreshToken: response.refresh_token,
+    };
+  }
+
+  /**
+   * Initiate OAuth sign-in flow (Real API)
+   */
+  static signInWithGoogleAPI(redirectUrl?: string): void {
+    const returnUrl = redirectUrl || window.location.origin + '/oauth/callback';
+    const authUrl = `${API_CONFIG.baseURL}/auth/oauth/google?redirect=${encodeURIComponent(returnUrl)}`;
+    window.location.href = authUrl;
+  }
+
+  /**
+   * Initiate GitHub OAuth sign-in flow (Real API)
+   */
+  static signInWithGitHubAPI(redirectUrl?: string): void {
+    const returnUrl = redirectUrl || window.location.origin + '/oauth/callback';
+    const authUrl = `${API_CONFIG.baseURL}/auth/oauth/github?redirect=${encodeURIComponent(returnUrl)}`;
+    window.location.href = authUrl;
+  }
+
+  /**
+   * Handle OAuth callback (Real API)
+   */
+  static async handleOAuthCallbackAPI(
+    provider: OAuthProvider,
+    code: string,
+    state?: string,
+    error?: string
+  ): Promise<AuthResponse> {
+    if (error) {
+      throw new Error(error);
+    }
+
+    const response = await http.post<{
+      access_token: string;
+      refresh_token: string;
+      user: User;
+      profile: Profile;
+      workspace: Workspace;
+    }>(`/auth/oauth/${provider}/callback`, {
+      code,
+      state,
+    });
+
+    const expiresAt = Date.now() + 24 * 60 * 60 * 1000; // 24 hours
+
+    // Store tokens and session data
+    localStorage.setItem(STORAGE_KEYS.TOKEN, response.access_token);
+    localStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, response.refresh_token);
+    localStorage.setItem(STORAGE_KEYS.EXPIRES_AT, expiresAt.toString());
+    localStorage.setItem(STORAGE_KEYS.USER_DATA, JSON.stringify({
+      user: response.user,
+      profile: response.profile,
+      workspace: response.workspace,
+    }));
+
+    return {
+      user: response.user,
+      profile: response.profile,
+      workspace: response.workspace,
+      token: response.access_token,
+      refreshToken: response.refresh_token,
+    };
+  }
+
+  /**
+   * Refresh access token (Real API)
+   */
+  static async refreshTokenAPI(): Promise<string | null> {
+    const refreshToken = localStorage.getItem(STORAGE_KEYS.REFRESH_TOKEN);
+
+    if (!refreshToken) {
+      return null;
+    }
+
+    try {
+      const response = await http.post<{
+        access_token: string;
+        refresh_token: string;
+      }>('/auth/refresh', {
+        refresh_token: refreshToken,
+      });
+
+      // Update stored tokens
+      const expiresAt = Date.now() + 24 * 60 * 60 * 1000; // 24 hours
+      localStorage.setItem(STORAGE_KEYS.TOKEN, response.access_token);
+      localStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, response.refresh_token);
+      localStorage.setItem(STORAGE_KEYS.EXPIRES_AT, expiresAt.toString());
+
+      return response.access_token;
+    } catch (error) {
+      // Refresh failed, clear session
+      this.signOut();
+      return null;
+    }
+  }
+
+  /**
+   * Sign out (Real API)
+   */
+  static async signOutAPI(allDevices: boolean = false): Promise<void> {
+    try {
+      await http.post('/auth/logout', {
+        all_devices: allDevices,
+      });
+    } catch (error) {
+      // Ignore errors, still clear local session
+      console.error('Logout error:', error);
+    } finally {
+      // Clear all auth data from localStorage
+      localStorage.removeItem(STORAGE_KEYS.TOKEN);
+      localStorage.removeItem(STORAGE_KEYS.REFRESH_TOKEN);
+      localStorage.removeItem(STORAGE_KEYS.USER_DATA);
+      localStorage.removeItem(STORAGE_KEYS.EXPIRES_AT);
+    }
+  }
+
+  /**
+   * Forgot password - request reset email (Real API)
+   */
+  static async forgotPasswordAPI(email: string): Promise<PasswordResetResponse> {
+    const response = await http.post<PasswordResetResponse>('/auth/password-reset', {
+      email,
+    });
+
+    return response;
+  }
+
+  /**
+   * Reset password with token (Real API)
+   */
+  static async resetPasswordAPI(
+    token: string,
+    newPassword: string
+  ): Promise<PasswordResetResponse> {
+    const response = await http.post<PasswordResetResponse>('/auth/password-reset-confirm', {
+      token,
+      new_password: newPassword,
+    });
+
+    // Clear all sessions after password reset
+    this.signOut();
+
+    return response;
+  }
+
+  /**
+   * Resend email verification (Real API)
+   */
+  static async resendVerificationAPI(): Promise<VerificationResponse> {
+    const response = await http.post<VerificationResponse>('/auth/resend-verification');
+    return response;
+  }
+
+  /**
+   * Verify email with token (Real API)
+   */
+  static async verifyEmailAPI(token: string): Promise<VerificationResponse> {
+    const response = await http.post<VerificationResponse>('/auth/verify-email', {
+      token,
+    });
+
+    // Update user data to mark email as verified
+    const userDataStr = localStorage.getItem(STORAGE_KEYS.USER_DATA);
+    if (userDataStr) {
+      try {
+        const userData = JSON.parse(userDataStr);
+        userData.user.email_verified = true;
+        localStorage.setItem(STORAGE_KEYS.USER_DATA, JSON.stringify(userData));
+      } catch (error) {
+        console.error('Failed to update user data:', error);
+      }
+    }
+
+    return response;
   }
 }

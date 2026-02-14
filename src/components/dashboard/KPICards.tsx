@@ -1,0 +1,109 @@
+import { memo } from 'react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { DollarSign, Activity, Zap, Lightbulb, TrendingUp, TrendingDown } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { staggerContainerVariants, staggerItemVariants } from '@/lib/animations';
+import type { KPIData } from '@/types';
+
+interface KPICardsProps {
+  data: KPIData;
+}
+
+const KPICards = memo(function KPICards({ data }: KPICardsProps) {
+  const formatCurrency = (amount: number) => {
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: 'USD',
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 4,
+    }).format(amount);
+  };
+
+  const formatNumber = (num: number) => {
+    return new Intl.NumberFormat('en-US').format(num);
+  };
+
+  const formatPercentage = (num: number) => {
+    const sign = num >= 0 ? '+' : '';
+    return `${sign}${num.toFixed(1)}%`;
+  };
+
+  const cards = [
+    {
+      title: 'Total Spend',
+      value: formatCurrency(data.total_spend),
+      change: data.spend_change,
+      icon: DollarSign,
+      isIncreaseBad: true,
+    },
+    {
+      title: 'Total Requests',
+      value: formatNumber(data.total_requests),
+      change: data.requests_change,
+      icon: Activity,
+      isIncreaseBad: false,
+    },
+    {
+      title: 'Avg Cost/Request',
+      value: formatCurrency(data.avg_cost_per_request),
+      change: data.avg_cost_change,
+      icon: Zap,
+      isIncreaseBad: true,
+    },
+    {
+      title: 'Available Savings',
+      value: formatCurrency(data.available_savings),
+      change: 0,
+      icon: Lightbulb,
+      isIncreaseBad: false,
+      hideChange: true,
+    },
+  ];
+
+  return (
+    <motion.div
+      className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4"
+      variants={staggerContainerVariants}
+      initial="hidden"
+      animate="visible"
+    >
+      {cards.map((card, index) => {
+        const Icon = card.icon;
+        const isNegative = card.isIncreaseBad ? card.change >= 0 : card.change < 0;
+
+        return (
+          <motion.div key={card.title} variants={staggerItemVariants}>
+            <Card className="border-gray-200 bg-white h-full">
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <CardTitle className="text-sm font-medium text-gray-600">
+                {card.title}
+              </CardTitle>
+              <div className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center">
+                <Icon className="w-4 h-4 text-gray-600" />
+              </div>
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold text-gray-900">{card.value}</div>
+              {!card.hideChange && (
+                <div className="flex items-center mt-1 text-xs">
+                  {card.change >= 0 ? (
+                    <TrendingUp className={`w-3 h-3 mr-1 ${isNegative ? 'text-danger' : 'text-success'}`} />
+                  ) : (
+                    <TrendingDown className={`w-3 h-3 mr-1 ${isNegative ? 'text-danger' : 'text-success'}`} />
+                  )}
+                  <span className={isNegative ? 'text-danger' : 'text-success'}>
+                    {formatPercentage(card.change)}
+                  </span>
+                  <span className="text-gray-500 ml-1">vs last period</span>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+          </motion.div>
+        );
+      })}
+    </motion.div>
+  );
+});
+
+export default KPICards;

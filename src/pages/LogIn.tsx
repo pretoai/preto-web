@@ -15,12 +15,22 @@ export default function LogIn() {
   const [password, setPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(false);
   const [loading, setLoading] = useState(false);
-  const { signInWithUsername, user } = useAuth();
+  const [oauthLoading, setOauthLoading] = useState<'google' | 'github' | null>(null);
+  const [accountLocked, setAccountLocked] = useState(false);
+  const [lockedUntil, setLockedUntil] = useState<Date | null>(null);
+  const { signInWithUsername, signInWithOAuth, user } = useAuth();
   const navigate = useNavigate();
   const { toast } = useToast();
 
   const expired = searchParams.get('expired') === 'true';
   const redirect = searchParams.get('redirect') || '/dashboard';
+
+  // Store redirect URL for post-login navigation
+  useEffect(() => {
+    if (redirect && redirect !== '/dashboard') {
+      localStorage.setItem('preto_login_redirect', redirect);
+    }
+  }, [redirect]);
 
   // Redirect if already logged in
   useEffect(() => {
@@ -43,28 +53,76 @@ export default function LogIn() {
 
     setLoading(true);
 
-    const { error } = await signInWithUsername(email, password);
+    const { error } = await signInWithUsername(email, password, rememberMe);
 
     if (error) {
-      toast({
-        title: 'Login failed',
-        description: 'Invalid email or password.',
-        variant: 'destructive',
-      });
+      // Check for account lockout (403 with account_locked)
+      if (error.message.includes('account_locked') || error.message.includes('locked')) {
+        // Try to extract locked_until timestamp from error
+        try {
+          const errorData = JSON.parse(error.message);
+          if (errorData.locked_until) {
+            setLockedUntil(new Date(errorData.locked_until));
+            setAccountLocked(true);
+          }
+        } catch {
+          // If can't parse, show generic lockout
+          setAccountLocked(true);
+          setLockedUntil(new Date(Date.now() + 15 * 60 * 1000)); // Default 15 min
+        }
+      } else {
+        toast({
+          title: 'Login failed',
+          description: error.message || 'Invalid email or password.',
+          variant: 'destructive',
+        });
+      }
       setPassword('');
       setLoading(false);
     } else {
-      // Success - navigate to redirect or dashboard
-      navigate(redirect, { replace: true });
+      // Success - navigate to stored redirect or default
+      const storedRedirect = localStorage.getItem('preto_login_redirect');
+      localStorage.removeItem('preto_login_redirect');
+      navigate(storedRedirect || redirect, { replace: true });
     }
   };
 
   const handleOAuthLogin = (provider: 'google' | 'github') => {
-    toast({
-      title: 'OAuth Coming Soon',
-      description: `${provider === 'google' ? 'Google' : 'GitHub'} sign-in will be available soon.`,
-    });
+    setOauthLoading(provider);
+
+    // Store redirect URL before OAuth redirect
+    if (redirect && redirect !== '/dashboard') {
+      localStorage.setItem('preto_login_redirect', redirect);
+    }
+
+    // Redirect to OAuth provider
+    const returnUrl = window.location.origin + '/oauth/callback';
+    signInWithOAuth(provider, returnUrl);
   };
+
+  // Account lockout countdown timer
+  const [countdown, setCountdown] = useState('');
+  useEffect(() => {
+    if (!accountLocked || !lockedUntil) return;
+
+    const interval = setInterval(() => {
+      const now = new Date();
+      const diff = lockedUntil.getTime() - now.getTime();
+
+      if (diff <= 0) {
+        setAccountLocked(false);
+        setLockedUntil(null);
+        clearInterval(interval);
+        return;
+      }
+
+      const minutes = Math.floor(diff / 60000);
+      const seconds = Math.floor((diff % 60000) / 1000);
+      setCountdown(`${minutes}:${seconds.toString().padStart(2, '0')}`);
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [accountLocked, lockedUntil]);
 
   return (
     <div className="min-h-screen flex">
@@ -96,13 +154,15 @@ export default function LogIn() {
           )}
 
           {/* OAuth Buttons */}
-          <div className="space-y-3 mb-6">
-            <Button
-              type="button"
-              variant="outline"
-              className="w-full h-11"
-              onClick={() => handleOAuthLogin('google')}
-            >
+          {!accountLocked && (
+            <div className="space-y-3 mb-6">
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full h-11"
+                onClick={() => handleOAuthLogin('google')}
+                disabled={oauthLoading !== null}
+              >
               <svg className="w-5 h-5 mr-2" viewBox="0 0 24 24">
                 <path
                   fill="currentColor"
@@ -121,30 +181,75 @@ export default function LogIn() {
                   d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
                 />
               </svg>
-              Continue with Google
+              {oauthLoading === 'google' ? 'Redirecting...' : 'Continue with Google'}
             </Button>
             <Button
               type="button"
               variant="outline"
               className="w-full h-11"
               onClick={() => handleOAuthLogin('github')}
+              disabled={oauthLoading !== null}
             >
               <svg className="w-5 h-5 mr-2" fill="currentColor" viewBox="0 0 24 24">
                 <path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z" />
               </svg>
-              Continue with GitHub
+              {oauthLoading === 'github' ? 'Redirecting...' : 'Continue with GitHub'}
             </Button>
           </div>
+          )}
 
           {/* Divider */}
-          <div className="flex items-center my-6">
-            <div className="flex-1 h-px bg-gray-200" />
-            <span className="px-4 text-xs text-gray-400">or</span>
-            <div className="flex-1 h-px bg-gray-200" />
-          </div>
+          {!accountLocked && (
+            <div className="flex items-center my-6">
+              <div className="flex-1 h-px bg-gray-200" />
+              <span className="px-4 text-xs text-gray-400">or</span>
+              <div className="flex-1 h-px bg-gray-200" />
+            </div>
+          )}
 
-          {/* Form */}
-          <form onSubmit={handleSubmit} className="space-y-4">
+          {/* Account Lockout Screen */}
+          {accountLocked ? (
+            <div className="text-center py-8">
+              <div className="inline-flex items-center justify-center w-16 h-16 bg-red-100 rounded-full mb-4">
+                <svg className="w-8 h-8 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                </svg>
+              </div>
+              <h3 className="text-xl font-semibold text-gray-900 mb-2">
+                Account Temporarily Locked
+              </h3>
+              <p className="text-gray-600 mb-4">
+                Too many failed login attempts. Please try again in:
+              </p>
+              <div className="text-3xl font-bold text-brand-primary mb-6">
+                {countdown}
+              </div>
+              <div className="space-y-3">
+                <Button
+                  type="button"
+                  className="w-full h-11 bg-brand-primary hover:bg-brand-primary-hover text-white"
+                  onClick={() => navigate(`/forgot-password?email=${email}`)}
+                >
+                  Reset your password
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full h-11"
+                  onClick={() => {
+                    setAccountLocked(false);
+                    setLockedUntil(null);
+                    setPassword('');
+                  }}
+                >
+                  Try a different account
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <>
+              {/* Form */}
+              <form onSubmit={handleSubmit} className="space-y-4">
             {/* Email */}
             <div>
               <Label htmlFor="email" className="text-sm font-medium text-gray-700">
@@ -219,6 +324,8 @@ export default function LogIn() {
               </Link>
             </p>
           </div>
+            </>
+          )}
         </div>
       </div>
     </div>

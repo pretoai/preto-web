@@ -1,91 +1,72 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import AppLayout from '@/components/layouts/AppLayout';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
-import { Lightbulb, TrendingDown, ArrowRight, CheckCircle } from 'lucide-react';
-
-// Hardcoded mock data
-const mockRecommendations = [
-  {
-    id: '1',
-    type: 'model_downgrade',
-    title: 'Switch simple tasks to GPT-3.5 Turbo',
-    description: '8,234 requests with <500 tokens could use a cheaper model',
-    severity: 'high' as const,
-    monthly_savings: 156.80,
-    affected_requests: 8234,
-    effort: 'easy' as const,
-    risk_level: 'low' as const,
-    status: 'active' as const,
-  },
-  {
-    id: '2',
-    type: 'duplicate_caching',
-    title: 'Cache duplicate prompts',
-    description: '2,145 identical prompts detected in the last 7 days',
-    severity: 'medium' as const,
-    monthly_savings: 89.40,
-    affected_requests: 2145,
-    effort: 'medium' as const,
-    risk_level: 'low' as const,
-    status: 'active' as const,
-  },
-  {
-    id: '3',
-    type: 'prompt_optimization',
-    title: 'Optimize bloated prompts',
-    description: '1,523 prompts exceed 2000 tokens with repetitive content',
-    severity: 'medium' as const,
-    monthly_savings: 66.30,
-    affected_requests: 1523,
-    effort: 'hard' as const,
-    risk_level: 'medium' as const,
-    status: 'active' as const,
-  },
-  {
-    id: '4',
-    type: 'rate_limit_waste',
-    title: 'Implement smart queueing',
-    description: '456 requests failed due to rate limits, costing $23.40 in retries',
-    severity: 'low' as const,
-    monthly_savings: 23.40,
-    affected_requests: 456,
-    effort: 'medium' as const,
-    risk_level: 'low' as const,
-    status: 'active' as const,
-  },
-];
-
-const mockImplementedRecommendations = [
-  {
-    id: '5',
-    type: 'model_downgrade',
-    title: 'Switched summarization to GPT-3.5',
-    description: 'Implemented on Jan 15, 2026',
-    severity: 'high' as const,
-    monthly_savings: 124.50,
-    affected_requests: 5234,
-    effort: 'easy' as const,
-    risk_level: 'low' as const,
-    status: 'implemented' as const,
-  },
-];
+import { Lightbulb, TrendingDown, ArrowRight, CheckCircle, Loader2, RefreshCw } from 'lucide-react';
+import { useToast } from '@/hooks/use-toast';
+import LoadingSpinner from '@/components/common/LoadingSpinner';
+import ErrorMessage from '@/components/common/ErrorMessage';
+import { getRecommendations, getRecommendationsSummary, generateRecommendations } from '@/services/api';
+import { Recommendation } from '@/types/types';
 
 export default function RecommendationsList() {
-  const [activeTab, setActiveTab] = useState<'active' | 'implemented' | 'dismissed'>('active');
+  const { toast } = useToast();
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<Error | null>(null);
+  const [generating, setGenerating] = useState(false);
+
+  const [activeTab, setActiveTab] = useState<'active' | 'implemented' | 'dismissed' | 'snoozed'>('active');
   const [filter, setFilter] = useState<'all' | 'high' | 'medium' | 'low'>('all');
-  const [sortBy, setSortBy] = useState<'savings' | 'ease'>('savings');
-  
-  const requestCount = 12567; // Hardcoded request count
-  const allRecommendations = activeTab === 'active' ? mockRecommendations : 
-                             activeTab === 'implemented' ? mockImplementedRecommendations : 
-                             [];
-  const recommendations = allRecommendations;
+  const [sortBy, setSortBy] = useState<'savings' | 'effort'>('savings');
+
+  const [recommendations, setRecommendations] = useState<Recommendation[]>([]);
+  const [summary, setSummary] = useState<{ active_count: number; total_savings: number } | null>(null);
+
+  useEffect(() => {
+    fetchData();
+  }, [activeTab]);
+
+  const fetchData = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const [recs, summaryData] = await Promise.all([
+        getRecommendations(activeTab),
+        getRecommendationsSummary(),
+      ]);
+      setRecommendations(recs);
+      setSummary(summaryData);
+    } catch (err) {
+      setError(err as Error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleGenerateRecommendations = async () => {
+    setGenerating(true);
+    try {
+      const result = await generateRecommendations();
+      toast({
+        title: 'Recommendations generated',
+        description: `Generated ${result.count} new optimization opportunities.`,
+      });
+      await fetchData();
+    } catch (error) {
+      toast({
+        title: 'Error',
+        description: error instanceof Error ? error.message : 'Failed to generate recommendations',
+        variant: 'destructive',
+      });
+    } finally {
+      setGenerating(false);
+    }
+  };
 
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat('en-US', {
@@ -102,11 +83,13 @@ export default function RecommendationsList() {
       if (sortBy === 'savings') {
         return b.monthly_savings - a.monthly_savings;
       }
-      return a.effort.localeCompare(b.effort);
+      // Sort by effort: easy < medium < hard
+      const effortOrder: Record<string, number> = { easy: 1, medium: 2, hard: 3 };
+      return (effortOrder[a.effort] || 2) - (effortOrder[b.effort] || 2);
     });
 
-  const totalSavings = recommendations.reduce((sum, rec) => sum + rec.monthly_savings, 0);
-  const savingsPercentage = totalSavings > 0 ? 25 : 0;
+  const totalSavings = summary?.total_savings || 0;
+  const savingsPercentage = totalSavings > 0 ? Math.round((totalSavings / 1000) * 100) : 0;
 
   const getRecommendationIcon = (type: string) => {
     switch (type) {
@@ -125,13 +108,48 @@ export default function RecommendationsList() {
     }
   };
 
+  if (loading) {
+    return (
+      <AppLayout>
+        <div className="py-12">
+          <LoadingSpinner />
+        </div>
+      </AppLayout>
+    );
+  }
+
+  if (error) {
+    return (
+      <AppLayout>
+        <div className="p-6">
+          <ErrorMessage message={error.message} onRetry={fetchData} />
+        </div>
+      </AppLayout>
+    );
+  }
+
   return (
     <AppLayout>
       <div className="p-6 space-y-6">
         {/* Header */}
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900">Recommendations</h1>
-          <p className="text-gray-600 mt-1">AI-powered cost optimization opportunities</p>
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-3xl font-bold text-gray-900">Recommendations</h1>
+            <p className="text-gray-600 mt-1">AI-powered cost optimization opportunities</p>
+          </div>
+          <Button onClick={handleGenerateRecommendations} disabled={generating} variant="outline">
+            {generating ? (
+              <>
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                Generating...
+              </>
+            ) : (
+              <>
+                <RefreshCw className="w-4 h-4 mr-2" />
+                Generate New
+              </>
+            )}
+          </Button>
         </div>
 
         {/* Summary Card */}
@@ -178,9 +196,18 @@ export default function RecommendationsList() {
         {/* Tabs */}
         <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as typeof activeTab)}>
           <TabsList className="inline-flex w-auto bg-gray-100">
-            <TabsTrigger value="active" className="data-[state=active]:bg-white">Active</TabsTrigger>
-            <TabsTrigger value="implemented" className="data-[state=active]:bg-white">Implemented</TabsTrigger>
-            <TabsTrigger value="dismissed" className="data-[state=active]:bg-white">Dismissed</TabsTrigger>
+            <TabsTrigger value="active" className="data-[state=active]:bg-white">
+              Active {activeTab === 'active' && recommendations.length > 0 && `(${recommendations.length})`}
+            </TabsTrigger>
+            <TabsTrigger value="implemented" className="data-[state=active]:bg-white">
+              Implemented
+            </TabsTrigger>
+            <TabsTrigger value="snoozed" className="data-[state=active]:bg-white">
+              Snoozed
+            </TabsTrigger>
+            <TabsTrigger value="dismissed" className="data-[state=active]:bg-white">
+              Dismissed
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value={activeTab} className="space-y-6 mt-6">
@@ -237,6 +264,9 @@ export default function RecommendationsList() {
                             <p className="text-gray-600 mb-3">{rec.description}</p>
                             <div className="flex items-center space-x-4 text-sm text-gray-500">
                               <span>{rec.affected_requests.toLocaleString()} requests affected</span>
+                              {rec.remind_at && (
+                                <span className="text-warning">• Snoozed until {new Date(rec.remind_at).toLocaleDateString()}</span>
+                              )}
                             </div>
                           </div>
                         </div>
@@ -260,29 +290,37 @@ export default function RecommendationsList() {
                   </Card>
                 ))}
               </div>
-            ) : recommendations.length === 0 && requestCount < 100 ? (
+            ) : recommendations.length === 0 && activeTab === 'active' ? (
               <Card className="border-gray-200 bg-white">
                 <CardContent className="py-12">
                   <div className="text-center max-w-md mx-auto">
-                    <Lightbulb className="w-16 h-16 mx-auto mb-4 text-gray-300" />
-                    <h3 className="text-xl font-semibold text-gray-900 mb-2">Analyzing your usage...</h3>
+                    <CheckCircle className="w-16 h-16 mx-auto mb-4 text-success" />
+                    <h3 className="text-xl font-semibold text-gray-900 mb-2">No active recommendations</h3>
                     <p className="text-gray-600 mb-6">
-                      We need at least 100 requests to generate meaningful recommendations
+                      Your usage looks efficient! Generate new recommendations to discover optimization opportunities.
                     </p>
-                    <div className="space-y-2">
-                      <Progress value={(requestCount / 100) * 100} className="h-2" />
-                      <p className="text-sm text-gray-500">{requestCount} / 100 requests</p>
-                    </div>
+                    <Button onClick={handleGenerateRecommendations} disabled={generating}>
+                      {generating ? (
+                        <>
+                          <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                          Generating...
+                        </>
+                      ) : (
+                        <>
+                          <RefreshCw className="w-4 h-4 mr-2" />
+                          Generate Recommendations
+                        </>
+                      )}
+                    </Button>
                   </div>
                 </CardContent>
               </Card>
-            ) : recommendations.length === 0 ? (
+            ) : filteredRecs.length === 0 && recommendations.length > 0 ? (
               <Card className="border-gray-200 bg-white">
                 <CardContent className="py-12">
                   <div className="text-center">
-                    <CheckCircle className="w-16 h-16 mx-auto mb-4 text-success" />
-                    <h3 className="text-xl font-semibold text-gray-900 mb-2">No optimization opportunities found</h3>
-                    <p className="text-gray-600">Your usage looks efficient! Keep up the good work.</p>
+                    <Lightbulb className="w-16 h-16 mx-auto mb-4 text-gray-300" />
+                    <p className="text-gray-600">No recommendations match your current filters</p>
                   </div>
                 </CardContent>
               </Card>
@@ -290,7 +328,9 @@ export default function RecommendationsList() {
               <Card className="border-gray-200 bg-white">
                 <CardContent className="py-12">
                   <div className="text-center">
-                    <p className="text-gray-600">No recommendations match your filters</p>
+                    <Lightbulb className="w-16 h-16 mx-auto mb-4 text-gray-300" />
+                    <h3 className="text-xl font-semibold text-gray-900 mb-2">No {activeTab} recommendations</h3>
+                    <p className="text-gray-600">You have no {activeTab} recommendations at this time.</p>
                   </div>
                 </CardContent>
               </Card>

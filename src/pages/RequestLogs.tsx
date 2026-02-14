@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import AppLayout from '@/components/layouts/AppLayout';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -8,26 +8,21 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Download, Search, Filter } from 'lucide-react';
-
-// Hardcoded mock data
-const mockRequests = [
-  { id: '1', timestamp: '2026-02-05T14:32:15Z', model: 'gpt-4', input_tokens: 450, output_tokens: 320, cost: 0.0385, feature: 'chat-completion', status: 200, user_id: 'user_abc123', environment: 'production', prompt: 'Explain quantum computing in simple terms', completion: 'Quantum computing is a type of computing that uses quantum mechanics...', latency: 1250 },
-  { id: '2', timestamp: '2026-02-05T14:31:42Z', model: 'gpt-3.5-turbo', input_tokens: 280, output_tokens: 150, cost: 0.0086, feature: 'summarization', status: 200, user_id: 'user_def456', environment: 'production', prompt: 'Summarize this article about AI...', completion: 'The article discusses recent advances in AI technology...', latency: 890 },
-  { id: '3', timestamp: '2026-02-05T14:30:18Z', model: 'gpt-4-turbo', input_tokens: 620, output_tokens: 480, cost: 0.0550, feature: 'code-generation', status: 200, user_id: 'user_abc123', environment: 'production', prompt: 'Write a Python function to sort a list', completion: 'def sort_list(items):\n    return sorted(items)', latency: 1450 },
-  { id: '4', timestamp: '2026-02-05T14:29:05Z', model: 'gpt-4', input_tokens: 380, output_tokens: 290, cost: 0.0335, feature: 'translation', status: 200, user_id: 'user_ghi789', environment: 'staging', prompt: 'Translate to Spanish: Hello world', completion: 'Hola mundo', latency: 980 },
-  { id: '5', timestamp: '2026-02-05T14:27:33Z', model: 'gpt-3.5-turbo', input_tokens: 195, output_tokens: 120, cost: 0.0063, feature: 'chat-completion', status: 200, user_id: 'user_def456', environment: 'production', prompt: 'What is the capital of France?', completion: 'The capital of France is Paris.', latency: 650 },
-  { id: '6', timestamp: '2026-02-05T14:25:12Z', model: 'gpt-4', input_tokens: 520, output_tokens: 380, cost: 0.0450, feature: 'code-generation', status: 200, user_id: 'user_abc123', environment: 'production', prompt: 'Create a React component for a button', completion: 'import React from "react";\n\nconst Button = ({ children, onClick }) => {...}', latency: 1320 },
-  { id: '7', timestamp: '2026-02-05T14:23:45Z', model: 'gpt-3.5-turbo', input_tokens: 310, output_tokens: 180, cost: 0.0098, feature: 'summarization', status: 200, user_id: 'user_jkl012', environment: 'production', prompt: 'Summarize the key points of this meeting...', completion: 'Key points: 1. Budget approval 2. Timeline review...', latency: 780 },
-  { id: '8', timestamp: '2026-02-05T14:21:28Z', model: 'gpt-4-turbo', input_tokens: 580, output_tokens: 420, cost: 0.0500, feature: 'chat-completion', status: 200, user_id: 'user_def456', environment: 'production', prompt: 'Explain machine learning algorithms', completion: 'Machine learning algorithms are computational methods...', latency: 1380 },
-  { id: '9', timestamp: '2026-02-05T14:19:15Z', model: 'gpt-4', input_tokens: 420, output_tokens: 310, cost: 0.0365, feature: 'translation', status: 200, user_id: 'user_ghi789', environment: 'production', prompt: 'Translate to German: Good morning', completion: 'Guten Morgen', latency: 1050 },
-  { id: '10', timestamp: '2026-02-05T14:17:02Z', model: 'gpt-3.5-turbo', input_tokens: 240, output_tokens: 140, cost: 0.0076, feature: 'chat-completion', status: 200, user_id: 'user_abc123', environment: 'staging', prompt: 'What is TypeScript?', completion: 'TypeScript is a strongly typed programming language...', latency: 720 },
-];
+import { Download, Search, Filter, AlertTriangle } from 'lucide-react';
+import { useLogs } from '@/hooks/useLogs';
+import { exportLogsCSV } from '@/services/api';
+import { useToast } from '@/hooks/use-toast';
+import { useDebounce } from '@/hooks/use-debounce';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
+import LoadingSpinner from '@/components/common/LoadingSpinner';
+import ErrorMessage from '@/components/common/ErrorMessage';
+import EmptyState from '@/components/common/EmptyState';
+import RequestDetailSlideOver from '@/components/RequestDetailSlideOver';
 
 export default function RequestLogs() {
-  const [requests] = useState(mockRequests);
-  const [selectedRequest, setSelectedRequest] = useState<typeof mockRequests[0] | null>(null);
+  const isMobile = useMediaQuery('(max-width: 768px)');
   const [searchTerm, setSearchTerm] = useState('');
+  const debouncedSearch = useDebounce(searchTerm, 500);
   const [modelFilter, setModelFilter] = useState('all');
   const [dateRange, setDateRange] = useState<'7d' | '30d' | '90d'>('30d');
   const [page, setPage] = useState(0);
@@ -40,35 +35,129 @@ export default function RequestLogs() {
     environment: '',
     status: '',
   });
+  const [selectedRequestId, setSelectedRequestId] = useState<string | null>(null);
+  const [showSlideOver, setShowSlideOver] = useState(false);
+  const [showExportWarning, setShowExportWarning] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
+  const { toast } = useToast();
   const pageSize = 50;
 
+  // Calculate date range
+  const getDateRange = () => {
+    const endDate = new Date();
+    const startDate = new Date();
+
+    switch (dateRange) {
+      case '7d':
+        startDate.setDate(startDate.getDate() - 7);
+        break;
+      case '30d':
+        startDate.setDate(startDate.getDate() - 30);
+        break;
+      case '90d':
+        startDate.setDate(startDate.getDate() - 90);
+        break;
+    }
+
+    return {
+      start_date: startDate.toISOString().split('T')[0],
+      end_date: endDate.toISOString().split('T')[0],
+    };
+  };
+
+  // Build filter params
+  const { start_date, end_date } = getDateRange();
+  const filterParams = {
+    offset: page * pageSize,
+    limit: pageSize,
+    model: modelFilter !== 'all' ? modelFilter : undefined,
+    feature: advancedFilters.feature || undefined,
+    user_id: advancedFilters.userId || undefined,
+    environment: advancedFilters.environment !== 'all' ? advancedFilters.environment : undefined,
+    status_code: advancedFilters.status !== 'all' ? Number(advancedFilters.status) : undefined,
+    cost_min: advancedFilters.costMin ? Number(advancedFilters.costMin) : undefined,
+    cost_max: advancedFilters.costMax ? Number(advancedFilters.costMax) : undefined,
+    start_date,
+    end_date,
+    search: debouncedSearch || undefined,
+  };
+
+  // Fetch logs with filters
+  const { data, loading, error, refresh } = useLogs(filterParams);
+  const requests = data.items;
+
   const handleRowClick = (requestId: string) => {
-    const request = requests.find(r => r.id === requestId);
-    if (request) {
-      setSelectedRequest(request);
+    setSelectedRequestId(requestId);
+    setShowSlideOver(true);
+  };
+
+  const handleExportCSV = async () => {
+    // Check if total count exceeds 10K
+    if (data.total > 10000) {
+      setShowExportWarning(true);
+      return;
+    }
+
+    await performExport();
+  };
+
+  const performExport = async () => {
+    try {
+      setIsExporting(true);
+      setShowExportWarning(false);
+
+      // Call export API with current filters
+      const csvBlob = await exportLogsCSV(filterParams);
+
+      // Trigger download
+      const url = window.URL.createObjectURL(csvBlob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `preto-logs-${new Date().toISOString().split('T')[0]}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(url);
+
+      toast({
+        title: 'Export successful',
+        description: `Exported ${Math.min(data.total, 10000).toLocaleString()} logs to CSV`,
+      });
+    } catch (err) {
+      toast({
+        title: 'Export failed',
+        description: err instanceof Error ? err.message : 'Failed to export logs',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsExporting(false);
     }
   };
 
-  const exportToCSV = () => {
-    const headers = ['Timestamp', 'Model', 'Input Tokens', 'Output Tokens', 'Cost', 'Feature', 'Status'];
-    const rows = requests.map(r => [
-      new Date(r.timestamp).toISOString(),
-      r.model,
-      r.input_tokens,
-      r.output_tokens,
-      r.cost,
-      r.feature || '',
-      r.status,
-    ]);
-    const csv = [headers, ...rows].map(row => row.join(',')).join('\n');
-    
-    const blob = new Blob([csv], { type: 'text/csv' });
-    const url = window.URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `request-logs-${new Date().toISOString()}.csv`;
-    a.click();
+  // Handle tag filter from slide-over
+  const handleFilterByTag = (tagType: string, value: string) => {
+    setShowSlideOver(false);
+
+    switch (tagType) {
+      case 'feature':
+        setAdvancedFilters({ ...advancedFilters, feature: value });
+        setShowMoreFilters(false);
+        break;
+      case 'user':
+        setAdvancedFilters({ ...advancedFilters, userId: value });
+        setShowMoreFilters(false);
+        break;
+      case 'environment':
+        setAdvancedFilters({ ...advancedFilters, environment: value });
+        setShowMoreFilters(false);
+        break;
+    }
   };
+
+  // Reset page when filters change
+  useEffect(() => {
+    setPage(0);
+  }, [modelFilter, debouncedSearch, dateRange, advancedFilters]);
 
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat('en-US', {
@@ -78,14 +167,6 @@ export default function RequestLogs() {
       maximumFractionDigits: 6,
     }).format(amount);
   };
-
-  const filteredRequests = requests.filter(req => {
-    const matchesSearch = searchTerm === '' || 
-      req.model.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      req.feature?.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesModel = modelFilter === 'all' || req.model === modelFilter;
-    return matchesSearch && matchesModel;
-  });
 
   return (
     <AppLayout>
@@ -107,9 +188,13 @@ export default function RequestLogs() {
                 <SelectItem value="90d">Last 90 days</SelectItem>
               </SelectContent>
             </Select>
-            <Button variant="outline" onClick={exportToCSV}>
+            <Button
+              variant="outline"
+              onClick={handleExportCSV}
+              disabled={isExporting || loading || requests.length === 0}
+            >
               <Download className="w-4 h-4 mr-2" />
-              Export CSV
+              {isExporting ? 'Exporting...' : 'Export CSV'}
             </Button>
           </div>
         </div>
@@ -148,60 +233,125 @@ export default function RequestLogs() {
         {/* Logs Table */}
         <Card className="border-gray-200 bg-white">
           <CardContent className="pt-6">
-            {filteredRequests.length > 0 ? (
+            {loading ? (
+              <div className="py-12">
+                <LoadingSpinner />
+              </div>
+            ) : error ? (
+              <ErrorMessage
+                message={error.message}
+                onRetry={refresh}
+              />
+            ) : requests.length > 0 ? (
               <>
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Timestamp</TableHead>
-                      <TableHead>Model</TableHead>
-                      <TableHead className="text-right">Input Tokens</TableHead>
-                      <TableHead className="text-right">Output Tokens</TableHead>
-                      <TableHead className="text-right">Cost</TableHead>
-                      <TableHead>Feature</TableHead>
-                      <TableHead>Status</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {filteredRequests.map((req) => (
-                      <TableRow
+                {/* Mobile Card View */}
+                {isMobile ? (
+                  <div className="space-y-4">
+                    {requests.map((req) => (
+                      <Card
                         key={req.id}
-                        className="cursor-pointer hover:bg-accent/5"
+                        className="cursor-pointer hover:shadow-md transition-shadow"
                         onClick={() => handleRowClick(req.id)}
                       >
-                        <TableCell className="font-mono text-sm text-gray-700">
-                          {new Date(req.timestamp).toLocaleString()}
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant="outline" className="border-gray-300 text-gray-700">{req.model}</Badge>
-                        </TableCell>
-                        <TableCell className="text-right text-gray-700">{req.input_tokens.toLocaleString()}</TableCell>
-                        <TableCell className="text-right text-gray-700">{req.output_tokens.toLocaleString()}</TableCell>
-                        <TableCell className="text-right font-mono text-gray-700">{formatCurrency(req.cost)}</TableCell>
-                        <TableCell>
-                          {req.feature ? (
-                            <Badge variant="secondary" className="bg-gray-100 text-gray-700">{req.feature}</Badge>
-                          ) : (
-                            <span className="text-gray-400 text-sm">—</span>
+                        <CardContent className="p-4">
+                          <div className="flex items-start justify-between mb-3">
+                            <div className="flex items-center gap-2">
+                              <Badge variant="outline" className="border-gray-300 text-gray-700">
+                                {req.model}
+                              </Badge>
+                              <Badge
+                                variant={req.status === 200 ? 'default' : 'destructive'}
+                                className={req.status === 200 ? 'bg-success text-white' : 'bg-danger text-white'}
+                              >
+                                {req.status}
+                              </Badge>
+                            </div>
+                            <span className="text-sm font-mono text-gray-700 font-semibold">
+                              {formatCurrency(req.cost)}
+                            </span>
+                          </div>
+
+                          <div className="text-xs text-gray-500 mb-3">
+                            {new Date(req.timestamp).toLocaleString()}
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-2 text-sm">
+                            <div>
+                              <span className="text-gray-500">Input:</span>
+                              <span className="ml-1 text-gray-700">{req.input_tokens.toLocaleString()}</span>
+                            </div>
+                            <div>
+                              <span className="text-gray-500">Output:</span>
+                              <span className="ml-1 text-gray-700">{req.output_tokens.toLocaleString()}</span>
+                            </div>
+                          </div>
+
+                          {req.feature && (
+                            <div className="mt-3">
+                              <Badge variant="secondary" className="bg-gray-100 text-gray-700">
+                                {req.feature}
+                              </Badge>
+                            </div>
                           )}
-                        </TableCell>
-                        <TableCell>
-                          <Badge 
-                            variant={req.status === 200 ? 'default' : 'destructive'}
-                            className={req.status === 200 ? 'bg-success text-white' : 'bg-danger text-white'}
-                          >
-                            {req.status}
-                          </Badge>
-                        </TableCell>
-                      </TableRow>
+                        </CardContent>
+                      </Card>
                     ))}
-                  </TableBody>
-                </Table>
+                  </div>
+                ) : (
+                  /* Desktop Table View */
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Timestamp</TableHead>
+                        <TableHead>Model</TableHead>
+                        <TableHead className="text-right">Input Tokens</TableHead>
+                        <TableHead className="text-right">Output Tokens</TableHead>
+                        <TableHead className="text-right">Cost</TableHead>
+                        <TableHead>Feature</TableHead>
+                        <TableHead>Status</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {requests.map((req) => (
+                        <TableRow
+                          key={req.id}
+                          className="cursor-pointer hover:bg-accent/5 transition-colors"
+                          onClick={() => handleRowClick(req.id)}
+                        >
+                          <TableCell className="font-mono text-sm text-gray-700">
+                            {new Date(req.timestamp).toLocaleString()}
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant="outline" className="border-gray-300 text-gray-700">{req.model}</Badge>
+                          </TableCell>
+                          <TableCell className="text-right text-gray-700">{req.input_tokens.toLocaleString()}</TableCell>
+                          <TableCell className="text-right text-gray-700">{req.output_tokens.toLocaleString()}</TableCell>
+                          <TableCell className="text-right font-mono text-gray-700">{formatCurrency(req.cost)}</TableCell>
+                          <TableCell>
+                            {req.feature ? (
+                              <Badge variant="secondary" className="bg-gray-100 text-gray-700">{req.feature}</Badge>
+                            ) : (
+                              <span className="text-gray-400 text-sm">—</span>
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            <Badge
+                              variant={req.status === 200 ? 'default' : 'destructive'}
+                              className={req.status === 200 ? 'bg-success text-white' : 'bg-danger text-white'}
+                            >
+                              {req.status}
+                            </Badge>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
 
                 {/* Pagination */}
                 <div className="flex items-center justify-between mt-4">
                   <p className="text-sm text-gray-500">
-                    Showing {page * pageSize + 1} - {Math.min((page + 1) * pageSize, filteredRequests.length)} of {filteredRequests.length}
+                    Showing {page * pageSize + 1} - {Math.min((page + 1) * pageSize, data.total)} of {data.total.toLocaleString()}
                   </p>
                   <div className="flex space-x-2">
                     <Button
@@ -216,7 +366,7 @@ export default function RequestLogs() {
                       variant="outline"
                       size="sm"
                       onClick={() => setPage(page + 1)}
-                      disabled={filteredRequests.length < pageSize}
+                      disabled={(page + 1) * pageSize >= data.total}
                     >
                       Next
                     </Button>
@@ -224,112 +374,60 @@ export default function RequestLogs() {
                 </div>
               </>
             ) : (
-              <div className="py-12 text-center">
-                <h3 className="text-lg font-semibold text-gray-900 mb-2">No requests logged yet</h3>
-                <p className="text-gray-600 mb-4">Connect your API to start tracking requests</p>
-                <Button onClick={() => window.open('/settings/api-keys', '_self')}>
-                  View Setup Guide
-                </Button>
-              </div>
+              <EmptyState
+                title="No requests found"
+                description="Try adjusting your filters or connect your API to start tracking requests"
+                action={{
+                  label: 'View Setup Guide',
+                  onClick: () => (window.location.href = '/onboarding/connect'),
+                }}
+              />
             )}
           </CardContent>
         </Card>
       </div>
 
-      {/* Request Detail Modal */}
-      <Dialog open={!!selectedRequest} onOpenChange={() => setSelectedRequest(null)}>
-        <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto">
+      {/* Request Detail Slide-Over */}
+      <RequestDetailSlideOver
+        requestId={selectedRequestId}
+        open={showSlideOver}
+        onClose={() => {
+          setShowSlideOver(false);
+          setSelectedRequestId(null);
+        }}
+        onFilterByTag={handleFilterByTag}
+      />
+
+      {/* Export Warning Dialog (>10K rows) */}
+      <Dialog open={showExportWarning} onOpenChange={setShowExportWarning}>
+        <DialogContent>
           <DialogHeader>
-            <DialogTitle>Request Details</DialogTitle>
-            <DialogDescription>Full information about this API request</DialogDescription>
+            <DialogTitle className="flex items-center gap-2">
+              <AlertTriangle className="w-5 h-5 text-yellow-500" />
+              Large Export Warning
+            </DialogTitle>
+            <DialogDescription>
+              Your filters match {data.total.toLocaleString()} requests. Only the first 10,000 will be exported.
+            </DialogDescription>
           </DialogHeader>
-          {selectedRequest && (
-            <div className="space-y-6">
-              {/* Overview */}
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <p className="text-sm text-muted-foreground mb-1">Request ID</p>
-                  <p className="font-mono text-sm">{selectedRequest.id}</p>
-                </div>
-                <div>
-                  <p className="text-sm text-muted-foreground mb-1">Timestamp</p>
-                  <p className="text-sm">{new Date(selectedRequest.timestamp).toLocaleString()}</p>
-                </div>
-                <div>
-                  <p className="text-sm text-muted-foreground mb-1">Model</p>
-                  <Badge variant="outline">{selectedRequest.model}</Badge>
-                </div>
-                <div>
-                  <p className="text-sm text-muted-foreground mb-1">Status</p>
-                  <Badge variant={selectedRequest.status === 200 ? 'default' : 'destructive'}>
-                    {selectedRequest.status}
-                  </Badge>
-                </div>
-                <div>
-                  <p className="text-sm text-muted-foreground mb-1">Input Tokens</p>
-                  <p className="text-sm font-semibold">{selectedRequest.input_tokens.toLocaleString()}</p>
-                </div>
-                <div>
-                  <p className="text-sm text-muted-foreground mb-1">Output Tokens</p>
-                  <p className="text-sm font-semibold">{selectedRequest.output_tokens.toLocaleString()}</p>
-                </div>
-                <div>
-                  <p className="text-sm text-muted-foreground mb-1">Cost</p>
-                  <p className="text-sm font-semibold">{formatCurrency(selectedRequest.cost)}</p>
-                </div>
-                <div>
-                  <p className="text-sm text-muted-foreground mb-1">Latency</p>
-                  <p className="text-sm font-semibold">{selectedRequest.latency || 0}ms</p>
-                </div>
-              </div>
-
-              {/* Tags */}
-              {(selectedRequest.feature || selectedRequest.user_id || selectedRequest.environment) && (
-                <div>
-                  <p className="text-sm font-semibold mb-2">Tags</p>
-                  <div className="flex flex-wrap gap-2">
-                    {selectedRequest.feature && (
-                      <Badge variant="secondary">Feature: {selectedRequest.feature}</Badge>
-                    )}
-                    {selectedRequest.user_id && (
-                      <Badge variant="secondary">User: {selectedRequest.user_id}</Badge>
-                    )}
-                    {selectedRequest.environment && (
-                      <Badge variant="secondary">Env: {selectedRequest.environment}</Badge>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {/* Prompt */}
-              {selectedRequest.prompt && (
-                <div>
-                  <p className="text-sm font-semibold mb-2">Prompt</p>
-                  <div className="bg-muted p-4 rounded-lg max-h-[200px] overflow-y-auto">
-                    <pre className="text-sm whitespace-pre-wrap">{selectedRequest.prompt}</pre>
-                  </div>
-                </div>
-              )}
-
-              {/* Completion */}
-              {selectedRequest.completion && (
-                <div>
-                  <p className="text-sm font-semibold mb-2">Completion</p>
-                  <div className="bg-muted p-4 rounded-lg max-h-[200px] overflow-y-auto">
-                    <pre className="text-sm whitespace-pre-wrap">{selectedRequest.completion}</pre>
-                  </div>
-                </div>
-              )}
-
-              {/* Optimization Hint */}
-              <div className="bg-accent/10 border border-accent p-4 rounded-lg">
-                <p className="text-sm font-semibold mb-1">💡 Optimization Hint</p>
-                <p className="text-sm text-muted-foreground">
-                  This request could save $0.002 by using gpt-3.5-turbo instead of gpt-4 for simple prompts.
-                </p>
-              </div>
-            </div>
-          )}
+          <div className="py-4">
+            <p className="text-sm text-gray-600">
+              To export specific data, try narrowing your filters by:
+            </p>
+            <ul className="list-disc list-inside mt-2 text-sm text-gray-600 space-y-1">
+              <li>Reducing the date range</li>
+              <li>Filtering by specific model or feature</li>
+              <li>Adding cost or user filters</li>
+            </ul>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowExportWarning(false)}>
+              Cancel
+            </Button>
+            <Button onClick={performExport} disabled={isExporting}>
+              {isExporting ? 'Exporting...' : 'Export 10,000 rows'}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 

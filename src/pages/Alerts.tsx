@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import AppLayout from '@/components/layouts/AppLayout';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -7,8 +7,11 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Bell, Plus, AlertCircle, CheckCircle, X } from 'lucide-react';
+import { Switch } from '@/components/ui/switch';
+import { Alert as AlertComponent, AlertDescription } from '@/components/ui/alert';
+import { Bell, Plus, AlertCircle, CheckCircle, Trash2, Edit, Info, Crown } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { useAuth } from '@/contexts/AuthContext';
 import {
   Dialog,
   DialogContent,
@@ -27,255 +30,339 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import LoadingSpinner from '@/components/common/LoadingSpinner';
+import ErrorMessage from '@/components/common/ErrorMessage';
+import type { Alert, AlertHistory, NotificationChannel, AlertType, AlertSeverity } from '@/types';
+import {
+  getAlerts,
+  createAlert,
+  updateAlert,
+  deleteAlert,
+  getAlertHistory,
+  acknowledgeAlert,
+} from '@/services/api';
 
-type AlertSeverity = 'critical' | 'warning' | 'info';
-
-interface Alert {
-  id: string;
-  name: string;
-  type: string;
-  severity: AlertSeverity;
-  triggered_at: string;
-  acknowledged_at: string | null;
-  current_value: number;
-  threshold_value: number;
-  message: string;
-}
-
-interface AlertRule {
-  id: string;
-  name: string;
-  type: string;
-  severity: AlertSeverity;
-  threshold_value: number;
-  enabled: boolean;
-  triggered_at: string | null;
-  acknowledged_at: string | null;
-  current_value: number;
-  message: string;
-}
-
-// Hardcoded mock data
-const mockAlerts: Alert[] = [
-  {
-    id: '1',
-    name: 'Monthly Budget Alert',
-    type: 'budget_threshold',
-    severity: 'critical',
-    triggered_at: '2026-02-05T10:30:00Z',
-    acknowledged_at: null,
-    current_value: 1247.83,
-    threshold_value: 1200.00,
-    message: 'Monthly spend has exceeded $1,200 threshold',
-  },
-  {
-    id: '2',
-    name: 'Error Rate Alert',
-    type: 'error_rate',
-    severity: 'warning',
-    triggered_at: '2026-02-05T08:15:00Z',
-    acknowledged_at: null,
-    current_value: 3.2,
-    threshold_value: 3.0,
-    message: 'Error rate is above 3% threshold',
-  },
+const ALERT_TYPES: { value: AlertType; label: string; description: string }[] = [
+  { value: 'budget_threshold', label: 'Budget Threshold', description: 'Alert when spending exceeds a set amount' },
+  { value: 'spend_spike', label: 'Spend Spike', description: 'Detect unusual spending patterns' },
+  { value: 'daily_limit', label: 'Daily Limit', description: 'Alert when daily spend hits limit' },
+  { value: 'error_rate', label: 'Error Rate', description: 'Monitor API error rates' },
+  { value: 'new_savings', label: 'New Savings', description: 'New cost optimization found' },
 ];
 
-const mockAlertRules: AlertRule[] = [
-  {
-    id: '1',
-    name: 'Monthly Budget Alert',
-    type: 'budget_threshold',
-    severity: 'critical',
-    threshold_value: 1200.00,
-    enabled: true,
-    triggered_at: '2026-02-05T10:30:00Z',
-    acknowledged_at: null,
-    current_value: 1247.83,
-    message: '',
-  },
-  {
-    id: '2',
-    name: 'Error Rate Alert',
-    type: 'error_rate',
-    severity: 'warning',
-    threshold_value: 3.0,
-    enabled: true,
-    triggered_at: '2026-02-05T08:15:00Z',
-    acknowledged_at: null,
-    current_value: 3.2,
-    message: '',
-  },
-  {
-    id: '3',
-    name: 'Daily Spend Limit',
-    type: 'daily_limit',
-    severity: 'warning',
-    threshold_value: 100.00,
-    enabled: true,
-    triggered_at: null,
-    acknowledged_at: null,
-    current_value: 0,
-    message: '',
-  },
-];
-
-const mockHistory = [
-  {
-    id: '1',
-    alert_id: '1',
-    alert_name: 'Monthly Budget Alert',
-    type: 'budget_threshold',
-    severity: 'critical' as AlertSeverity,
-    triggered_at: '2026-02-05T10:30:00Z',
-    acknowledged_at: '2026-02-05T11:00:00Z',
-    message: 'Monthly spend exceeded $1,200',
-  },
-  {
-    id: '2',
-    alert_id: '2',
-    alert_name: 'Spend Spike Detected',
-    type: 'spend_spike',
-    severity: 'warning' as AlertSeverity,
-    triggered_at: '2026-02-03T14:20:00Z',
-    acknowledged_at: '2026-02-03T15:00:00Z',
-    message: 'Unusual spending pattern detected',
-  },
-  {
-    id: '3',
-    alert_id: '3',
-    alert_name: 'New Savings Opportunity',
-    type: 'new_savings',
-    severity: 'info' as const,
-    triggered_at: '2026-02-01T09:00:00Z',
-    acknowledged_at: '2026-02-01T09:30:00Z',
-    message: 'New optimization recommendation available',
-  },
-];
+// Plan tier requirements for notification channels
+const CHANNEL_TIERS = {
+  email: 'free',
+  slack: 'pro',
+  webhook: 'business',
+} as const;
 
 export default function Alerts() {
   const { toast } = useToast();
-  const [alerts, setAlerts] = useState<Alert[]>(mockAlerts);
-  const [history] = useState(mockHistory);
-  const [alertRules, setAlertRules] = useState<AlertRule[]>(mockAlertRules);
-  const [selectedAlert, setSelectedAlert] = useState<Alert | null>(null);
-  const [showAlertDetail, setShowAlertDetail] = useState(false);
-  const [showCreateRule, setShowCreateRule] = useState(false);
-  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
-  const [ruleToDelete, setRuleToDelete] = useState<string | null>(null);
-  const [editingRule, setEditingRule] = useState<AlertRule | null>(null);
-  const [newRule, setNewRule] = useState<{
+  const { profile } = useAuth();
+  const [alerts, setAlerts] = useState<Alert[]>([]);
+  const [history, setHistory] = useState<AlertHistory[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [error, setError] = useState<Error | null>(null);
+  const [historyError, setHistoryError] = useState<Error | null>(null);
+
+  // Pagination
+  const [historyPage, setHistoryPage] = useState(0);
+  const [historyTotal, setHistoryTotal] = useState(0);
+  const historyLimit = 10;
+
+  // Dialogs
+  const [showCreateDialog, setShowCreateDialog] = useState(false);
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [editingAlert, setEditingAlert] = useState<Alert | null>(null);
+  const [deletingAlert, setDeletingAlert] = useState<Alert | null>(null);
+
+  // Form state
+  const [formData, setFormData] = useState<{
     name: string;
-    type: string;
+    type: AlertType;
     threshold: string;
     severity: AlertSeverity;
+    notification_channels: NotificationChannel[];
   }>({
     name: '',
     type: 'budget_threshold',
     threshold: '',
     severity: 'warning',
+    notification_channels: [{ type: 'email', value: profile?.email || '' }],
   });
-  
-  const activeAlerts = alerts.filter(a => a.triggered_at && !a.acknowledged_at);
 
-  const handleAcknowledge = (alertId: string) => {
-    setAlerts(alerts.map(a => 
-      a.id === alertId ? { ...a, acknowledged_at: new Date().toISOString() } : a
-    ));
-    toast({
-      title: 'Alert acknowledged',
-      description: 'The alert has been marked as acknowledged.',
-    });
+  // Simulated user plan (in real app, this would come from workspace/profile)
+  const userPlan = 'free'; // 'free' | 'pro' | 'business'
+
+  useEffect(() => {
+    fetchAlerts();
+  }, []);
+
+  useEffect(() => {
+    fetchHistory();
+  }, [historyPage]);
+
+  const fetchAlerts = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const data = await getAlerts();
+      setAlerts(data);
+    } catch (err) {
+      setError(err as Error);
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const handleViewDetails = (alert: Alert) => {
-    setSelectedAlert(alert);
-    setShowAlertDetail(true);
+  const fetchHistory = async () => {
+    try {
+      setHistoryLoading(true);
+      setHistoryError(null);
+      const data = await getAlertHistory({
+        offset: historyPage * historyLimit,
+        limit: historyLimit,
+      });
+      setHistory(data.items);
+      setHistoryTotal(data.total);
+    } catch (err) {
+      setHistoryError(err as Error);
+    } finally {
+      setHistoryLoading(false);
+    }
   };
 
-  const handleCreateRule = () => {
-    if (!newRule.name || !newRule.threshold) {
+  const handleCreateAlert = async () => {
+    if (!formData.name || !formData.threshold) {
       toast({
-        title: 'Error',
+        title: 'Validation error',
         description: 'Please fill in all required fields',
         variant: 'destructive',
       });
       return;
     }
 
-    const rule = {
-      id: String(alertRules.length + 1),
-      name: newRule.name,
-      type: newRule.type,
-      severity: newRule.severity,
-      threshold_value: parseFloat(newRule.threshold),
-      enabled: true,
-      triggered_at: null,
-      acknowledged_at: null,
-      current_value: 0,
-      message: '',
-    };
+    try {
+      await createAlert({
+        name: formData.name,
+        type: formData.type,
+        threshold: parseFloat(formData.threshold),
+        severity: formData.severity,
+        status: 'active',
+        notification_channels: formData.notification_channels,
+      });
 
-    setAlertRules([...alertRules, rule]);
-    setNewRule({ name: '', type: 'budget_threshold', threshold: '', severity: 'warning' });
-    setShowCreateRule(false);
-    toast({
-      title: 'Alert rule created',
-      description: 'Your new alert rule is now active.',
+      await fetchAlerts();
+      setShowCreateDialog(false);
+      resetForm();
+
+      toast({
+        title: 'Alert rule created',
+        description: 'Your new alert rule is now active.',
+      });
+    } catch (error) {
+      toast({
+        title: 'Error',
+        description: error instanceof Error ? error.message : 'Failed to create alert',
+        variant: 'destructive',
+      });
+    }
+  };
+
+  const handleUpdateAlert = async () => {
+    if (!editingAlert) return;
+
+    try {
+      await updateAlert(editingAlert.id, {
+        name: formData.name,
+        type: formData.type,
+        threshold: parseFloat(formData.threshold),
+        severity: formData.severity,
+        notification_channels: formData.notification_channels,
+      });
+
+      await fetchAlerts();
+      setShowCreateDialog(false);
+      setEditingAlert(null);
+      resetForm();
+
+      toast({
+        title: 'Alert rule updated',
+        description: 'Your alert rule has been updated.',
+      });
+    } catch (error) {
+      toast({
+        title: 'Error',
+        description: error instanceof Error ? error.message : 'Failed to update alert',
+        variant: 'destructive',
+      });
+    }
+  };
+
+  const handleDeleteAlert = async () => {
+    if (!deletingAlert) return;
+
+    try {
+      await deleteAlert(deletingAlert.id);
+      await fetchAlerts();
+      setShowDeleteDialog(false);
+      setDeletingAlert(null);
+
+      toast({
+        title: 'Alert rule deleted',
+        description: 'The alert rule has been removed.',
+      });
+    } catch (error) {
+      toast({
+        title: 'Error',
+        description: error instanceof Error ? error.message : 'Failed to delete alert',
+        variant: 'destructive',
+      });
+    }
+  };
+
+  const handleToggleStatus = async (alert: Alert) => {
+    try {
+      const newStatus = alert.status === 'active' ? 'inactive' : 'active';
+      await updateAlert(alert.id, { status: newStatus });
+      await fetchAlerts();
+
+      toast({
+        title: `Alert ${newStatus}`,
+        description: `The alert rule is now ${newStatus}.`,
+      });
+    } catch (error) {
+      toast({
+        title: 'Error',
+        description: 'Failed to update alert status',
+        variant: 'destructive',
+      });
+    }
+  };
+
+  const handleAcknowledge = async (eventId: string) => {
+    try {
+      await acknowledgeAlert(eventId);
+      await fetchHistory();
+
+      toast({
+        title: 'Event acknowledged',
+        description: 'The alert event has been acknowledged.',
+      });
+    } catch (error) {
+      toast({
+        title: 'Error',
+        description: 'Failed to acknowledge event',
+        variant: 'destructive',
+      });
+    }
+  };
+
+  const handleEditAlert = (alert: Alert) => {
+    setEditingAlert(alert);
+    setFormData({
+      name: alert.name,
+      type: alert.type,
+      threshold: String(alert.threshold || ''),
+      severity: alert.severity,
+      notification_channels: alert.notification_channels,
+    });
+    setShowCreateDialog(true);
+  };
+
+  const resetForm = () => {
+    setFormData({
+      name: '',
+      type: 'budget_threshold',
+      threshold: '',
+      severity: 'warning',
+      notification_channels: [{ type: 'email', value: profile?.email || '' }],
+    });
+    setEditingAlert(null);
+  };
+
+  const handleAddChannel = (type: 'email' | 'slack' | 'webhook') => {
+    // Check plan tier
+    const requiredPlan = CHANNEL_TIERS[type];
+    if (
+      (requiredPlan === 'pro' && userPlan === 'free') ||
+      (requiredPlan === 'business' && (userPlan === 'free' || userPlan === 'pro'))
+    ) {
+      toast({
+        title: 'Upgrade required',
+        description: `${type.charAt(0).toUpperCase() + type.slice(1)} notifications require ${requiredPlan === 'pro' ? 'Pro' : 'Business'} plan.`,
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    const existingChannel = formData.notification_channels.find(c => c.type === type);
+    if (existingChannel) {
+      toast({
+        title: 'Channel already added',
+        description: `You already have a ${type} notification configured.`,
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    setFormData({
+      ...formData,
+      notification_channels: [
+        ...formData.notification_channels,
+        { type, value: type === 'email' ? profile?.email || '' : '' },
+      ],
     });
   };
 
-  const handleEditRule = (rule: AlertRule) => {
-    setEditingRule(rule);
-    setNewRule({
-      name: rule.name,
-      type: rule.type,
-      threshold: String(rule.threshold_value),
-      severity: rule.severity,
-    });
-    setShowCreateRule(true);
-  };
-
-  const handleUpdateRule = () => {
-    if (!editingRule) return;
-
-    setAlertRules(alertRules.map(r =>
-      r.id === editingRule.id
-        ? {
-            ...r,
-            name: newRule.name,
-            type: newRule.type,
-            threshold_value: parseFloat(newRule.threshold),
-            severity: newRule.severity,
-          }
-        : r
-    ));
-
-    setEditingRule(null);
-    setNewRule({ name: '', type: 'budget_threshold', threshold: '', severity: 'warning' });
-    setShowCreateRule(false);
-    toast({
-      title: 'Alert rule updated',
-      description: 'Your alert rule has been updated.',
+  const handleRemoveChannel = (index: number) => {
+    setFormData({
+      ...formData,
+      notification_channels: formData.notification_channels.filter((_, i) => i !== index),
     });
   };
 
-  const handleDeleteRule = (ruleId: string) => {
-    setRuleToDelete(ruleId);
-    setShowDeleteConfirm(true);
-  };
-
-  const confirmDeleteRule = () => {
-    if (!ruleToDelete) return;
-
-    setAlertRules(alertRules.filter(r => r.id !== ruleToDelete));
-    setRuleToDelete(null);
-    setShowDeleteConfirm(false);
-    toast({
-      title: 'Alert rule deleted',
-      description: 'The alert rule has been removed.',
+  const handleUpdateChannel = (index: number, value: string) => {
+    setFormData({
+      ...formData,
+      notification_channels: formData.notification_channels.map((c, i) =>
+        i === index ? { ...c, value } : c
+      ),
     });
   };
+
+  const getSeverityColor = (severity: AlertSeverity) => {
+    switch (severity) {
+      case 'critical':
+        return 'destructive';
+      case 'warning':
+        return 'default';
+      case 'info':
+        return 'secondary';
+    }
+  };
+
+  if (loading) {
+    return (
+      <AppLayout>
+        <div className="p-6">
+          <LoadingSpinner />
+        </div>
+      </AppLayout>
+    );
+  }
+
+  if (error) {
+    return (
+      <AppLayout>
+        <div className="p-6">
+          <ErrorMessage message={error.message} onRetry={fetchAlerts} />
+        </div>
+      </AppLayout>
+    );
+  }
 
   return (
     <AppLayout>
@@ -284,14 +371,12 @@ export default function Alerts() {
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div>
             <h1 className="text-3xl font-bold text-gray-900">Alerts</h1>
-            <p className="text-gray-600 mt-1">Monitor and manage cost alerts</p>
+            <p className="text-gray-600 mt-1">Monitor cost thresholds and anomalies</p>
           </div>
-          <Button 
-            className="bg-brand-primary hover:bg-brand-primary-hover text-white"
+          <Button
             onClick={() => {
-              setEditingRule(null);
-              setNewRule({ name: '', type: 'budget_threshold', threshold: '', severity: 'warning' });
-              setShowCreateRule(true);
+              resetForm();
+              setShowCreateDialog(true);
             }}
           >
             <Plus className="w-4 h-4 mr-2" />
@@ -300,114 +385,83 @@ export default function Alerts() {
         </div>
 
         {/* Tabs */}
-        <Tabs defaultValue="active" className="w-full">
+        <Tabs defaultValue="rules" className="w-full">
           <TabsList className="inline-flex w-auto bg-gray-100">
-            <TabsTrigger value="active" className="data-[state=active]:bg-white">
-              Active Alerts
-              {activeAlerts.length > 0 && (
-                <Badge variant="destructive" className="ml-2 bg-danger text-white">
-                  {activeAlerts.length}
-                </Badge>
-              )}
+            <TabsTrigger value="rules" className="data-[state=active]:bg-white">
+              Alert Rules
             </TabsTrigger>
-            <TabsTrigger value="rules" className="data-[state=active]:bg-white">Alert Rules</TabsTrigger>
-            <TabsTrigger value="history" className="data-[state=active]:bg-white">History</TabsTrigger>
+            <TabsTrigger value="history" className="data-[state=active]:bg-white">
+              History
+            </TabsTrigger>
           </TabsList>
 
-          <TabsContent value="active" className="space-y-4 mt-6">
-            {activeAlerts.length > 0 ? (
-              activeAlerts.map((alert) => (
-                <Card key={alert.id} className="border-danger bg-white">
+          {/* Rules Tab */}
+          <TabsContent value="rules" className="space-y-4 mt-6">
+            {alerts.length > 0 ? (
+              alerts.map((alert) => (
+                <Card key={alert.id} className="border-border">
                   <CardContent className="pt-6">
                     <div className="flex items-start justify-between">
-                      <div className="flex items-start space-x-4">
-                        <div className="w-12 h-12 rounded-full bg-danger/10 flex items-center justify-center">
-                          <AlertCircle className="w-6 h-6 text-danger" />
-                        </div>
-                        <div>
-                          <div className="flex items-center space-x-2 mb-2">
-                            <Badge variant="destructive" className="bg-danger text-white">{alert.severity}</Badge>
-                            <span className="text-sm text-gray-500">
-                              {new Date(alert.triggered_at!).toLocaleString()}
-                            </span>
-                          </div>
-                          <h3 className="text-lg font-semibold text-gray-900 mb-1">{alert.name}</h3>
-                          <p className="text-sm text-gray-600 mb-3">
-                            Your spending has exceeded the configured threshold
-                          </p>
-                          <div className="flex items-center space-x-4 text-sm">
-                            <div>
-                              <span className="text-gray-500">Current: </span>
-                              <span className="font-semibold text-gray-900">${alert.current_value}</span>
-                            </div>
-                            <div>
-                              <span className="text-gray-500">Threshold: </span>
-                              <span className="font-semibold text-gray-900">${alert.threshold_value}</span>
-                            </div>
-                            <div>
-                              <span className="text-gray-500">Projected: </span>
-                              <span className="font-semibold text-danger">$1,500</span>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                      <div className="flex flex-col space-y-2">
-                        <Button size="sm" onClick={() => handleViewDetails(alert)}>View Details</Button>
-                        <Button size="sm" variant="outline" onClick={() => handleAcknowledge(alert.id)}>Acknowledge</Button>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))
-            ) : (
-              <Card className="border-success bg-white">
-                <CardContent className="py-12">
-                  <div className="text-center">
-                    <CheckCircle className="w-16 h-16 mx-auto mb-4 text-success" />
-                    <h3 className="text-xl font-semibold text-gray-900 mb-2">No active alerts — You're all good!</h3>
-                    <p className="text-gray-600">All systems operating normally</p>
-                  </div>
-                </CardContent>
-              </Card>
-            )}
-          </TabsContent>
-
-          <TabsContent value="rules" className="space-y-4">
-            {alertRules.length > 0 ? (
-              alertRules.map((alert) => (
-                <Card key={alert.id} className="border-gray-200 bg-white">
-                  <CardContent className="pt-6">
-                    <div className="flex items-start justify-between">
-                      <div>
+                      <div className="flex-1">
                         <div className="flex items-center space-x-2 mb-2">
-                          <Badge variant={alert.enabled ? 'default' : 'secondary'}>
-                            {alert.enabled ? 'Active' : 'Inactive'}
+                          <Badge variant={alert.status === 'active' ? 'default' : 'secondary'}>
+                            {alert.status}
                           </Badge>
-                          <Badge variant="outline">{alert.type.replace('_', ' ')}</Badge>
+                          <Badge variant="outline">{alert.type.replace(/_/g, ' ')}</Badge>
+                          <Badge variant={getSeverityColor(alert.severity)}>
+                            {alert.severity}
+                          </Badge>
                         </div>
                         <h3 className="text-lg font-semibold text-gray-900 mb-1">{alert.name}</h3>
-                        <p className="text-sm text-gray-600 mb-2">
-                          Threshold: ${alert.threshold_value} • Severity: {alert.severity}
+                        <p className="text-sm text-muted-foreground mb-3">
+                          Threshold: ${alert.threshold} • Channels: {alert.notification_channels.map(c => c.type).join(', ')}
                         </p>
+                        {alert.triggered_at && !alert.acknowledged_at && (
+                          <AlertComponent variant="destructive" className="mt-2">
+                            <AlertCircle className="h-4 w-4" />
+                            <AlertDescription>
+                              Currently triggered since {new Date(alert.triggered_at).toLocaleString()}
+                            </AlertDescription>
+                          </AlertComponent>
+                        )}
                       </div>
-                      <div className="flex space-x-2">
-                        <Button size="sm" variant="outline" onClick={() => handleEditRule(alert)}>Edit</Button>
-                        <Button size="sm" variant="outline" onClick={() => handleDeleteRule(alert.id)}>Delete</Button>
+                      <div className="flex items-center space-x-2 ml-4">
+                        <Switch
+                          checked={alert.status === 'active'}
+                          onCheckedChange={() => handleToggleStatus(alert)}
+                        />
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleEditAlert(alert)}
+                        >
+                          <Edit className="w-4 h-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => {
+                            setDeletingAlert(alert);
+                            setShowDeleteDialog(true);
+                          }}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </Button>
                       </div>
                     </div>
                   </CardContent>
                 </Card>
               ))
             ) : (
-              <Card className="border-gray-200 bg-white">
+              <Card className="border-border">
                 <CardContent className="py-12">
                   <div className="text-center">
                     <Bell className="w-12 h-12 mx-auto mb-4 text-gray-300" />
                     <h3 className="text-lg font-semibold text-gray-900 mb-2">No Alert Rules</h3>
-                    <p className="text-gray-600 mb-4">
-                      Create your first alert to monitor spending
+                    <p className="text-muted-foreground mb-4">
+                      Create your first alert to monitor spending and errors
                     </p>
-                    <Button>
+                    <Button onClick={() => setShowCreateDialog(true)}>
                       <Plus className="w-4 h-4 mr-2" />
                       Create Alert Rule
                     </Button>
@@ -417,169 +471,155 @@ export default function Alerts() {
             )}
           </TabsContent>
 
-          <TabsContent value="history" className="space-y-4">
-            {history.length > 0 ? (
-              <Card className="border-gray-200 bg-white">
-                <CardHeader>
-                  <CardTitle>Alert History</CardTitle>
-                  <CardDescription>Past alert triggers and acknowledgments</CardDescription>
-                </CardHeader>
-                <CardContent>
+          {/* History Tab */}
+          <TabsContent value="history" className="space-y-4 mt-6">
+            <Card className="border-border">
+              <CardHeader>
+                <CardTitle>Alert History</CardTitle>
+                <CardDescription>Past alert triggers and acknowledgments</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {historyLoading ? (
+                  <div className="py-12">
+                    <LoadingSpinner />
+                  </div>
+                ) : historyError ? (
+                  <ErrorMessage message={historyError.message} onRetry={fetchHistory} />
+                ) : history.length > 0 ? (
                   <div className="space-y-3">
-                    {history.map((item) => (
+                    {history.map((event) => (
                       <div
-                        key={item.id}
-                        className="flex items-center justify-between p-3 rounded-lg border border-border"
+                        key={event.id}
+                        className="flex items-center justify-between p-4 rounded-lg border border-border"
                       >
-                        <div className="flex items-center space-x-3">
-                          <Badge
-                            variant={
-                              item.severity === 'critical'
-                                ? 'destructive'
-                                : item.severity === 'warning'
-                                ? 'default'
-                                : 'secondary'
-                            }
-                          >
-                            {item.severity}
+                        <div className="flex items-center space-x-4 flex-1">
+                          <Badge variant={getSeverityColor(event.severity)}>
+                            {event.severity}
                           </Badge>
-                          <div>
-                            <p className="text-sm font-medium">{item.message}</p>
+                          <div className="flex-1">
+                            <p className="text-sm font-medium text-gray-900">{event.message}</p>
                             <p className="text-xs text-muted-foreground">
-                              {new Date(item.triggered_at).toLocaleString()}
+                              {new Date(event.triggered_at).toLocaleString()}
                             </p>
                           </div>
                         </div>
-                        {item.acknowledged_at && (
+                        {event.acknowledged ? (
                           <Badge variant="outline" className="text-xs">
+                            <CheckCircle className="w-3 h-3 mr-1" />
                             Acknowledged
                           </Badge>
+                        ) : (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleAcknowledge(event.id)}
+                          >
+                            Acknowledge
+                          </Button>
                         )}
                       </div>
                     ))}
+
+                    {/* Pagination */}
+                    {historyTotal > historyLimit && (
+                      <div className="flex items-center justify-between pt-4">
+                        <p className="text-sm text-muted-foreground">
+                          Showing {historyPage * historyLimit + 1} to{' '}
+                          {Math.min((historyPage + 1) * historyLimit, historyTotal)} of {historyTotal} events
+                        </p>
+                        <div className="flex space-x-2">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={historyPage === 0}
+                            onClick={() => setHistoryPage(historyPage - 1)}
+                          >
+                            Previous
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={(historyPage + 1) * historyLimit >= historyTotal}
+                            onClick={() => setHistoryPage(historyPage + 1)}
+                          >
+                            Next
+                          </Button>
+                        </div>
+                      </div>
+                    )}
                   </div>
-                </CardContent>
-              </Card>
-            ) : (
-              <Card className="border-border">
-                <CardContent className="py-12">
-                  <div className="text-center">
+                ) : (
+                  <div className="text-center py-12">
                     <p className="text-muted-foreground">No alert history</p>
                   </div>
-                </CardContent>
-              </Card>
-            )}
+                )}
+              </CardContent>
+            </Card>
           </TabsContent>
         </Tabs>
 
-        {/* Alert Detail Dialog */}
-        <Dialog open={showAlertDetail} onOpenChange={setShowAlertDetail}>
-          <DialogContent>
+        {/* Create/Edit Alert Dialog */}
+        <Dialog open={showCreateDialog} onOpenChange={(open) => {
+          setShowCreateDialog(open);
+          if (!open) {
+            resetForm();
+          }
+        }}>
+          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
-              <DialogTitle>Alert Details</DialogTitle>
-            </DialogHeader>
-            {selectedAlert && (
-              <div className="space-y-4">
-                <div>
-                  <Label className="text-sm font-medium text-gray-600">Alert Name</Label>
-                  <p className="text-gray-900">{selectedAlert.name}</p>
-                </div>
-                <div>
-                  <Label className="text-sm font-medium text-gray-600">Type</Label>
-                  <p className="text-gray-900">{selectedAlert.type.replace('_', ' ')}</p>
-                </div>
-                <div>
-                  <Label className="text-sm font-medium text-gray-600">Severity</Label>
-                  <Badge variant={selectedAlert.severity === 'critical' ? 'destructive' : 'default'}>
-                    {selectedAlert.severity}
-                  </Badge>
-                </div>
-                <div>
-                  <Label className="text-sm font-medium text-gray-600">Message</Label>
-                  <p className="text-gray-900">{selectedAlert.message}</p>
-                </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <Label className="text-sm font-medium text-gray-600">Current Value</Label>
-                    <p className="text-gray-900 font-semibold">${selectedAlert.current_value.toFixed(2)}</p>
-                  </div>
-                  <div>
-                    <Label className="text-sm font-medium text-gray-600">Threshold</Label>
-                    <p className="text-gray-900">${selectedAlert.threshold_value.toFixed(2)}</p>
-                  </div>
-                </div>
-                <div>
-                  <Label className="text-sm font-medium text-gray-600">Triggered At</Label>
-                  <p className="text-gray-900">{new Date(selectedAlert.triggered_at).toLocaleString()}</p>
-                </div>
-              </div>
-            )}
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setShowAlertDetail(false)}>Close</Button>
-              {selectedAlert && !selectedAlert.acknowledged_at && (
-                <Button onClick={() => {
-                  handleAcknowledge(selectedAlert.id);
-                  setShowAlertDetail(false);
-                }}>
-                  Acknowledge
-                </Button>
-              )}
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-
-        {/* Create/Edit Alert Rule Dialog */}
-        <Dialog open={showCreateRule} onOpenChange={setShowCreateRule}>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>{editingRule ? 'Edit Alert Rule' : 'Create Alert Rule'}</DialogTitle>
+              <DialogTitle>{editingAlert ? 'Edit Alert Rule' : 'Create Alert Rule'}</DialogTitle>
               <DialogDescription>
-                Configure alert conditions and thresholds
+                Configure alert conditions, thresholds, and notification channels
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-4 py-4">
               <div className="space-y-2">
-                <Label htmlFor="alertName">Alert Name</Label>
+                <Label htmlFor="alert-name">Alert Name *</Label>
                 <Input
-                  id="alertName"
+                  id="alert-name"
                   placeholder="e.g., Monthly Budget Alert"
-                  value={newRule.name}
-                  onChange={(e) => setNewRule({ ...newRule, name: e.target.value })}
+                  value={formData.name}
+                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                 />
               </div>
+
               <div className="space-y-2">
-                <Label htmlFor="alertType">Alert Type</Label>
+                <Label htmlFor="alert-type">Alert Type *</Label>
                 <Select
-                  value={newRule.type}
-                  onValueChange={(v) => setNewRule({ ...newRule, type: v })}
+                  value={formData.type}
+                  onValueChange={(v) => setFormData({ ...formData, type: v as AlertType })}
                 >
-                  <SelectTrigger id="alertType">
+                  <SelectTrigger id="alert-type">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="budget_threshold">Budget Threshold</SelectItem>
-                    <SelectItem value="spend_spike">Spend Spike</SelectItem>
-                    <SelectItem value="daily_limit">Daily Limit</SelectItem>
-                    <SelectItem value="error_rate">Error Rate</SelectItem>
-                    <SelectItem value="new_savings">New Savings Found</SelectItem>
+                    {ALERT_TYPES.map((type) => (
+                      <SelectItem key={type.value} value={type.value}>
+                        {type.label} - {type.description}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
+
               <div className="space-y-2">
-                <Label htmlFor="threshold">Threshold Value ($)</Label>
+                <Label htmlFor="threshold">Threshold Value * ($)</Label>
                 <Input
                   id="threshold"
                   type="number"
+                  min="0"
+                  step="0.01"
                   placeholder="1000"
-                  value={newRule.threshold}
-                  onChange={(e) => setNewRule({ ...newRule, threshold: e.target.value })}
+                  value={formData.threshold}
+                  onChange={(e) => setFormData({ ...formData, threshold: e.target.value })}
                 />
               </div>
+
               <div className="space-y-2">
-                <Label htmlFor="severity">Severity</Label>
+                <Label htmlFor="severity">Severity *</Label>
                 <Select
-                  value={newRule.severity}
-                  onValueChange={(v) => setNewRule({ ...newRule, severity: v as 'critical' | 'warning' | 'info' })}
+                  value={formData.severity}
+                  onValueChange={(v) => setFormData({ ...formData, severity: v as AlertSeverity })}
                 >
                   <SelectTrigger id="severity">
                     <SelectValue />
@@ -591,34 +631,108 @@ export default function Alerts() {
                   </SelectContent>
                 </Select>
               </div>
+
+              <div className="space-y-2">
+                <Label>Notification Channels *</Label>
+                <div className="space-y-2">
+                  {formData.notification_channels.map((channel, index) => (
+                    <div key={index} className="flex items-center space-x-2">
+                      <Badge variant="outline" className="capitalize">
+                        {channel.type}
+                        {CHANNEL_TIERS[channel.type] !== 'free' && (
+                          <Crown className="w-3 h-3 ml-1" />
+                        )}
+                      </Badge>
+                      <Input
+                        placeholder={
+                          channel.type === 'email'
+                            ? 'email@example.com'
+                            : channel.type === 'slack'
+                            ? 'Slack webhook URL'
+                            : 'Webhook URL'
+                        }
+                        value={channel.value}
+                        onChange={(e) => handleUpdateChannel(index, e.target.value)}
+                        className="flex-1"
+                      />
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleRemoveChannel(index)}
+                        disabled={formData.notification_channels.length === 1}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="flex items-center space-x-2 pt-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleAddChannel('email')}
+                  >
+                    + Email
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleAddChannel('slack')}
+                  >
+                    + Slack {CHANNEL_TIERS.slack !== 'free' && <Crown className="w-3 h-3 ml-1" />}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleAddChannel('webhook')}
+                  >
+                    + Webhook {CHANNEL_TIERS.webhook !== 'free' && <Crown className="w-3 h-3 ml-1" />}
+                  </Button>
+                </div>
+
+                <AlertComponent>
+                  <Info className="h-4 w-4" />
+                  <AlertDescription className="text-xs">
+                    Email is free • Slack requires Pro+ • Webhook requires Business plan
+                  </AlertDescription>
+                </AlertComponent>
+              </div>
             </div>
             <DialogFooter>
-              <Button variant="outline" onClick={() => {
-                setShowCreateRule(false);
-                setEditingRule(null);
-                setNewRule({ name: '', type: 'budget_threshold', threshold: '', severity: 'warning' });
-              }}>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setShowCreateDialog(false);
+                  resetForm();
+                }}
+              >
                 Cancel
               </Button>
-              <Button onClick={editingRule ? handleUpdateRule : handleCreateRule}>
-                {editingRule ? 'Update' : 'Create'} Alert Rule
+              <Button onClick={editingAlert ? handleUpdateAlert : handleCreateAlert}>
+                {editingAlert ? 'Update' : 'Create'} Alert Rule
               </Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
 
         {/* Delete Confirmation Dialog */}
-        <AlertDialog open={showDeleteConfirm} onOpenChange={setShowDeleteConfirm}>
+        <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
           <AlertDialogContent>
             <AlertDialogHeader>
               <AlertDialogTitle>Delete Alert Rule?</AlertDialogTitle>
               <AlertDialogDescription>
-                This action cannot be undone. This will permanently delete the alert rule.
+                This will permanently delete the alert rule "{deletingAlert?.name}". This action cannot be undone.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel onClick={() => setRuleToDelete(null)}>Cancel</AlertDialogCancel>
-              <AlertDialogAction onClick={confirmDeleteRule}>Delete</AlertDialogAction>
+              <AlertDialogCancel onClick={() => setDeletingAlert(null)}>Cancel</AlertDialogCancel>
+              <AlertDialogAction onClick={handleDeleteAlert} className="bg-destructive">
+                Delete
+              </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>

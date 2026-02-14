@@ -225,13 +225,22 @@
   .transition-fast {
     transition: all 150ms ease;
   }
-  
+
   .transition-normal {
     transition: all 200ms ease;
   }
-  
+
   .transition-slow {
     transition: all 300ms ease;
+  }
+
+  /* Table Row Hover Animation */
+  tbody tr {
+    transition: background-color 100ms ease-in-out;
+  }
+
+  tbody tr:hover {
+    background-color: hsl(var(--gray-50));
   }
   
   /* Skeleton Loader */

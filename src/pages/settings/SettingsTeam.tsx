@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -6,8 +6,10 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Plus, Mail, Trash2 } from 'lucide-react';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Plus, Trash2, Copy, Link2, AlertTriangle, ShieldAlert } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { useAuth } from '@/contexts/AuthContext';
 import {
   Dialog,
   DialogContent,
@@ -17,270 +19,564 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
+import LoadingSpinner from '@/components/common/LoadingSpinner';
+import ErrorMessage from '@/components/common/ErrorMessage';
+import type { Profile, UserRole } from '@/types';
+import {
+  getTeamMembers,
+  removeTeamMember,
+  updateTeamMemberRole,
+  getInviteLink,
+  createInviteLink,
+  revokeInviteLink,
+  transferOwnership,
+} from '@/services/api';
 
-// Hardcoded mock data
-const mockMembers = [
-  {
-    id: '1',
-    email: 'john@acme.com',
-    full_name: 'John Doe',
-    role: 'owner' as const,
-    created_at: '2026-01-01T00:00:00Z',
-  },
-  {
-    id: '2',
-    email: 'jane@acme.com',
-    full_name: 'Jane Smith',
-    role: 'admin' as const,
-    created_at: '2026-01-10T00:00:00Z',
-  },
-  {
-    id: '3',
-    email: 'bob@acme.com',
-    full_name: 'Bob Johnson',
-    role: 'viewer' as const,
-    created_at: '2026-01-15T00:00:00Z',
-  },
-];
-
-const mockInvitations: Array<{
-  id: string;
-  email: string;
-  role: 'owner' | 'admin' | 'viewer';
-  created_at: string;
-  status: 'pending';
-}> = [
-  {
-    id: '1',
-    email: 'alice@acme.com',
-    role: 'viewer',
-    created_at: '2026-02-03T00:00:00Z',
-    status: 'pending',
-  },
-];
+interface InviteLinkData {
+  token: string;
+  url: string;
+  expires_at: string;
+  max_uses: number;
+  role: UserRole;
+}
 
 export default function SettingsTeam() {
   const { toast } = useToast();
-  const [members] = useState(mockMembers);
-  const [invitations, setInvitations] = useState(mockInvitations);
-  const [showInviteDialog, setShowInviteDialog] = useState(false);
-  const [inviteEmail, setInviteEmail] = useState('');
-  const [inviteRole, setInviteRole] = useState<'owner' | 'admin' | 'viewer'>('viewer');
-  const [inviting, setInviting] = useState(false);
+  const { profile } = useAuth();
+  const [members, setMembers] = useState<Profile[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<Error | null>(null);
 
-  const canManageTeam = true; // Hardcoded as true for demo
+  // Invite link state
+  const [inviteLink, setInviteLink] = useState<InviteLinkData | null>(null);
+  const [loadingInviteLink, setLoadingInviteLink] = useState(false);
+  const [showGenerateLinkDialog, setShowGenerateLinkDialog] = useState(false);
+  const [linkFormData, setLinkFormData] = useState({
+    expires_in_days: 7,
+    max_uses: 100,
+    role: 'viewer' as UserRole,
+  });
 
-  const handleInvite = async () => {
-    if (!inviteEmail) return;
+  // Remove member state
+  const [memberToRemove, setMemberToRemove] = useState<Profile | null>(null);
+  const [removing, setRemoving] = useState(false);
 
-    setInviting(true);
+  // Transfer ownership state
+  const [showTransferDialog, setShowTransferDialog] = useState(false);
+  const [transferTargetId, setTransferTargetId] = useState<string>('');
+  const [transferring, setTransferring] = useState(false);
+
+  const isOwner = profile?.role === 'owner';
+  const isAdminOrOwner = profile?.role === 'admin' || profile?.role === 'owner';
+
+  useEffect(() => {
+    fetchTeamMembers();
+    if (isAdminOrOwner) {
+      fetchInviteLink();
+    }
+  }, [isAdminOrOwner]);
+
+  const fetchTeamMembers = async () => {
     try {
-      const invitation = {
-        id: String(invitations.length + 1),
-        email: inviteEmail,
-        role: inviteRole,
-        created_at: new Date().toISOString(),
-        status: 'pending' as const,
-      };
-      setInvitations([invitation, ...invitations]);
-      setInviteEmail('');
-      setInviteRole('viewer');
-      setShowInviteDialog(false);
+      setLoading(true);
+      setError(null);
+      const data = await getTeamMembers();
+      setMembers(data);
+    } catch (err) {
+      setError(err as Error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const fetchInviteLink = async () => {
+    try {
+      setLoadingInviteLink(true);
+      const data = await getInviteLink();
+      setInviteLink(data);
+    } catch (err) {
+      // Link might not exist yet, that's ok
+      setInviteLink(null);
+    } finally {
+      setLoadingInviteLink(false);
+    }
+  };
+
+  const handleGenerateLink = async () => {
+    try {
+      const result = await createInviteLink(linkFormData);
+      setInviteLink({
+        token: result.token,
+        url: result.url,
+        expires_at: result.expires_at,
+        max_uses: linkFormData.max_uses,
+        role: linkFormData.role,
+      });
+      setShowGenerateLinkDialog(false);
       toast({
-        title: 'Invitation sent',
-        description: `An invitation has been sent to ${inviteEmail}`,
+        title: 'Invite link generated',
+        description: 'Share this link with people you want to invite.',
       });
     } catch (error) {
       toast({
         title: 'Error',
-        description: 'Failed to send invitation',
+        description: error instanceof Error ? error.message : 'Failed to generate invite link',
         variant: 'destructive',
       });
-    } finally {
-      setInviting(false);
     }
   };
 
-  const handleRoleChange = async (memberId: string, newRole: string) => {
+  const handleRevokeLink = async () => {
+    try {
+      await revokeInviteLink();
+      setInviteLink(null);
+      toast({
+        title: 'Invite link revoked',
+        description: 'The invite link has been disabled.',
+      });
+    } catch (error) {
+      toast({
+        title: 'Error',
+        description: 'Failed to revoke invite link',
+        variant: 'destructive',
+      });
+    }
+  };
+
+  const handleRoleChange = async (memberId: string, newRole: UserRole) => {
+    // Can't change owner role here - must use transfer ownership
+    const member = members.find(m => m.id === memberId);
+    if (member?.role === 'owner') {
+      toast({
+        title: 'Cannot change owner role',
+        description: 'Use the "Transfer Ownership" section to transfer ownership.',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    try {
+      await updateTeamMemberRole(memberId, newRole);
+      setMembers(prevMembers =>
+        prevMembers.map(m => (m.id === memberId ? { ...m, role: newRole } : m))
+      );
+      toast({
+        title: 'Role updated',
+        description: 'Team member role has been changed.',
+      });
+    } catch (error) {
+      toast({
+        title: 'Error',
+        description: 'Failed to update member role',
+        variant: 'destructive',
+      });
+    }
+  };
+
+  const handleRemoveMember = async () => {
+    if (!memberToRemove) return;
+
+    setRemoving(true);
+    try {
+      await removeTeamMember(memberToRemove.id);
+      setMembers(prevMembers => prevMembers.filter(m => m.id !== memberToRemove.id));
+      setMemberToRemove(null);
+      toast({
+        title: 'Member removed',
+        description: `${memberToRemove.email} has been removed from the workspace.`,
+      });
+    } catch (error) {
+      toast({
+        title: 'Error',
+        description: 'Failed to remove member',
+        variant: 'destructive',
+      });
+    } finally {
+      setRemoving(false);
+    }
+  };
+
+  const handleTransferOwnership = async () => {
+    if (!transferTargetId) return;
+
+    setTransferring(true);
+    try {
+      await transferOwnership(transferTargetId);
+      toast({
+        title: 'Ownership transferred',
+        description: 'You have successfully transferred ownership. Your role is now Admin.',
+      });
+      setShowTransferDialog(false);
+      setTransferTargetId('');
+      // Refresh to see updated roles
+      await fetchTeamMembers();
+    } catch (error) {
+      toast({
+        title: 'Error',
+        description: error instanceof Error ? error.message : 'Failed to transfer ownership',
+        variant: 'destructive',
+      });
+    } finally {
+      setTransferring(false);
+    }
+  };
+
+  const copyToClipboard = (text: string) => {
+    navigator.clipboard.writeText(text);
     toast({
-      title: 'Role updated',
-      description: 'Team member role has been changed.',
+      title: 'Copied!',
+      description: 'Invite link copied to clipboard',
     });
   };
 
-  const handleDeleteInvitation = async (invitationId: string) => {
-    setInvitations(invitations.filter(i => i.id !== invitationId));
-    toast({
-      title: 'Invitation deleted',
-    });
+  const getExpiryDisplay = (expiresAt: string) => {
+    const date = new Date(expiresAt);
+    const now = new Date();
+    const daysRemaining = Math.ceil((date.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+
+    if (daysRemaining < 0) return 'Expired';
+    if (daysRemaining === 0) return 'Expires today';
+    if (daysRemaining === 1) return 'Expires tomorrow';
+    return `Expires in ${daysRemaining} days`;
   };
+
+  if (loading) {
+    return (
+      <div className="py-12">
+        <LoadingSpinner />
+      </div>
+    );
+  }
+
+  if (error) {
+    return <ErrorMessage message={error.message} onRetry={fetchTeamMembers} />;
+  }
 
   return (
     <div className="space-y-6">
+      {/* Shareable Invite Link */}
+      {isAdminOrOwner && (
+        <Card className="border-border">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Link2 className="w-5 h-5" />
+              Shareable Invite Link
+            </CardTitle>
+            <CardDescription>
+              Generate a link to invite multiple people at once
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {loadingInviteLink ? (
+              <div className="py-8">
+                <LoadingSpinner />
+              </div>
+            ) : inviteLink ? (
+              <div className="space-y-4">
+                <div className="flex items-start space-x-4">
+                  <div className="flex-1">
+                    <div className="flex items-center space-x-2 mb-2">
+                      <code className="flex-1 bg-muted px-3 py-2 rounded border border-border text-sm break-all">
+                        {inviteLink.url}
+                      </code>
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        onClick={() => copyToClipboard(inviteLink.url)}
+                      >
+                        <Copy className="w-4 h-4" />
+                      </Button>
+                    </div>
+                    <div className="flex items-center gap-4 text-sm text-muted-foreground">
+                      <span>{getExpiryDisplay(inviteLink.expires_at)}</span>
+                      <span>•</span>
+                      <span>{inviteLink.max_uses} max uses</span>
+                      <span>•</span>
+                      <Badge variant="secondary" className="capitalize">
+                        {inviteLink.role} role
+                      </Badge>
+                    </div>
+                  </div>
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    onClick={handleRevokeLink}
+                  >
+                    Revoke Link
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="text-center py-8">
+                <p className="text-muted-foreground mb-4">No active invite link</p>
+                <Dialog open={showGenerateLinkDialog} onOpenChange={setShowGenerateLinkDialog}>
+                  <DialogTrigger asChild>
+                    <Button>
+                      <Plus className="w-4 h-4 mr-2" />
+                      Generate Invite Link
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>Generate Invite Link</DialogTitle>
+                      <DialogDescription>
+                        Create a shareable link for inviting multiple people
+                      </DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="expires">Expires In</Label>
+                        <Select
+                          value={String(linkFormData.expires_in_days)}
+                          onValueChange={(v) =>
+                            setLinkFormData({ ...linkFormData, expires_in_days: Number(v) })
+                          }
+                        >
+                          <SelectTrigger id="expires">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="1">1 day</SelectItem>
+                            <SelectItem value="7">7 days</SelectItem>
+                            <SelectItem value="30">30 days</SelectItem>
+                            <SelectItem value="90">90 days</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="max-uses">Maximum Uses</Label>
+                        <Select
+                          value={String(linkFormData.max_uses)}
+                          onValueChange={(v) =>
+                            setLinkFormData({ ...linkFormData, max_uses: Number(v) })
+                          }
+                        >
+                          <SelectTrigger id="max-uses">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="10">10 uses</SelectItem>
+                            <SelectItem value="25">25 uses</SelectItem>
+                            <SelectItem value="50">50 uses</SelectItem>
+                            <SelectItem value="100">100 uses</SelectItem>
+                            <SelectItem value="999">Unlimited</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="link-role">Default Role</Label>
+                        <Select
+                          value={linkFormData.role}
+                          onValueChange={(v) =>
+                            setLinkFormData({ ...linkFormData, role: v as UserRole })
+                          }
+                        >
+                          <SelectTrigger id="link-role">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="viewer">Viewer - Read-only access</SelectItem>
+                            <SelectItem value="admin">Admin - Manage team and alerts</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                    <DialogFooter>
+                      <Button variant="outline" onClick={() => setShowGenerateLinkDialog(false)}>
+                        Cancel
+                      </Button>
+                      <Button onClick={handleGenerateLink}>Generate Link</Button>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
       {/* Team Members */}
       <Card className="border-border">
         <CardHeader>
-          <div className="flex items-center justify-between">
-            <div>
-              <CardTitle>Team Members</CardTitle>
-              <CardDescription>Manage who has access to your workspace</CardDescription>
-            </div>
-            {canManageTeam && (
-              <Dialog open={showInviteDialog} onOpenChange={setShowInviteDialog}>
-                <DialogTrigger asChild>
-                  <Button>
-                    <Plus className="w-4 h-4 mr-2" />
-                    Invite Member
-                  </Button>
-                </DialogTrigger>
-                <DialogContent>
-                  <DialogHeader>
-                    <DialogTitle>Invite Team Member</DialogTitle>
-                    <DialogDescription>
-                      Send an invitation to join your workspace
-                    </DialogDescription>
-                  </DialogHeader>
-                  <div className="space-y-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="email">Email Address</Label>
-                      <Input
-                        id="email"
-                        type="email"
-                        placeholder="colleague@example.com"
-                        value={inviteEmail}
-                        onChange={(e) => setInviteEmail(e.target.value)}
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="role">Role</Label>
-                      <Select value={inviteRole} onValueChange={(v) => setInviteRole(v as 'owner' | 'admin' | 'viewer')}>
-                        <SelectTrigger id="role">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="viewer">Viewer - Read-only access</SelectItem>
-                          <SelectItem value="admin">Admin - Manage alerts and team</SelectItem>
-                          <SelectItem value="owner">Owner - Full access including billing</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  </div>
-                  <DialogFooter>
-                    <Button variant="outline" onClick={() => setShowInviteDialog(false)}>
-                      Cancel
-                    </Button>
-                    <Button onClick={handleInvite} disabled={!inviteEmail || inviting}>
-                      {inviting ? 'Sending...' : 'Send Invitation'}
-                    </Button>
-                  </DialogFooter>
-                </DialogContent>
-              </Dialog>
-            )}
-          </div>
+          <CardTitle>Team Members</CardTitle>
+          <CardDescription>Manage who has access to your workspace</CardDescription>
         </CardHeader>
         <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Email</TableHead>
-                <TableHead>Role</TableHead>
-                <TableHead>Joined</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {members.map((member) => (
-                <TableRow key={member.id}>
-                  <TableCell className="font-medium">{member.email}</TableCell>
-                  <TableCell>
-                    {canManageTeam ? (
-                      <Select
-                        value={member.role}
-                        onValueChange={(v) => handleRoleChange(member.id, v)}
-                      >
-                        <SelectTrigger className="w-[140px]">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="viewer">Viewer</SelectItem>
-                          <SelectItem value="admin">Admin</SelectItem>
-                          <SelectItem value="owner">Owner</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      ) : (
-                        <Badge variant="outline">{member.role}</Badge>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-sm text-muted-foreground">
-                      {new Date(member.created_at).toLocaleDateString()}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {canManageTeam && member.id !== '1' && (
-                        <Button variant="ghost" size="sm">
-                          Remove
-                        </Button>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-        </CardContent>
-      </Card>
-
-      {/* Pending Invitations */}
-      {canManageTeam && invitations.length > 0 && (
-        <Card className="border-border">
-          <CardHeader>
-            <CardTitle>Pending Invitations</CardTitle>
-            <CardDescription>Invitations waiting to be accepted</CardDescription>
-          </CardHeader>
-          <CardContent>
+          {members.length > 0 ? (
             <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>Email</TableHead>
                   <TableHead>Role</TableHead>
-                  <TableHead>Sent</TableHead>
-                  <TableHead>Status</TableHead>
+                  <TableHead>Joined</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {invitations.map((invitation) => (
-                  <TableRow key={invitation.id}>
-                    <TableCell className="font-medium">{invitation.email}</TableCell>
-                    <TableCell>
-                      <Badge variant="outline">{invitation.role}</Badge>
-                    </TableCell>
-                    <TableCell className="text-sm text-muted-foreground">
-                      {new Date(invitation.created_at).toLocaleDateString()}
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="secondary">{invitation.status}</Badge>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex justify-end space-x-2">
-                        <Button variant="ghost" size="sm">
-                          <Mail className="w-4 h-4 mr-1" />
-                          Resend
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleDeleteInvitation(invitation.id)}
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
+                {members.map((member) => {
+                  const isCurrentUser = member.id === profile?.id;
+                  const isMemberOwner = member.role === 'owner';
+
+                  return (
+                    <TableRow key={member.id}>
+                      <TableCell className="font-medium">
+                        {member.email}
+                        {isCurrentUser && (
+                          <Badge variant="secondary" className="ml-2 text-xs">
+                            You
+                          </Badge>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        {isAdminOrOwner && !isMemberOwner && !isCurrentUser ? (
+                          <Select
+                            value={member.role}
+                            onValueChange={(v) => handleRoleChange(member.id, v as UserRole)}
+                          >
+                            <SelectTrigger className="w-[140px]">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="viewer">Viewer</SelectItem>
+                              <SelectItem value="admin">Admin</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        ) : (
+                          <Badge variant="outline" className="capitalize">
+                            {member.role}
+                          </Badge>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-sm text-muted-foreground">
+                        {new Date(member.created_at).toLocaleDateString()}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        {isAdminOrOwner && !isMemberOwner && !isCurrentUser && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setMemberToRemove(member)}
+                          >
+                            <Trash2 className="w-4 h-4 mr-1" />
+                            Remove
+                          </Button>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
               </TableBody>
             </Table>
+          ) : (
+            <div className="text-center py-12 text-muted-foreground">
+              <p>No team members found</p>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Transfer Ownership (Owner only) */}
+      {isOwner && members.length > 1 && (
+        <Card className="border-destructive">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-destructive">
+              <ShieldAlert className="w-5 h-5" />
+              Transfer Ownership
+            </CardTitle>
+            <CardDescription>
+              Transfer ownership of this workspace to another member
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Alert className="mb-4">
+              <AlertTriangle className="h-4 w-4" />
+              <AlertDescription>
+                This action cannot be undone. You will become an admin and lose access to billing and ownership controls.
+              </AlertDescription>
+            </Alert>
+            <Dialog open={showTransferDialog} onOpenChange={setShowTransferDialog}>
+              <DialogTrigger asChild>
+                <Button variant="destructive">Transfer Ownership</Button>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Transfer Ownership</DialogTitle>
+                  <DialogDescription>
+                    Select a team member to become the new owner of this workspace.
+                  </DialogDescription>
+                </DialogHeader>
+                <div className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="new-owner">New Owner</Label>
+                    <Select value={transferTargetId} onValueChange={setTransferTargetId}>
+                      <SelectTrigger id="new-owner">
+                        <SelectValue placeholder="Select a team member" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {members
+                          .filter(m => m.id !== profile?.id && m.role !== 'owner')
+                          .map(member => (
+                            <SelectItem key={member.id} value={member.id}>
+                              {member.email} ({member.role})
+                            </SelectItem>
+                          ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <Alert variant="destructive">
+                    <AlertTriangle className="h-4 w-4" />
+                    <AlertDescription>
+                      After transfer, you will become an admin. The new owner will have full control including billing.
+                    </AlertDescription>
+                  </Alert>
+                </div>
+                <DialogFooter>
+                  <Button variant="outline" onClick={() => setShowTransferDialog(false)}>
+                    Cancel
+                  </Button>
+                  <Button
+                    variant="destructive"
+                    onClick={handleTransferOwnership}
+                    disabled={!transferTargetId || transferring}
+                  >
+                    {transferring ? 'Transferring...' : 'Transfer Ownership'}
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
           </CardContent>
         </Card>
       )}
+
+      {/* Remove Member Confirmation Dialog */}
+      <Dialog open={!!memberToRemove} onOpenChange={(open) => !open && setMemberToRemove(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Remove Team Member</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to remove {memberToRemove?.email} from this workspace?
+            </DialogDescription>
+          </DialogHeader>
+          <Alert>
+            <AlertTriangle className="h-4 w-4" />
+            <AlertDescription>
+              This member will immediately lose access to all workspace resources.
+            </AlertDescription>
+          </Alert>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setMemberToRemove(null)}>
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={handleRemoveMember}
+              disabled={removing}
+            >
+              {removing ? 'Removing...' : 'Remove Member'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Role Descriptions */}
       <Card className="border-border">
@@ -304,7 +600,7 @@ export default function SettingsTeam() {
               <div>
                 <p className="text-sm font-medium">Full access except billing</p>
                 <p className="text-sm text-muted-foreground">
-                  Can manage alerts, team members, and all workspace settings
+                  Can manage alerts, team members, API keys, and all workspace settings
                 </p>
               </div>
             </div>

@@ -44,8 +44,8 @@ export default function OnboardingTags() {
     navigate('/onboarding/verify');
   };
 
-  const handleComplete = () => {
-    completeOnboarding();
+  const handleComplete = async () => {
+    await completeOnboarding();
     navigate('/dashboard');
   };
 

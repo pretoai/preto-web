@@ -26,6 +26,9 @@ import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
+import WorkspaceSwitcher from '@/components/common/WorkspaceSwitcher';
+import { NotificationBell } from '@/components/NotificationBell';
+import { useNotifications } from '@/hooks/useNotifications';
 
 interface AppLayoutProps {
   children: ReactNode;
@@ -45,6 +48,10 @@ function Sidebar() {
   const { profile, workspace, signOut } = useAuth();
   const navigate = useNavigate();
   const [userPopoverOpen, setUserPopoverOpen] = useState(false);
+  const { unreadCount } = useNotifications();
+
+  // Mock: active recommendations count (in real app, this would come from API)
+  const activeRecommendationsCount = 5;
 
   const handleSignOut = async () => {
     await signOut();
@@ -100,6 +107,19 @@ function Sidebar() {
       <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
         {navigation.slice(0, 5).map((item) => {
           const isActive = location.pathname === item.href || location.pathname.startsWith(item.href + '/');
+
+          // Determine badge count for this item
+          let badgeCount = 0;
+          let badgeVariant: 'destructive' | 'default' = 'default';
+
+          if (item.name === 'Alerts' && unreadCount > 0) {
+            badgeCount = unreadCount;
+            badgeVariant = 'destructive';
+          } else if (item.name === 'Recommendations' && activeRecommendationsCount > 0) {
+            badgeCount = activeRecommendationsCount;
+            badgeVariant = 'default';
+          }
+
           return (
             <Link
               key={item.name}
@@ -112,7 +132,12 @@ function Sidebar() {
             >
               {isActive && <div className="absolute left-0 top-0 bottom-0 w-1 bg-brand-primary rounded-r" />}
               <item.icon className="w-5 h-5" />
-              <span>{item.name}</span>
+              <span className="flex-1">{item.name}</span>
+              {badgeCount > 0 && (
+                <Badge variant={badgeVariant} className="ml-auto text-xs h-5 px-2">
+                  {badgeCount > 9 ? '9+' : badgeCount}
+                </Badge>
+              )}
             </Link>
           );
         })}
@@ -165,7 +190,7 @@ function Sidebar() {
               <span className="text-sm opacity-75">/ {usage.limit.toLocaleString()}</span>
             </div>
             <div className="w-full bg-white/20 rounded-full h-2 overflow-hidden">
-              <div 
+              <div
                 className="bg-white h-full rounded-full transition-all duration-500"
                 style={{ width: `${usage.percentage}%` }}
               />
@@ -184,6 +209,11 @@ function Sidebar() {
             Upgrade Plan
           </Button>
         </div>
+      </div>
+
+      {/* Workspace Switcher */}
+      <div className="px-4 pb-4">
+        <WorkspaceSwitcher />
       </div>
 
       {/* User Section at Bottom */}
@@ -289,7 +319,7 @@ export default function AppLayout({ children }: AppLayoutProps) {
       {/* Main Content */}
       <div className="flex-1 flex flex-col overflow-hidden">
         {/* Mobile Header - Only for mobile menu trigger */}
-        <header className="h-16 border-b border-gray-200 bg-white flex items-center px-6 shrink-0 lg:hidden">
+        <header className="h-16 border-b border-gray-200 bg-white flex items-center px-4 shrink-0 lg:hidden">
           <Sheet>
             <SheetTrigger asChild>
               <Button variant="ghost" size="icon">
@@ -303,7 +333,12 @@ export default function AppLayout({ children }: AppLayoutProps) {
           <div className="flex-1 flex justify-center">
             <span className="text-lg font-bold text-gray-900">Preto.ai</span>
           </div>
-          <div className="w-10" /> {/* Spacer for centering */}
+          <NotificationBell />
+        </header>
+
+        {/* Desktop Header with Notification Bell */}
+        <header className="h-16 border-b border-gray-200 bg-white flex items-center justify-end px-6 shrink-0 hidden lg:flex">
+          <NotificationBell />
         </header>
 
         {/* Page Content */}

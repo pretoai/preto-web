@@ -38,6 +38,17 @@ export interface ApiKey {
   created_at: string;
 }
 
+export interface ProviderKey {
+  id: string;
+  workspace_id: string;
+  provider: 'openai' | 'anthropic';
+  name: string;
+  key_preview: string;
+  status: 'active' | 'invalid';
+  last_tested_at?: string;
+  created_at: string;
+}
+
 export interface Request {
   id: string;
   workspace_id: string;

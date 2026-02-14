@@ -1,38 +1,45 @@
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import IntersectObserver from '@/components/common/IntersectObserver';
+import { Toaster } from 'sonner';
 
 import routes from './routes';
 
 import { AuthProvider } from '@/contexts/AuthContext';
 import { RouteGuard } from '@/components/common/RouteGuard';
-import { Toaster } from '@/components/ui/toaster';
+import { Toaster as RadixToaster } from '@/components/ui/toaster';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
+import { OfflineBanner } from '@/components/OfflineBanner';
 
 const App: React.FC = () => {
   return (
-    <Router>
-      <AuthProvider>
-        <RouteGuard>
-          <IntersectObserver />
-          <div className="flex flex-col min-h-screen">
-            <main className="flex-grow">
-              <Routes>
-                {routes.map((route, index) => (
-                  <Route
-                    key={index}
-                    path={route.path}
-                    element={route.element}
-                  />
-                ))}
-                <Route path="/" element={<Navigate to="/dashboard" replace />} />
-                <Route path="*" element={<Navigate to="/dashboard" replace />} />
-              </Routes>
-            </main>
-          </div>
-          <Toaster />
-        </RouteGuard>
-      </AuthProvider>
-    </Router>
+    <ErrorBoundary>
+      <Router>
+        <AuthProvider>
+          <RouteGuard>
+            <IntersectObserver />
+            <OfflineBanner />
+            <div className="flex flex-col min-h-screen">
+              <main className="flex-grow">
+                <Routes>
+                  {routes.map((route, index) => (
+                    <Route
+                      key={index}
+                      path={route.path}
+                      element={route.element}
+                    />
+                  ))}
+                  <Route path="/" element={<Navigate to="/dashboard" replace />} />
+                  <Route path="*" element={<Navigate to="/dashboard" replace />} />
+                </Routes>
+              </main>
+            </div>
+            <Toaster position="top-right" richColors />
+            <RadixToaster />
+          </RouteGuard>
+        </AuthProvider>
+      </Router>
+    </ErrorBoundary>
   );
 };
 

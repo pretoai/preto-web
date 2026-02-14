@@ -1,65 +1,333 @@
 // API Service Layer for Preto.ai
 // This layer provides a clean interface to swap between mock data and real backend API
 
+import { API_CONFIG } from '@/config/api';
 import { MockDataService } from './mockData';
+import * as RealAPI from './realApi';
 
-// Profile operations
-export const getProfile = MockDataService.getProfile.bind(MockDataService);
-export const getWorkspaceProfiles = MockDataService.getWorkspaceProfiles.bind(MockDataService);
-export const updateProfileRole = MockDataService.updateProfileRole.bind(MockDataService);
+// Determine which service to use based on environment
+const USE_MOCK = API_CONFIG.useMockData;
 
-// Workspace operations
-export const getWorkspace = MockDataService.getWorkspace.bind(MockDataService);
-export const updateWorkspace = MockDataService.updateWorkspace.bind(MockDataService);
+// Log which mode we're in (dev only)
+if (API_CONFIG.enableLogging) {
+  console.log(`[API] Using ${USE_MOCK ? 'MOCK' : 'REAL'} data mode`);
+}
 
-// API Keys operations
-export const getApiKeys = MockDataService.getApiKeys.bind(MockDataService);
-export const createApiKey = MockDataService.createApiKey.bind(MockDataService);
-export const revokeApiKey = MockDataService.revokeApiKey.bind(MockDataService);
+// ============================================================================
+// PROFILE OPERATIONS
+// ============================================================================
+export const getProfile = USE_MOCK
+  ? MockDataService.getProfile.bind(MockDataService)
+  : RealAPI.getProfile;
 
-// Request operations
-export const getRequests = MockDataService.getRequests.bind(MockDataService);
-export const getRequest = MockDataService.getRequest.bind(MockDataService);
-export const getRequestCount = MockDataService.getRequestCount.bind(MockDataService);
+export const getWorkspaceProfiles = USE_MOCK
+  ? MockDataService.getWorkspaceProfiles.bind(MockDataService)
+  : RealAPI.getWorkspaceProfiles;
 
-// KPI operations
-export const getKPIData = MockDataService.getKPIData.bind(MockDataService);
+export const updateProfileRole = USE_MOCK
+  ? MockDataService.updateProfileRole.bind(MockDataService)
+  : RealAPI.updateProfileRole;
 
-// Usage breakdown operations
-export const getUsageByModel = MockDataService.getUsageByModel.bind(MockDataService);
-export const getUsageByFeature = MockDataService.getUsageByFeature.bind(MockDataService);
-export const getDailySpend = MockDataService.getDailySpend.bind(MockDataService);
+// ============================================================================
+// WORKSPACE OPERATIONS
+// ============================================================================
+export const getWorkspace = USE_MOCK
+  ? MockDataService.getWorkspace.bind(MockDataService)
+  : RealAPI.getWorkspace;
 
-// Recommendation operations
-export const getRecommendations = MockDataService.getRecommendations.bind(MockDataService);
-export const getRecommendation = MockDataService.getRecommendation.bind(MockDataService);
-export const updateRecommendationStatus = MockDataService.updateRecommendationStatus.bind(MockDataService);
+export const updateWorkspace = USE_MOCK
+  ? MockDataService.updateWorkspace.bind(MockDataService)
+  : RealAPI.updateWorkspace;
 
-// Alert operations
-export const getAlerts = MockDataService.getAlerts.bind(MockDataService);
-export const getAlert = MockDataService.getAlert.bind(MockDataService);
-export const createAlert = MockDataService.createAlert.bind(MockDataService);
-export const updateAlert = MockDataService.updateAlert.bind(MockDataService);
-export const deleteAlert = MockDataService.deleteAlert.bind(MockDataService);
-export const getAlertHistory = MockDataService.getAlertHistory.bind(MockDataService);
+export const getWorkspaces = USE_MOCK
+  ? async () => [await MockDataService.getWorkspace('workspace-demo-001')]
+  : RealAPI.getWorkspaces;
 
-// Team invitation operations
-export const getTeamInvitations = MockDataService.getTeamInvitations.bind(MockDataService);
-export const createTeamInvitation = MockDataService.createTeamInvitation.bind(MockDataService);
-export const deleteTeamInvitation = MockDataService.deleteTeamInvitation.bind(MockDataService);
+export const createWorkspace = USE_MOCK
+  ? async (name: string) => MockDataService.getWorkspace('workspace-new-001')
+  : RealAPI.createWorkspace;
 
-/**
- * Future: To connect to a real backend API, replace MockDataService with real HTTP client:
- *
- * Example:
- * import { httpClient } from './httpClient';
- *
- * export const getProfile = (userId: string) =>
- *   httpClient.get(`/api/profiles/${userId}`);
- *
- * Or use environment toggle:
- * const USE_MOCK = import.meta.env.VITE_USE_MOCK_DATA === 'true';
- * export const getProfile = USE_MOCK
- *   ? MockDataService.getProfile
- *   : APIService.getProfile;
- */
+export const deleteWorkspace = USE_MOCK
+  ? async () => {}
+  : RealAPI.deleteWorkspace;
+
+export const cancelWorkspaceDeletion = USE_MOCK
+  ? async () => {}
+  : RealAPI.cancelWorkspaceDeletion;
+
+// ============================================================================
+// API KEYS OPERATIONS
+// ============================================================================
+export const getApiKeys = USE_MOCK
+  ? MockDataService.getApiKeys.bind(MockDataService)
+  : RealAPI.getApiKeys;
+
+export const createApiKey = USE_MOCK
+  ? MockDataService.createApiKey.bind(MockDataService)
+  : RealAPI.createApiKey;
+
+export const revokeApiKey = USE_MOCK
+  ? MockDataService.revokeApiKey.bind(MockDataService)
+  : RealAPI.revokeApiKey;
+
+export const getProviderKeys = USE_MOCK
+  ? async () => []
+  : RealAPI.getProviderKeys;
+
+export const createProviderKey = USE_MOCK
+  ? async (data: any) => ({ id: 'mock-provider-key', ...data })
+  : RealAPI.createProviderKey;
+
+export const testProviderKey = USE_MOCK
+  ? async () => ({ valid: true })
+  : RealAPI.testProviderKey;
+
+export const deleteProviderKey = USE_MOCK
+  ? async () => {}
+  : RealAPI.deleteProviderKey;
+
+// ============================================================================
+// REQUEST/LOGS OPERATIONS
+// ============================================================================
+export const getRequests = USE_MOCK
+  ? MockDataService.getRequests.bind(MockDataService)
+  : RealAPI.getRequests;
+
+export const getRequest = USE_MOCK
+  ? MockDataService.getRequest.bind(MockDataService)
+  : RealAPI.getRequest;
+
+export const getRequestCount = USE_MOCK
+  ? MockDataService.getRequestCount.bind(MockDataService)
+  : RealAPI.getRequestCount;
+
+export const exportLogsCSV = USE_MOCK
+  ? async () => new Blob(['mock,csv,data'], { type: 'text/csv' })
+  : RealAPI.exportLogsCSV;
+
+// ============================================================================
+// KPI/DASHBOARD OPERATIONS
+// ============================================================================
+export const getKPIData = USE_MOCK
+  ? MockDataService.getKPIData.bind(MockDataService)
+  : RealAPI.getKPIData;
+
+// ============================================================================
+// USAGE BREAKDOWN OPERATIONS
+// ============================================================================
+export const getUsageByModel = USE_MOCK
+  ? MockDataService.getUsageByModel.bind(MockDataService)
+  : RealAPI.getUsageByModel;
+
+export const getUsageByFeature = USE_MOCK
+  ? MockDataService.getUsageByFeature.bind(MockDataService)
+  : RealAPI.getUsageByFeature;
+
+export const getUsageByUser = USE_MOCK
+  ? async () => []
+  : RealAPI.getUsageByUser;
+
+export const getUsageByDay = USE_MOCK
+  ? MockDataService.getDailySpend.bind(MockDataService)
+  : RealAPI.getUsageByDay;
+
+export const getUsageByHour = USE_MOCK
+  ? async () => []
+  : RealAPI.getUsageByHour;
+
+export const exportUsageCSV = USE_MOCK
+  ? async () => new Blob(['mock,usage,csv'], { type: 'text/csv' })
+  : RealAPI.exportUsageCSV;
+
+// Alias for backward compatibility
+export const getDailySpend = getUsageByDay;
+
+// ============================================================================
+// RECOMMENDATION OPERATIONS
+// ============================================================================
+export const getRecommendations = USE_MOCK
+  ? MockDataService.getRecommendations.bind(MockDataService)
+  : RealAPI.getRecommendations;
+
+export const getRecommendation = USE_MOCK
+  ? MockDataService.getRecommendation.bind(MockDataService)
+  : RealAPI.getRecommendation;
+
+export const updateRecommendationStatus = USE_MOCK
+  ? MockDataService.updateRecommendationStatus.bind(MockDataService)
+  : RealAPI.updateRecommendationStatus;
+
+export const generateRecommendations = USE_MOCK
+  ? async () => ({ message: 'Generated', count: 5 })
+  : RealAPI.generateRecommendations;
+
+export const getRecommendationsSummary = USE_MOCK
+  ? async () => ({ active_count: 12, total_savings: 3250 })
+  : RealAPI.getRecommendationsSummary;
+
+// ============================================================================
+// ALERT OPERATIONS
+// ============================================================================
+export const getAlerts = USE_MOCK
+  ? MockDataService.getAlerts.bind(MockDataService)
+  : RealAPI.getAlerts;
+
+export const getAlert = USE_MOCK
+  ? MockDataService.getAlert.bind(MockDataService)
+  : RealAPI.getAlert;
+
+export const createAlert = USE_MOCK
+  ? MockDataService.createAlert.bind(MockDataService)
+  : RealAPI.createAlert;
+
+export const updateAlert = USE_MOCK
+  ? MockDataService.updateAlert.bind(MockDataService)
+  : RealAPI.updateAlert;
+
+export const deleteAlert = USE_MOCK
+  ? MockDataService.deleteAlert.bind(MockDataService)
+  : RealAPI.deleteAlert;
+
+export const getAlertHistory = USE_MOCK
+  ? MockDataService.getAlertHistory.bind(MockDataService)
+  : RealAPI.getAlertHistory;
+
+export const acknowledgeAlert = USE_MOCK
+  ? async () => {}
+  : RealAPI.acknowledgeAlert;
+
+// ============================================================================
+// TEAM/INVITATION OPERATIONS
+// ============================================================================
+export const getTeamInvitations = USE_MOCK
+  ? MockDataService.getTeamInvitations.bind(MockDataService)
+  : RealAPI.getTeamInvitations;
+
+export const createTeamInvitation = USE_MOCK
+  ? MockDataService.createTeamInvitation.bind(MockDataService)
+  : RealAPI.createTeamInvitation;
+
+export const deleteTeamInvitation = USE_MOCK
+  ? MockDataService.deleteTeamInvitation.bind(MockDataService)
+  : RealAPI.deleteTeamInvitation;
+
+export const getTeamMembers = USE_MOCK
+  ? async (workspaceId: string) => MockDataService.getWorkspaceProfiles(workspaceId)
+  : RealAPI.getTeamMembers;
+
+export const removeTeamMember = USE_MOCK
+  ? async () => {}
+  : RealAPI.removeTeamMember;
+
+export const updateTeamMemberRole = USE_MOCK
+  ? MockDataService.updateProfileRole.bind(MockDataService)
+  : RealAPI.updateTeamMemberRole;
+
+export const getInviteLink = USE_MOCK
+  ? async () => ({
+      token: 'mock-invite-token',
+      url: 'https://app.preto.ai/signup?invite=mock-invite-token',
+      expires_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+      max_uses: 100,
+      role: 'member' as const,
+    })
+  : RealAPI.getInviteLink;
+
+export const createInviteLink = USE_MOCK
+  ? async () => ({
+      token: 'mock-new-invite-token',
+      url: 'https://app.preto.ai/signup?invite=mock-new-invite-token',
+      expires_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+    })
+  : RealAPI.createInviteLink;
+
+export const revokeInviteLink = USE_MOCK
+  ? async () => {}
+  : RealAPI.revokeInviteLink;
+
+export const transferOwnership = USE_MOCK
+  ? async () => {}
+  : RealAPI.transferOwnership;
+
+// ============================================================================
+// ONBOARDING OPERATIONS
+// ============================================================================
+export const getOnboardingStatus = USE_MOCK
+  ? async () => ({
+      completed: false,
+      api_key_hint: 'pk_test_...demo',
+      first_request_received: false,
+    })
+  : RealAPI.getOnboardingStatus;
+
+export const checkFirstRequest = USE_MOCK
+  ? async () => ({ received: false })
+  : RealAPI.checkFirstRequest;
+
+export const completeOnboarding = USE_MOCK
+  ? async () => {}
+  : RealAPI.completeOnboarding;
+
+// ============================================================================
+// NOTIFICATIONS OPERATIONS
+// ============================================================================
+export const getUnreadCount = USE_MOCK
+  ? async () => ({ count: 3 })
+  : RealAPI.getUnreadCount;
+
+export const getRecentNotifications = USE_MOCK
+  ? async () => []
+  : RealAPI.getRecentNotifications;
+
+export const acknowledgeNotification = USE_MOCK
+  ? async () => {}
+  : RealAPI.acknowledgeNotification;
+
+export const acknowledgeAllNotifications = USE_MOCK
+  ? async () => {}
+  : RealAPI.acknowledgeAllNotifications;
+
+// ============================================================================
+// SETTINGS OPERATIONS
+// ============================================================================
+export const getPrivacySettings = USE_MOCK
+  ? async () => ({ log_prompts: true, log_completions: true })
+  : RealAPI.getPrivacySettings;
+
+export const updatePrivacySettings = USE_MOCK
+  ? async () => {}
+  : RealAPI.updatePrivacySettings;
+
+export const requestDataExport = USE_MOCK
+  ? async () => ({ message: 'Export requested' })
+  : RealAPI.requestDataExport;
+
+// ============================================================================
+// BILLING OPERATIONS
+// ============================================================================
+export const getBillingInfo = USE_MOCK
+  ? async () => ({
+      plan: 'free',
+      usage: 1250,
+      limit: 10000,
+      seats: 1,
+      seat_limit: 1,
+    })
+  : RealAPI.getBillingInfo;
+
+export const createCheckoutSession = USE_MOCK
+  ? async () => ({ checkout_url: 'https://checkout.stripe.com/mock' })
+  : RealAPI.createCheckoutSession;
+
+export const downgradePlan = USE_MOCK
+  ? async () => {}
+  : RealAPI.downgradePlan;
+
+export const getCustomerPortal = USE_MOCK
+  ? async () => ({ portal_url: 'https://billing.stripe.com/mock' })
+  : RealAPI.getCustomerPortal;
+
+export const getInvoices = USE_MOCK
+  ? async () => []
+  : RealAPI.getInvoices;
+

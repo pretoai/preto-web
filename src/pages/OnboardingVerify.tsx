@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import OnboardingLayout from '@/components/auth/OnboardingLayout';
 import CodeBlock from '@/components/auth/CodeBlock';
 import { CheckCircle, AlertCircle } from 'lucide-react';
+import { pulseVariants, scaleVariants } from '@/lib/animations';
 
 type VerificationState = 'waiting' | 'received' | 'timeout';
 
@@ -121,7 +123,12 @@ export default function OnboardingVerify() {
       <div className="mb-6">
         {state === 'waiting' && (
           <div className="bg-gray-50 border-2 border-dashed border-gray-200 rounded-xl p-10 text-center min-h-[160px] flex flex-col items-center justify-center">
-            <div className="w-3 h-3 bg-brand-primary rounded-full animate-pulse mb-4" />
+            <motion.div
+              className="w-3 h-3 bg-brand-primary rounded-full mb-4"
+              variants={pulseVariants}
+              initial="initial"
+              animate="pulse"
+            />
             <p className="text-sm text-gray-500">
               Listening for your first request...
             </p>
@@ -134,7 +141,12 @@ export default function OnboardingVerify() {
         )}
 
         {state === 'received' && (
-          <div className="bg-green-50 border-2 border-green-500 rounded-xl p-6 animate-in fade-in duration-300">
+          <motion.div
+            className="bg-green-50 border-2 border-green-500 rounded-xl p-6"
+            variants={scaleVariants}
+            initial="hidden"
+            animate="visible"
+          >
             <div className="flex items-center space-x-2 mb-4">
               <CheckCircle className="w-6 h-6 text-green-600" />
               <h3 className="text-base font-semibold text-green-700">
@@ -167,7 +179,7 @@ export default function OnboardingVerify() {
                 </p>
               </div>
             </div>
-          </div>
+          </motion.div>
         )}
 
         {state === 'timeout' && (

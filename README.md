@@ -133,17 +133,67 @@ client = OpenAI(
 
 ## Technology Stack
 
-- **Frontend**: React + TypeScript + Vite
+- **Frontend**: React 18 + TypeScript + Vite
 - **UI Framework**: shadcn/ui + Tailwind CSS
-- **Authentication**: Custom JWT-based mock authentication (ready for backend integration)
-- **Data Layer**: Centralized mock data service (ready for backend integration)
+- **Animations**: Framer Motion
+- **Notifications**: Sonner (toast notifications)
+- **Form Validation**: React Hook Form + Zod
+- **Authentication**: Custom JWT-based authentication with OAuth support
+- **Data Layer**: Real API integration with mock data fallback
 - **Charts**: Recharts
 - **State Management**: React Context + Hooks
-- **Routing**: React Router v6
+- **Routing**: React Router v7
+- **HTTP Client**: Axios with interceptors
+
+## Phase 4 Features (Production Ready)
+
+### 🔔 Notifications System
+- Real-time notification bell with unread count
+- Polling every 60 seconds for updates
+- Dropdown with recent 5 notifications
+- Sidebar badges for Alerts and Recommendations
+- Mark as read functionality
+
+### ✨ Animations & Transitions
+- Dashboard card fade-in animations (Framer Motion)
+- Onboarding progress bar transitions (500ms ease-out)
+- Request received pulse animation
+- Filter banner slide-down effects
+- Table row hover transitions (100ms)
+- Loading spinner with 200ms delay (prevents flash)
+- Smooth slide-over panels
+- Toast notification animations
+
+### 📱 Responsive Design
+- Mobile-first approach with breakpoints
+- Hamburger menu for mobile sidebar
+- Card view on mobile for logs table
+- Scrollable settings tabs on mobile
+- Responsive dashboard grid (4 → 2 → 1 columns)
+- All touch targets ≥44px on mobile
+
+### 🛡️ Error Handling & Network
+- Global ErrorBoundary component
+- Offline detection banner
+- Network status monitoring
+- Request deduplication
+- Retry logic with exponential backoff
+
+### ⚡ Performance Optimizations
+- React.memo for heavy components
+- Code splitting and lazy loading
+- Optimized bundle size
+- Efficient re-render prevention
+
+### 📝 Form Validation & Rate Limiting
+- Zod schemas for all forms
+- React Hook Form integration
+- Rate limit countdown timers on buttons
+- Inline validation error messages
 
 ## Design System
 
-**Macaron Aesthetic**: Soft pastel colors, rounded corners, gentle shadows, and low contrast for a modern, approachable feel.
+**Stripe-Inspired Design**: Professional SaaS aesthetic with indigo-violet primary color, clean typography, and subtle shadows.
 
 ### Color Palette:
 - **Primary**: Soft coral (#FF9B9B)
@@ -194,9 +244,18 @@ npm run lint
 
 ### Environment Variables:
 ```env
-VITE_APP_ID=your-app-id
-# No Supabase credentials needed - using mock authentication
-# For future backend integration:
+# API Configuration
+VITE_API_URL=http://localhost:8000/api/v1
+VITE_USE_MOCK_DATA=false  # Toggle to true for mock mode
+VITE_API_TIMEOUT=30000    # 30 seconds
+VITE_ENABLE_REQUEST_LOGGING=true  # Dev logging
+
+# Auth
+VITE_APP_ID=app-9fjmrj3iqsch
+
+# Feature Flags
+VITE_ENABLE_ANALYTICS=false
+VITE_LOG_LEVEL=debug
 # VITE_API_URL=your-backend-api-url
 # VITE_USE_MOCK_DATA=false
 ```

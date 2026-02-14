@@ -26,13 +26,15 @@ export default function Settings() {
         </div>
 
         <Tabs value={currentTab} onValueChange={handleTabChange} className="w-full">
-          <TabsList className="inline-flex w-auto bg-gray-100">
-            <TabsTrigger value="general" className="data-[state=active]:bg-white">General</TabsTrigger>
-            <TabsTrigger value="api-keys" className="data-[state=active]:bg-white">API Keys</TabsTrigger>
-            <TabsTrigger value="team" className="data-[state=active]:bg-white">Team</TabsTrigger>
-            <TabsTrigger value="billing" className="data-[state=active]:bg-white">Billing</TabsTrigger>
-            <TabsTrigger value="privacy" className="data-[state=active]:bg-white">Privacy</TabsTrigger>
-          </TabsList>
+          <div className="overflow-x-auto pb-2">
+            <TabsList className="inline-flex w-auto bg-gray-100">
+              <TabsTrigger value="general" className="data-[state=active]:bg-white whitespace-nowrap">General</TabsTrigger>
+              <TabsTrigger value="api-keys" className="data-[state=active]:bg-white whitespace-nowrap">API Keys</TabsTrigger>
+              <TabsTrigger value="team" className="data-[state=active]:bg-white whitespace-nowrap">Team</TabsTrigger>
+              <TabsTrigger value="billing" className="data-[state=active]:bg-white whitespace-nowrap">Billing</TabsTrigger>
+              <TabsTrigger value="privacy" className="data-[state=active]:bg-white whitespace-nowrap">Privacy</TabsTrigger>
+            </TabsList>
+          </div>
 
           <TabsContent value="general">
             <SettingsGeneral />

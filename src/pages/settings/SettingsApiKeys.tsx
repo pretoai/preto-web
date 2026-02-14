@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -6,8 +6,10 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Copy, Plus, Trash2 } from 'lucide-react';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Copy, Plus, Trash2, CheckCircle, XCircle, Lock, AlertTriangle } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { useAuth } from '@/contexts/AuthContext';
 import {
   Dialog,
   DialogContent,
@@ -17,8 +19,19 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import LoadingSpinner from '@/components/common/LoadingSpinner';
+import ErrorMessage from '@/components/common/ErrorMessage';
+import type { ProviderKey } from '@/types';
+import { getProviderKeys, createProviderKey, testProviderKey, deleteProviderKey } from '@/services/api';
 
-// Hardcoded mock data
+// Hardcoded mock data for Preto API keys
 const mockApiKeys = [
   {
     id: '1',
@@ -48,11 +61,48 @@ const mockApiKeys = [
 
 export default function SettingsApiKeys() {
   const { toast } = useToast();
+  const { profile } = useAuth();
   const [apiKeys, setApiKeys] = useState(mockApiKeys);
   const [newKeyName, setNewKeyName] = useState('');
   const [newKeyValue, setNewKeyValue] = useState('');
   const [showNewKeyDialog, setShowNewKeyDialog] = useState(false);
   const [creatingKey, setCreatingKey] = useState(false);
+
+  // Provider Keys state
+  const [providerKeys, setProviderKeys] = useState<ProviderKey[]>([]);
+  const [loadingProviderKeys, setLoadingProviderKeys] = useState(false);
+  const [providerKeysError, setProviderKeysError] = useState<Error | null>(null);
+  const [showNewProviderKeyDialog, setShowNewProviderKeyDialog] = useState(false);
+  const [newProviderKeyData, setNewProviderKeyData] = useState({
+    provider: 'openai' as 'openai' | 'anthropic',
+    name: '',
+    api_key: '',
+  });
+  const [newProviderKeyValue, setNewProviderKeyValue] = useState('');
+  const [creatingProviderKey, setCreatingProviderKey] = useState(false);
+  const [testingKeyId, setTestingKeyId] = useState<string | null>(null);
+
+  // Role check - ADMIN or OWNER can view provider keys
+  const isAdminOrOwner = profile?.role === 'admin' || profile?.role === 'owner';
+
+  useEffect(() => {
+    if (isAdminOrOwner) {
+      fetchProviderKeys();
+    }
+  }, [isAdminOrOwner]);
+
+  const fetchProviderKeys = async () => {
+    try {
+      setLoadingProviderKeys(true);
+      setProviderKeysError(null);
+      const keys = await getProviderKeys();
+      setProviderKeys(keys);
+    } catch (err) {
+      setProviderKeysError(err as Error);
+    } finally {
+      setLoadingProviderKeys(false);
+    }
+  };
 
   const handleCreateKey = async () => {
     if (!newKeyName) return;
@@ -73,7 +123,7 @@ export default function SettingsApiKeys() {
       setApiKeys([newKey, ...apiKeys]);
       setNewKeyValue(keyValue);
       setNewKeyName('');
-      
+
       toast({
         title: 'API key created',
         description: 'Make sure to copy your key now. You won\'t be able to see it again.',
@@ -105,6 +155,104 @@ export default function SettingsApiKeys() {
     }
   };
 
+  const handleCreateProviderKey = async () => {
+    if (!newProviderKeyData.name || !newProviderKeyData.api_key) return;
+
+    setCreatingProviderKey(true);
+    try {
+      const result = await createProviderKey(newProviderKeyData);
+
+      // Show the full key once
+      setNewProviderKeyValue(newProviderKeyData.api_key);
+
+      // Refresh the list
+      await fetchProviderKeys();
+
+      // Reset form
+      setNewProviderKeyData({
+        provider: 'openai',
+        name: '',
+        api_key: '',
+      });
+
+      toast({
+        title: 'Provider key added',
+        description: `${newProviderKeyData.provider === 'openai' ? 'OpenAI' : 'Anthropic'} key has been securely stored (AES-256 encrypted).`,
+      });
+    } catch (error) {
+      toast({
+        title: 'Error',
+        description: error instanceof Error ? error.message : 'Failed to create provider key',
+        variant: 'destructive',
+      });
+    } finally {
+      setCreatingProviderKey(false);
+    }
+  };
+
+  const handleTestProviderKey = async (keyId: string) => {
+    setTestingKeyId(keyId);
+    try {
+      const result = await testProviderKey(keyId);
+
+      if (result.valid) {
+        toast({
+          title: 'Key is valid',
+          description: 'Successfully validated with the provider API.',
+        });
+
+        // Update key status in the list
+        setProviderKeys(prevKeys =>
+          prevKeys.map(key =>
+            key.id === keyId
+              ? { ...key, status: 'active' as const, last_tested_at: new Date().toISOString() }
+              : key
+          )
+        );
+      } else {
+        toast({
+          title: 'Key is invalid',
+          description: 'Failed to validate with the provider API.',
+          variant: 'destructive',
+        });
+
+        // Update key status to invalid
+        setProviderKeys(prevKeys =>
+          prevKeys.map(key =>
+            key.id === keyId
+              ? { ...key, status: 'invalid' as const, last_tested_at: new Date().toISOString() }
+              : key
+          )
+        );
+      }
+    } catch (error) {
+      toast({
+        title: 'Test failed',
+        description: error instanceof Error ? error.message : 'Failed to test provider key',
+        variant: 'destructive',
+      });
+    } finally {
+      setTestingKeyId(null);
+    }
+  };
+
+  const handleDeleteProviderKey = async (keyId: string) => {
+    try {
+      await deleteProviderKey(keyId);
+      setProviderKeys(prevKeys => prevKeys.filter(k => k.id !== keyId));
+      toast({
+        title: 'Provider key deleted',
+        description: 'The key has been removed.',
+      });
+    } catch (error) {
+      toast({
+        title: 'Error',
+        description: 'Failed to delete provider key',
+        variant: 'destructive',
+      });
+    }
+  };
+
   const copyToClipboard = (text: string) => {
     navigator.clipboard.writeText(text);
     toast({
@@ -113,15 +261,19 @@ export default function SettingsApiKeys() {
     });
   };
 
+  const getProviderDisplayName = (provider: string) => {
+    return provider === 'openai' ? 'OpenAI' : 'Anthropic';
+  };
+
   return (
     <div className="space-y-6">
-      {/* API Keys Management */}
+      {/* Preto API Keys Management */}
       <Card className="border-border">
         <CardHeader>
           <div className="flex items-center justify-between">
             <div>
-              <CardTitle>API Keys</CardTitle>
-              <CardDescription>Manage your Preto.ai API keys</CardDescription>
+              <CardTitle>Preto API Keys</CardTitle>
+              <CardDescription>Manage your Preto.ai API keys for accessing the proxy</CardDescription>
             </div>
             <Dialog open={showNewKeyDialog} onOpenChange={setShowNewKeyDialog}>
               <DialogTrigger asChild>
@@ -240,6 +392,220 @@ export default function SettingsApiKeys() {
             <div className="text-center py-12 text-muted-foreground">
               <p>No API keys yet</p>
               <p className="text-sm mt-1">Create your first key to get started</p>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Stored Provider Keys */}
+      <Card className="border-border">
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle className="flex items-center gap-2">
+                Stored Provider Keys
+                <Lock className="w-4 h-4 text-muted-foreground" />
+              </CardTitle>
+              <CardDescription>
+                Store your OpenAI and Anthropic API keys securely (AES-256 encrypted)
+              </CardDescription>
+            </div>
+            {isAdminOrOwner && (
+              <Dialog open={showNewProviderKeyDialog} onOpenChange={setShowNewProviderKeyDialog}>
+                <DialogTrigger asChild>
+                  <Button>
+                    <Plus className="w-4 h-4 mr-2" />
+                    Add Provider Key
+                  </Button>
+                </DialogTrigger>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>Add Provider API Key</DialogTitle>
+                    <DialogDescription>
+                      Securely store your OpenAI or Anthropic API key. It will be encrypted with AES-256 encryption.
+                    </DialogDescription>
+                  </DialogHeader>
+                  {newProviderKeyValue ? (
+                    <div className="space-y-4">
+                      <div className="bg-success/10 border border-success p-4 rounded-lg">
+                        <p className="text-sm font-semibold mb-2">Your API key has been stored</p>
+                        <div className="flex items-center space-x-2">
+                          <code className="flex-1 bg-background px-3 py-2 rounded border border-border text-sm break-all">
+                            {newProviderKeyValue}
+                          </code>
+                          <Button
+                            variant="outline"
+                            size="icon"
+                            onClick={() => copyToClipboard(newProviderKeyValue)}
+                          >
+                            <Copy className="w-4 h-4" />
+                          </Button>
+                        </div>
+                        <p className="text-xs text-muted-foreground mt-2">
+                          This is the last time you'll see the full key. It's now encrypted in our database.
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="space-y-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="provider">Provider</Label>
+                        <Select
+                          value={newProviderKeyData.provider}
+                          onValueChange={(value) =>
+                            setNewProviderKeyData({ ...newProviderKeyData, provider: value as 'openai' | 'anthropic' })
+                          }
+                        >
+                          <SelectTrigger id="provider">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="openai">OpenAI</SelectItem>
+                            <SelectItem value="anthropic">Anthropic</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="provider-key-name">Key Name</Label>
+                        <Input
+                          id="provider-key-name"
+                          placeholder="e.g., Production OpenAI Key"
+                          value={newProviderKeyData.name}
+                          onChange={(e) =>
+                            setNewProviderKeyData({ ...newProviderKeyData, name: e.target.value })
+                          }
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="provider-api-key">API Key</Label>
+                        <Input
+                          id="provider-api-key"
+                          type="password"
+                          placeholder={newProviderKeyData.provider === 'openai' ? 'sk-...' : 'sk-ant-...'}
+                          value={newProviderKeyData.api_key}
+                          onChange={(e) =>
+                            setNewProviderKeyData({ ...newProviderKeyData, api_key: e.target.value })
+                          }
+                        />
+                        <p className="text-xs text-muted-foreground">
+                          Your key will be encrypted with AES-256 before storage
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                  <DialogFooter>
+                    {newProviderKeyValue ? (
+                      <Button onClick={() => {
+                        setNewProviderKeyValue('');
+                        setShowNewProviderKeyDialog(false);
+                      }}>
+                        Done
+                      </Button>
+                    ) : (
+                      <>
+                        <Button variant="outline" onClick={() => setShowNewProviderKeyDialog(false)}>
+                          Cancel
+                        </Button>
+                        <Button
+                          onClick={handleCreateProviderKey}
+                          disabled={!newProviderKeyData.name || !newProviderKeyData.api_key || creatingProviderKey}
+                        >
+                          {creatingProviderKey ? 'Adding...' : 'Add Key'}
+                        </Button>
+                      </>
+                    )}
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+            )}
+          </div>
+        </CardHeader>
+        <CardContent>
+          {!isAdminOrOwner ? (
+            <Alert>
+              <AlertTriangle className="h-4 w-4" />
+              <AlertDescription>
+                Only workspace admins and owners can view and manage provider API keys.
+              </AlertDescription>
+            </Alert>
+          ) : loadingProviderKeys ? (
+            <div className="py-12">
+              <LoadingSpinner />
+            </div>
+          ) : providerKeysError ? (
+            <ErrorMessage message={providerKeysError.message} onRetry={fetchProviderKeys} />
+          ) : providerKeys.length > 0 ? (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Provider</TableHead>
+                  <TableHead>Name</TableHead>
+                  <TableHead>Key Preview</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Last Tested</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {providerKeys.map((key) => (
+                  <TableRow key={key.id}>
+                    <TableCell className="font-medium">
+                      {getProviderDisplayName(key.provider)}
+                    </TableCell>
+                    <TableCell>{key.name}</TableCell>
+                    <TableCell>
+                      <code className="text-sm">{key.key_preview}</code>
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant={key.status === 'active' ? 'default' : 'destructive'}>
+                        {key.status === 'active' ? (
+                          <>
+                            <CheckCircle className="w-3 h-3 mr-1" />
+                            Valid
+                          </>
+                        ) : (
+                          <>
+                            <XCircle className="w-3 h-3 mr-1" />
+                            Invalid
+                          </>
+                        )}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-sm text-muted-foreground">
+                      {key.last_tested_at
+                        ? new Date(key.last_tested_at).toLocaleDateString()
+                        : 'Never'}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <div className="flex items-center justify-end gap-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleTestProviderKey(key.id)}
+                          disabled={testingKeyId === key.id}
+                        >
+                          {testingKeyId === key.id ? 'Testing...' : 'Test Key'}
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleDeleteProviderKey(key.id)}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          ) : (
+            <div className="text-center py-12 text-muted-foreground">
+              <Lock className="w-12 h-12 mx-auto mb-4 text-muted-foreground/50" />
+              <p>No provider keys stored yet</p>
+              <p className="text-sm mt-1">
+                Add your OpenAI or Anthropic keys to store them securely
+              </p>
             </div>
           )}
         </CardContent>
