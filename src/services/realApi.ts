@@ -208,8 +208,15 @@ export async function getUsageByModel(params: {
   end_date?: string;
 }): Promise<UsageBreakdown[]> {
   const response = await http.get<{ trend: any[]; summary: any[] }>('/usage/by-model', { params });
-  // Return the summary array (which matches UsageBreakdown format)
-  return response.summary || [];
+  const summary = response.summary || [];
+  const totalCost = summary.reduce((sum: number, item: any) => sum + (item.cost_cents || 0), 0);
+  return summary.map((item: any) => ({
+    name: item.model,
+    requests: item.request_count,
+    tokens: item.total_tokens,
+    cost: (item.cost_cents || 0) / 100,
+    percentage: totalCost > 0 ? ((item.cost_cents || 0) / totalCost) * 100 : 0,
+  }));
 }
 
 export async function getUsageByFeature(params: {
@@ -217,8 +224,15 @@ export async function getUsageByFeature(params: {
   end_date?: string;
 }): Promise<UsageBreakdown[]> {
   const response = await http.get<{ breakdown: any[] }>('/usage/by-feature', { params });
-  // Return the breakdown array
-  return response.breakdown || [];
+  const breakdown = response.breakdown || [];
+  const totalCost = breakdown.reduce((sum: number, item: any) => sum + (item.cost_cents || 0), 0);
+  return breakdown.map((item: any) => ({
+    name: item.feature,
+    requests: item.request_count,
+    tokens: item.total_tokens,
+    cost: (item.cost_cents || 0) / 100,
+    percentage: totalCost > 0 ? ((item.cost_cents || 0) / totalCost) * 100 : 0,
+  }));
 }
 
 export async function getUsageByUser(params: {
@@ -226,8 +240,15 @@ export async function getUsageByUser(params: {
   end_date?: string;
 }): Promise<UsageBreakdown[]> {
   const response = await http.get<{ users: any[] }>('/usage/by-user', { params });
-  // Return the users array
-  return response.users || [];
+  const users = response.users || [];
+  const totalCost = users.reduce((sum: number, item: any) => sum + (item.cost_cents || 0), 0);
+  return users.map((item: any) => ({
+    name: item.end_user_id,
+    requests: item.request_count,
+    tokens: item.total_tokens,
+    cost: (item.cost_cents || 0) / 100,
+    percentage: totalCost > 0 ? ((item.cost_cents || 0) / totalCost) * 100 : 0,
+  }));
 }
 
 export async function getUsageByDay(params: {
