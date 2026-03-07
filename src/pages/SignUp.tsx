@@ -319,13 +319,13 @@ export default function SignUp() {
           <div className="mt-6 text-center">
             <p className="text-xs text-gray-400 leading-relaxed">
               By creating an account, you agree to our{' '}
-              <a href="/terms" className="text-gray-500 underline hover:text-gray-700">
+              <Link to="/service" className="text-gray-500 underline hover:text-gray-700">
                 Terms of Service
-              </a>{' '}
+              </Link>{' '}
               and{' '}
-              <a href="/privacy" className="text-gray-500 underline hover:text-gray-700">
+              <Link to="/policy" className="text-gray-500 underline hover:text-gray-700">
                 Privacy Policy
-              </a>
+              </Link>
               .
             </p>
           </div>

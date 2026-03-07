@@ -332,6 +332,18 @@ export default function LogIn() {
               </Link>
             </p>
           </div>
+          <div className="mt-3 text-center">
+            <p className="text-xs text-gray-400">
+              By continuing, you agree to our{' '}
+              <Link to="/service" className="hover:underline">
+                Terms of Service
+              </Link>{' '}
+              and{' '}
+              <Link to="/policy" className="hover:underline">
+                Privacy Policy
+              </Link>
+            </p>
+          </div>
             </>
           )}
         </div>
