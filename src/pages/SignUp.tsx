@@ -19,7 +19,7 @@ export default function SignUp() {
   const [passwordValid, setPasswordValid] = useState(false);
   const [emailError, setEmailError] = useState('');
   const [nameError, setNameError] = useState('');
-  const { signUpWithUsername, user, redirectUrl } = useAuth();
+  const { signUpWithUsername, signInWithOAuth, user, redirectUrl } = useAuth();
   const navigate = useNavigate();
 
   // Redirect if already logged in
@@ -138,7 +138,8 @@ export default function SignUp() {
   };
 
   const handleOAuthSignup = (provider: 'google' | 'github') => {
-    toast.info(`${provider === 'google' ? 'Google' : 'GitHub'} sign-in will be available soon.`);
+    const returnUrl = window.location.origin + '/oauth/callback';
+    signInWithOAuth(provider, returnUrl);
   };
 
   return (
