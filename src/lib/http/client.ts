@@ -92,66 +92,55 @@ function createHttpClient(): AxiosInstance {
     errorInterceptor
   );
 
-  // Override the request method to add deduplication and retry logic
-  const originalRequest = instance.request.bind(instance);
-
-  instance.request = async function <T = any>(config: AxiosRequestConfig): Promise<T> {
-    // Check if there's already a pending request with the same signature
-    const requestKey = generateRequestKey(config);
-    const pendingRequest = pendingRequests.get(requestKey);
-
-    if (pendingRequest) {
-      if (API_CONFIG.enableLogging) {
-        console.log('[Dedup] Using existing request:', requestKey);
-      }
-      return pendingRequest;
-    }
-
-    // Create new request promise
-    const requestPromise = (async () => {
-      try {
-        const response = await originalRequest(config);
-        return response.data;
-      } catch (error) {
-        // Attempt retry for retryable errors
-        try {
-          const response = await retryRequest(instance, config, error);
-          return response.data;
-        } catch (retryError) {
-          throw retryError;
-        }
-      } finally {
-        // Clean up pending request
-        pendingRequests.delete(requestKey);
-      }
-    })();
-
-    // Store pending request
-    pendingRequests.set(requestKey, requestPromise);
-
-    return requestPromise;
-  };
-
   return instance;
 }
 
 // Create singleton instance
-export const httpClient = createHttpClient();
+const httpClient = createHttpClient();
+const originalRequest = httpClient.request.bind(httpClient);
+
+// Typed request function with deduplication and retry
+async function makeRequest<T = any>(config: AxiosRequestConfig): Promise<T> {
+  const requestKey = generateRequestKey(config);
+  const pending = pendingRequests.get(requestKey);
+
+  if (pending) {
+    if (API_CONFIG.enableLogging) {
+      console.log('[Dedup] Using existing request:', requestKey);
+    }
+    return pending as Promise<T>;
+  }
+
+  const requestPromise: Promise<T> = (async () => {
+    try {
+      const response = await originalRequest<T>(config);
+      return response.data;
+    } catch (error) {
+      const response = await retryRequest(httpClient, config, error);
+      return response.data;
+    } finally {
+      pendingRequests.delete(requestKey);
+    }
+  })();
+
+  pendingRequests.set(requestKey, requestPromise);
+  return requestPromise;
+}
 
 // Export convenience methods
 export const http = {
-  get: <T = any>(url: string, config?: AxiosRequestConfig) =>
-    httpClient.request<T>({ ...config, method: 'GET', url }),
+  get: <T = any>(url: string, config?: AxiosRequestConfig): Promise<T> =>
+    makeRequest<T>({ ...config, method: 'GET', url }),
 
-  post: <T = any>(url: string, data?: any, config?: AxiosRequestConfig) =>
-    httpClient.request<T>({ ...config, method: 'POST', url, data }),
+  post: <T = any>(url: string, data?: any, config?: AxiosRequestConfig): Promise<T> =>
+    makeRequest<T>({ ...config, method: 'POST', url, data }),
 
-  put: <T = any>(url: string, data?: any, config?: AxiosRequestConfig) =>
-    httpClient.request<T>({ ...config, method: 'PUT', url, data }),
+  put: <T = any>(url: string, data?: any, config?: AxiosRequestConfig): Promise<T> =>
+    makeRequest<T>({ ...config, method: 'PUT', url, data }),
 
-  patch: <T = any>(url: string, data?: any, config?: AxiosRequestConfig) =>
-    httpClient.request<T>({ ...config, method: 'PATCH', url, data }),
+  patch: <T = any>(url: string, data?: any, config?: AxiosRequestConfig): Promise<T> =>
+    makeRequest<T>({ ...config, method: 'PATCH', url, data }),
 
-  delete: <T = any>(url: string, config?: AxiosRequestConfig) =>
-    httpClient.request<T>({ ...config, method: 'DELETE', url }),
+  delete: <T = any>(url: string, config?: AxiosRequestConfig): Promise<T> =>
+    makeRequest<T>({ ...config, method: 'DELETE', url }),
 };

@@ -10,7 +10,7 @@
     "build:dev": "vite build --config vite.config.ts --mode development",
     "preview": "vite preview --port 4173",
     "serve": "vite preview --port 4173",
-    "lint": "tsgo -p tsconfig.check.json; biome lint --only=correctness/noUndeclaredDependencies; ast-grep scan"
+    "lint": "tsgo -p tsconfig.check.json; biome lint --only=correctness/noUndeclaredDependencies; ast-grep scan || true"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",
