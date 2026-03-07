@@ -16,7 +16,7 @@ pipeline {
 
   stages {
     stage('Install') {
-      when { branch 'main' }
+
       steps {
         sh '''
           cd preto-web 2>/dev/null || true
@@ -26,7 +26,7 @@ pipeline {
     }
 
     stage('Lint') {
-      when { branch 'main' }
+
       steps {
         sh '''
           cd preto-web 2>/dev/null || true
@@ -36,7 +36,7 @@ pipeline {
     }
 
     stage('Build') {
-      when { branch 'main' }
+
       environment {
         VITE_API_URL       = 'https://api.preto.ai/api/v1'
         VITE_USE_MOCK_DATA = 'false'
@@ -50,7 +50,7 @@ pipeline {
     }
 
     stage('Deploy S3') {
-      when { branch 'main' }
+
       steps {
         sh '''
           cd preto-web 2>/dev/null || true
@@ -71,7 +71,7 @@ pipeline {
     }
 
     stage('Invalidate CloudFront') {
-      when { branch 'main' }
+
       steps {
         sh '''
           # Read distribution ID from SSM (set once via: make secrets-init)

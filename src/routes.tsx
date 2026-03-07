@@ -1,6 +1,8 @@
 import SignUp from './pages/SignUp';
 import LogIn from './pages/LogIn';
 import ForgotPassword from './pages/ForgotPassword';
+import PrivacyPolicy from './pages/PrivacyPolicy';
+import TermsOfService from './pages/TermsOfService';
 import OnboardingConnect from './pages/OnboardingConnect';
 import OnboardingVerify from './pages/OnboardingVerify';
 import OnboardingTags from './pages/OnboardingTags';
@@ -129,6 +131,18 @@ const routes: RouteConfig[] = [
     name: 'Settings - Privacy',
     path: '/settings/privacy',
     element: <Settings />,
+    visible: false,
+  },
+  {
+    name: 'Privacy Policy',
+    path: '/policy',
+    element: <PrivacyPolicy />,
+    visible: false,
+  },
+  {
+    name: 'Terms of Service',
+    path: '/service',
+    element: <TermsOfService />,
     visible: false,
   },
 ];
