@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import type { OAuthProvider } from '@/services/auth';
@@ -8,8 +8,12 @@ export default function OAuthCallback() {
   const navigate = useNavigate();
   const { handleOAuthCallback } = useAuth();
   const [error, setError] = useState<string | null>(null);
+  const processed = useRef(false);
 
   useEffect(() => {
+    if (processed.current) return;
+    processed.current = true;
+
     const processCallback = async () => {
       const code = searchParams.get('code');
       const state = searchParams.get('state');
@@ -54,7 +58,7 @@ export default function OAuthCallback() {
     };
 
     processCallback();
-  }, [searchParams, navigate, handleOAuthCallback]);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50">
