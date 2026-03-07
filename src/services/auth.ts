@@ -463,7 +463,7 @@ export class AuthService {
     code: string,
     state?: string,
     error?: string
-  ): Promise<AuthResponse> {
+  ): Promise<AuthResponse & { redirect?: string }> {
     if (error) {
       throw new Error(error);
     }
@@ -471,32 +471,56 @@ export class AuthService {
     const response = await http.post<{
       access_token: string;
       refresh_token: string;
-      user: User;
-      profile: Profile;
-      workspace: Workspace;
+      user_id: number;
+      email: string;
+      name: string;
+      workspace_id: number;
+      workspace_name: string;
+      redirect?: string;
     }>(`/auth/oauth/${provider}/callback`, {
       code,
       state,
     });
 
+    const user: User = {
+      id: response.user_id.toString(),
+      email: response.email,
+      created_at: new Date().toISOString(),
+    };
+
+    const profile: Profile = {
+      id: response.user_id.toString(),
+      email: response.email,
+      workspace_id: response.workspace_id.toString(),
+      role: 'owner',
+      created_at: new Date().toISOString(),
+    };
+
+    const workspace: Workspace = {
+      id: response.workspace_id.toString(),
+      name: response.workspace_name,
+      owner_id: response.user_id.toString(),
+      timezone: 'UTC',
+      currency: 'USD',
+      weekly_report_enabled: false,
+      weekly_report_email: response.email,
+      created_at: new Date().toISOString(),
+    };
+
     const expiresAt = Date.now() + 24 * 60 * 60 * 1000; // 24 hours
 
-    // Store tokens and session data
     localStorage.setItem(STORAGE_KEYS.TOKEN, response.access_token);
     localStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, response.refresh_token);
     localStorage.setItem(STORAGE_KEYS.EXPIRES_AT, expiresAt.toString());
-    localStorage.setItem(STORAGE_KEYS.USER_DATA, JSON.stringify({
-      user: response.user,
-      profile: response.profile,
-      workspace: response.workspace,
-    }));
+    localStorage.setItem(STORAGE_KEYS.USER_DATA, JSON.stringify({ user, profile, workspace }));
 
     return {
-      user: response.user,
-      profile: response.profile,
-      workspace: response.workspace,
+      user,
+      profile,
+      workspace,
       token: response.access_token,
       refreshToken: response.refresh_token,
+      redirect: response.redirect,
     };
   }
 

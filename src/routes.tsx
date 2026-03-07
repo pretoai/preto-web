@@ -1,6 +1,7 @@
 import SignUp from './pages/SignUp';
 import LogIn from './pages/LogIn';
 import ForgotPassword from './pages/ForgotPassword';
+import OAuthCallback from './pages/OAuthCallback';
 import PrivacyPolicy from './pages/PrivacyPolicy';
 import TermsOfService from './pages/TermsOfService';
 import OnboardingConnect from './pages/OnboardingConnect';
@@ -40,6 +41,12 @@ const routes: RouteConfig[] = [
     name: 'Forgot Password',
     path: '/forgot-password',
     element: <ForgotPassword />,
+    visible: false,
+  },
+  {
+    name: 'OAuth Callback',
+    path: '/oauth/callback',
+    element: <OAuthCallback />,
     visible: false,
   },
   {
