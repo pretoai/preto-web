@@ -10,10 +10,35 @@ import { API_CONFIG } from '@/config/api';
 export default function OnboardingTags() {
   const navigate = useNavigate();
   const { completeOnboarding } = useAuth();
-  const proxyUrl = API_CONFIG.proxyURL;
+  const selectedProvider = (sessionStorage.getItem('onboarding_provider') || 'openai') as 'openai' | 'anthropic' | 'nvidia';
+
+  const BASE_PROXY_URL = API_CONFIG.proxyURL.replace(/\/openai$/, '');
+
+  const PROVIDER_CONFIG = {
+    openai: {
+      proxyPath: `${BASE_PROXY_URL}/openai`,
+      model: 'gpt-4',
+      curlEndpoint: `${BASE_PROXY_URL}/openai/chat/completions`,
+      curlAuthHeader: '-H "Authorization: Bearer sk-..."',
+    },
+    anthropic: {
+      proxyPath: `${BASE_PROXY_URL}/anthropic`,
+      model: 'claude-haiku-4-5-20251001',
+      curlEndpoint: `${BASE_PROXY_URL}/anthropic/messages`,
+      curlAuthHeader: '-H "x-api-key: sk-ant-..."',
+    },
+    nvidia: {
+      proxyPath: `${BASE_PROXY_URL}/nvidia`,
+      model: 'meta/llama-3.1-70b-instruct',
+      curlEndpoint: `${BASE_PROXY_URL}/nvidia/chat/completions`,
+      curlAuthHeader: '-H "Authorization: Bearer nvapi-..."',
+    },
+  };
+
+  const cfg = PROVIDER_CONFIG[selectedProvider];
 
   const pythonCode = `response = client.chat.completions.create(
-    model="gpt-4",
+    model="${cfg.model}",
     messages=[{"role": "user", "content": "Summarize this"}],
     extra_headers={
         "X-Preto-Feature": "summarize",
@@ -23,7 +48,7 @@ export default function OnboardingTags() {
 )`;
 
   const nodejsCode = `const response = await client.chat.completions.create({
-    model: 'gpt-4',
+    model: '${cfg.model}',
     messages: [{ role: 'user', content: 'Summarize this' }],
 }, {
     headers: {
@@ -33,14 +58,14 @@ export default function OnboardingTags() {
     }
 });`;
 
-  const curlCode = `curl ${proxyUrl}/chat/completions \\
-  -H "Authorization: Bearer sk-..." \\
+  const curlCode = `curl ${cfg.curlEndpoint} \\
+  ${cfg.curlAuthHeader} \\
   -H "X-Preto-Key: pk_live_..." \\
   -H "X-Preto-Feature: summarize" \\
   -H "X-Preto-User-Id: user_123" \\
   -H "X-Preto-Environment: production" \\
   -H "Content-Type: application/json" \\
-  -d '{"model": "gpt-4", "messages": [{"role": "user", "content": "Summarize this"}]}'`;
+  -d '{"model": "${cfg.model}", "messages": [{"role": "user", "content": "Summarize this"}]}'`;
 
   const handleBack = () => {
     navigate('/onboarding/verify');
