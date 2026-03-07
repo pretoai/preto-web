@@ -90,15 +90,32 @@ export default function OnboardingVerify() {
     return `${mins}:${secs.toString().padStart(2, '0')}`;
   };
 
-  // Get the API key from sessionStorage (set during onboarding connect step)
+  // Get the API key and provider from sessionStorage (set during onboarding connect step)
   const pretoApiKey = sessionStorage.getItem('onboarding_api_key') || 'YOUR_PRETO_API_KEY';
-  const proxyUrl = API_CONFIG.proxyURL;
+  const selectedProvider = (sessionStorage.getItem('onboarding_provider') || 'openai') as 'openai' | 'anthropic' | 'nvidia';
+  const BASE_PROXY_URL = API_CONFIG.proxyURL.replace(/\/openai$/, '');
+  const proxyUrl = `${BASE_PROXY_URL}/${selectedProvider}`;
 
-  const testCommand = `curl -X POST ${proxyUrl}/chat/completions \\
+  const TEST_COMMANDS: Record<'openai' | 'anthropic' | 'nvidia', string> = {
+    openai: `curl -X POST ${proxyUrl}/chat/completions \\
   -H "Authorization: Bearer YOUR_OPENAI_KEY" \\
   -H "X-Preto-Key: ${pretoApiKey}" \\
   -H "Content-Type: application/json" \\
-  -d '{"model": "gpt-4", "messages": [{"role": "user", "content": "Hello from Preto!"}]}'`;
+  -d '{"model": "gpt-4o", "messages": [{"role": "user", "content": "Hello from Preto!"}]}'`,
+    anthropic: `curl -X POST ${proxyUrl}/messages \\
+  -H "x-api-key: YOUR_ANTHROPIC_KEY" \\
+  -H "anthropic-version: 2023-06-01" \\
+  -H "X-Preto-Key: ${pretoApiKey}" \\
+  -H "Content-Type: application/json" \\
+  -d '{"model": "claude-haiku-4-5-20251001", "max_tokens": 256, "messages": [{"role": "user", "content": "Hello from Preto!"}]}'`,
+    nvidia: `curl -X POST ${proxyUrl}/chat/completions \\
+  -H "Authorization: Bearer YOUR_NVIDIA_KEY" \\
+  -H "X-Preto-Key: ${pretoApiKey}" \\
+  -H "Content-Type: application/json" \\
+  -d '{"model": "meta/llama-3.1-70b-instruct", "messages": [{"role": "user", "content": "Hello from Preto!"}]}'`,
+  };
+
+  const testCommand = TEST_COMMANDS[selectedProvider];
 
   const handleBack = () => {
     navigate('/onboarding/connect');

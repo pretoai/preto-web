@@ -209,6 +209,7 @@ const response = await client.chat.completions.create({
   };
 
   const handleContinue = () => {
+    sessionStorage.setItem('onboarding_provider', selectedProvider);
     navigate('/onboarding/verify');
   };
 
