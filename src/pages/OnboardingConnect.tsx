@@ -9,8 +9,34 @@ import OnboardingLayout from '@/components/auth/OnboardingLayout';
 import CodeBlock from '@/components/auth/CodeBlock';
 import { createApiKey } from '@/services/realApi';
 
+type Provider = 'openai' | 'anthropic' | 'nvidia';
+
+const PROVIDERS: { id: Provider; label: string; originalUrl: string; keyPlaceholder: string }[] = [
+  {
+    id: 'openai',
+    label: 'OpenAI',
+    originalUrl: 'https://api.openai.com/v1',
+    keyPlaceholder: 'sk-your-openai-key',
+  },
+  {
+    id: 'anthropic',
+    label: 'Anthropic',
+    originalUrl: 'https://api.anthropic.com',
+    keyPlaceholder: 'sk-ant-your-anthropic-key',
+  },
+  {
+    id: 'nvidia',
+    label: 'Nvidia',
+    originalUrl: 'https://integrate.api.nvidia.com/v1',
+    keyPlaceholder: 'nvapi-your-nvidia-key',
+  },
+];
+
+const BASE_PROXY_URL = API_CONFIG.proxyURL.replace(/\/openai$/, '');
+
 export default function OnboardingConnect() {
   const navigate = useNavigate();
+  const [selectedProvider, setSelectedProvider] = useState<Provider>('openai');
   const [showKeyOptions, setShowKeyOptions] = useState(false);
   const [copiedUrl, setCopiedUrl] = useState(false);
   const [copiedKey, setCopiedKey] = useState(false);
@@ -19,7 +45,8 @@ export default function OnboardingConnect() {
   const [keyError, setKeyError] = useState<string | null>(null);
   const [isCreatingKey, setIsCreatingKey] = useState(false);
 
-  const proxyUrl = API_CONFIG.proxyURL;
+  const provider = PROVIDERS.find(p => p.id === selectedProvider)!;
+  const proxyUrl = `${BASE_PROXY_URL}/${selectedProvider}`;
 
   // Fetch or create real Preto API key from backend
   useEffect(() => {
@@ -67,10 +94,12 @@ export default function OnboardingConnect() {
 
   const apiKeyPlaceholder = pretoApiKey || 'YOUR_PRETO_API_KEY';
 
-  const pythonCode = `from openai import OpenAI
+  const codeExamples: Record<Provider, { python: string; nodejs: string; curl: string }> = {
+    openai: {
+      python: `from openai import OpenAI
 
 client = OpenAI(
-    api_key="sk-your-openai-key",
+    api_key="${provider.keyPlaceholder}",
     base_url="${proxyUrl}",
     default_headers={
         "X-Preto-Key": "${apiKeyPlaceholder}"
@@ -79,34 +108,101 @@ client = OpenAI(
 
 # Use exactly as before — no other changes needed
 response = client.chat.completions.create(
-    model="gpt-4",
+    model="gpt-4o",
     messages=[{"role": "user", "content": "Hello!"}]
-)`;
-
-  const nodejsCode = `import OpenAI from 'openai';
+)`,
+      nodejs: `import OpenAI from 'openai';
 
 const client = new OpenAI({
-    apiKey: 'sk-your-openai-key',
+    apiKey: '${provider.keyPlaceholder}',
     baseURL: '${proxyUrl}',
-    defaultHeaders: {
-        'X-Preto-Key': '${apiKeyPlaceholder}'
-    }
+    defaultHeaders: { 'X-Preto-Key': '${apiKeyPlaceholder}' }
 });
 
-// Use exactly as before — no other changes needed
 const response = await client.chat.completions.create({
-    model: 'gpt-4',
+    model: 'gpt-4o',
     messages: [{ role: 'user', content: 'Hello!' }]
-});`;
-
-  const curlCode = `curl ${proxyUrl}/chat/completions \\
-  -H "Authorization: Bearer sk-your-openai-key" \\
+});`,
+      curl: `curl ${proxyUrl}/chat/completions \\
+  -H "Authorization: Bearer ${provider.keyPlaceholder}" \\
   -H "X-Preto-Key: ${apiKeyPlaceholder}" \\
   -H "Content-Type: application/json" \\
-  -d '{
-    "model": "gpt-4",
-    "messages": [{"role": "user", "content": "Hello!"}]
-  }'`;
+  -d '{"model": "gpt-4o", "messages": [{"role": "user", "content": "Hello!"}]}'`,
+    },
+    anthropic: {
+      python: `import anthropic
+
+client = anthropic.Anthropic(
+    api_key="${provider.keyPlaceholder}",
+    base_url="${proxyUrl}",
+    default_headers={
+        "X-Preto-Key": "${apiKeyPlaceholder}"
+    }
+)
+
+# Use exactly as before — no other changes needed
+message = client.messages.create(
+    model="claude-sonnet-4-6",
+    max_tokens=1024,
+    messages=[{"role": "user", "content": "Hello!"}]
+)`,
+      nodejs: `import Anthropic from '@anthropic-ai/sdk';
+
+const client = new Anthropic({
+    apiKey: '${provider.keyPlaceholder}',
+    baseURL: '${proxyUrl}',
+    defaultHeaders: { 'X-Preto-Key': '${apiKeyPlaceholder}' }
+});
+
+const message = await client.messages.create({
+    model: 'claude-sonnet-4-6',
+    max_tokens: 1024,
+    messages: [{ role: 'user', content: 'Hello!' }]
+});`,
+      curl: `curl ${proxyUrl}/v1/messages \\
+  -H "x-api-key: ${provider.keyPlaceholder}" \\
+  -H "anthropic-version: 2023-06-01" \\
+  -H "X-Preto-Key: ${apiKeyPlaceholder}" \\
+  -H "Content-Type: application/json" \\
+  -d '{"model": "claude-sonnet-4-6", "max_tokens": 1024, "messages": [{"role": "user", "content": "Hello!"}]}'`,
+    },
+    nvidia: {
+      python: `from openai import OpenAI
+
+client = OpenAI(
+    api_key="${provider.keyPlaceholder}",
+    base_url="${proxyUrl}",
+    default_headers={
+        "X-Preto-Key": "${apiKeyPlaceholder}"
+    }
+)
+
+# Use exactly as before — no other changes needed
+response = client.chat.completions.create(
+    model="meta/llama-3.1-70b-instruct",
+    messages=[{"role": "user", "content": "Hello!"}]
+)`,
+      nodejs: `import OpenAI from 'openai';
+
+const client = new OpenAI({
+    apiKey: '${provider.keyPlaceholder}',
+    baseURL: '${proxyUrl}',
+    defaultHeaders: { 'X-Preto-Key': '${apiKeyPlaceholder}' }
+});
+
+const response = await client.chat.completions.create({
+    model: 'meta/llama-3.1-70b-instruct',
+    messages: [{ role: 'user', content: 'Hello!' }]
+});`,
+      curl: `curl ${proxyUrl}/chat/completions \\
+  -H "Authorization: Bearer ${provider.keyPlaceholder}" \\
+  -H "X-Preto-Key: ${apiKeyPlaceholder}" \\
+  -H "Content-Type: application/json" \\
+  -d '{"model": "meta/llama-3.1-70b-instruct", "messages": [{"role": "user", "content": "Hello!"}]}'`,
+    },
+  };
+
+  const { python: pythonCode, nodejs: nodejsCode, curl: curlCode } = codeExamples[selectedProvider];
 
   const handleSkip = () => {
     navigate('/dashboard');
@@ -175,18 +271,35 @@ const response = await client.chat.completions.create({
     >
       {/* Heading */}
       <h1 className="text-2xl font-bold text-gray-900 mb-4">
-        Connect your OpenAI API
+        Connect your {provider.label} API
       </h1>
+
+      {/* Provider Selector */}
+      <div className="flex gap-2 mb-6">
+        {PROVIDERS.map(p => (
+          <button
+            key={p.id}
+            onClick={() => setSelectedProvider(p.id)}
+            className={`px-4 py-2 rounded-lg text-sm font-medium border transition-colors ${
+              selectedProvider === p.id
+                ? 'bg-brand-primary text-white border-brand-primary'
+                : 'bg-white text-gray-600 border-gray-200 hover:border-gray-400'
+            }`}
+          >
+            {p.label}
+          </button>
+        ))}
+      </div>
 
       {/* How It Works Info Box */}
       <div className="bg-blue-50 border-l-4 border-blue-500 rounded-lg p-4 mb-6">
         <p className="text-sm text-gray-700 mb-3">
-          Preto sits between your app and OpenAI as a transparent proxy.
+          Preto sits between your app and {provider.label} as a transparent proxy.
           We log every request, calculate costs, and find savings.
           Zero code logic changes needed.
         </p>
         <p className="text-xs font-mono text-gray-500 mb-1">
-          Your app → Preto proxy → OpenAI → response back through Preto
+          Your app → Preto proxy → {provider.label} → response back through Preto
         </p>
         <p className="text-xs text-gray-400">
           Added latency: &lt;50ms
@@ -203,7 +316,7 @@ const response = await client.chat.completions.create({
             <div>
               <span className="text-xs font-mono text-gray-400">Before:</span>
               <p className="text-sm font-mono text-gray-400 line-through">
-                https://api.openai.com/v1
+                {provider.originalUrl}
               </p>
             </div>
             <div>
@@ -328,7 +441,7 @@ const response = await client.chat.completions.create({
         </Tabs>
       </div>
 
-      {/* Collapsible: OpenAI Key Options */}
+      {/* Collapsible: Provider Key Options */}
       <div className="border-t pt-4">
         <button
           onClick={() => setShowKeyOptions(!showKeyOptions)}
@@ -339,7 +452,7 @@ const response = await client.chat.completions.create({
           ) : (
             <ChevronRight className="w-4 h-4" />
           )}
-          <span>How to pass your OpenAI key</span>
+          <span>How to pass your {provider.label} key</span>
         </button>
 
         {showKeyOptions && (
@@ -352,15 +465,16 @@ const response = await client.chat.completions.create({
                 </span>
               </div>
               <p>
-                Include your OpenAI key in each request's Authorization header.
+                Include your {provider.label} key in each request's{' '}
+                {selectedProvider === 'anthropic' ? 'x-api-key header' : 'Authorization header'}.
                 Most secure — your key never touches our servers.
               </p>
             </div>
             <div>
               <div className="font-semibold text-gray-900 mb-1">Store in Preto</div>
               <p className="mb-2">
-                Save your OpenAI key in Settings → API Keys. Simpler code
-                (no Authorization header needed) but your key is stored
+                Save your {provider.label} key in Settings → API Keys. Simpler code
+                (no auth header needed) but your key is stored
                 (AES-256 encrypted) on our servers.
               </p>
               <a href="/settings/keys" className="text-brand-primary hover:underline">
