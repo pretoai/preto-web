@@ -353,7 +353,7 @@ export async function updateRecommendationStatus(
 }
 
 export async function generateRecommendations(): Promise<{ message: string; count: number }> {
-  return http.post<{ message: string; count: number }>('/recommendations/generate');
+  return http.post<{ message: string; count: number }>('/recommendations/generate', { lookback_days: 30 });
 }
 
 export async function getRecommendationsSummary(): Promise<{
