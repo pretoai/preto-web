@@ -320,9 +320,21 @@ export const getDailySpend = getUsageByDay;
 // ============================================================================
 
 export async function getRecommendations(status?: string): Promise<Recommendation[]> {
-  return http.get<Recommendation[]>('/recommendations', {
+  const recs = await http.get<any[]>('/recommendations', {
     params: status ? { status } : undefined,
   });
+  return recs.map((rec: any) => ({
+    id: rec.id,
+    workspace_id: '',
+    type: rec.type,
+    severity: rec.estimated_savings_percentage >= 50 ? 'high' : rec.estimated_savings_percentage >= 20 ? 'medium' : 'low',
+    title: rec.title,
+    description: rec.description,
+    monthly_savings: (rec.estimated_savings_cents_monthly || 0) / 100,
+    evidence: rec.evidence,
+    status: rec.status,
+    created_at: rec.created_at,
+  }));
 }
 
 export async function getRecommendation(id: string): Promise<Recommendation> {

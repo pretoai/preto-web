@@ -10,7 +10,7 @@ import { TrendingUp, TrendingDown, DollarSign, Activity, Zap, Lightbulb, Clock, 
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis, Cell, Pie, PieChart, Bar, BarChart } from 'recharts';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
 import { useDashboard } from '@/hooks/useDashboard';
-import { getUsageByModel, getUsageByFeature, getRecommendations, getRequests } from '@/services/api';
+import { getUsageByModel, getUsageByFeature, getRecommendations, getRequests, generateRecommendations } from '@/services/api';
 import { DashboardKPISkeleton, ChartSkeleton } from '@/components/common/SkeletonLoader';
 import ErrorMessage from '@/components/common/ErrorMessage';
 import FilterBanner from '@/components/dashboard/FilterBanner';
@@ -29,6 +29,7 @@ export default function Dashboard() {
   const [recommendations, setRecommendations] = useState<any[]>([]);
   const [recentRequests, setRecentRequests] = useState<any[]>([]);
   const [dailySpend, setDailySpend] = useState<any[]>([]);
+  const [generatingRecs, setGeneratingRecs] = useState(false);
 
   const { onboardingComplete } = useAuth();
   const navigate = useNavigate();
@@ -87,6 +88,19 @@ export default function Dashboard() {
   const handleRequestClick = (requestId: string) => {
     setSelectedRequestId(requestId);
     setShowSlideOver(true);
+  };
+
+  const handleGenerateRecommendations = async () => {
+    setGeneratingRecs(true);
+    try {
+      await generateRecommendations();
+      const recs = await getRecommendations('active');
+      setRecommendations(recs || []);
+    } catch (err) {
+      console.error('Error generating recommendations:', err);
+    } finally {
+      setGeneratingRecs(false);
+    }
   };
 
   const formatCurrency = (amount: number) => {
@@ -215,44 +229,52 @@ export default function Dashboard() {
               <CardDescription>Spend distribution across AI models</CardDescription>
             </CardHeader>
             <CardContent>
-              {modelBreakdown.length > 0 ? (
-                <div className="flex items-center justify-center">
-                  <ChartContainer
-                    config={{
-                      cost: {
-                        label: 'Cost',
-                        color: 'hsl(var(--chart-1))',
-                      },
-                    }}
-                    className="h-[300px] w-full"
-                  >
-                    <ResponsiveContainer width="100%" height="100%">
-                      <PieChart>
-                        <Pie
-                          data={modelBreakdown}
-                          dataKey="cost"
-                          nameKey="name"
-                          cx="50%"
-                          cy="50%"
-                          outerRadius={100}
-                          label={(entry) => `${entry.name}: ${entry.percentage ? entry.percentage.toFixed(1) : '0'}%`}
-                          onClick={(data) => handleModelClick(data.name)}
-                        >
-                          {modelBreakdown.map((entry, index) => (
-                            <Cell
-                              key={`cell-${index}`}
-                              fill={CHART_COLORS[index % CHART_COLORS.length]}
-                              className="cursor-pointer hover:opacity-80"
-                              onClick={() => handleModelClick(entry.name)}
-                            />
-                          ))}
-                        </Pie>
-                        <Tooltip formatter={(value: number) => formatCurrency(value)} />
-                      </PieChart>
-                    </ResponsiveContainer>
-                  </ChartContainer>
-                </div>
-              ) : (
+              {modelBreakdown.length > 0 ? (() => {
+                const allCostsZero = modelBreakdown.every(m => m.cost === 0);
+                const pieDataKey = allCostsZero ? 'requests' : 'cost';
+                const totalRequests = modelBreakdown.reduce((s, m) => s + m.requests, 0);
+                return (
+                  <div className="flex flex-col items-center">
+                    <ChartContainer
+                      config={{
+                        cost: { label: 'Cost', color: 'hsl(var(--chart-1))' },
+                      }}
+                      className="h-[260px] w-full"
+                    >
+                      <ResponsiveContainer width="100%" height="100%">
+                        <PieChart>
+                          <Pie
+                            data={modelBreakdown}
+                            dataKey={pieDataKey}
+                            nameKey="name"
+                            cx="50%"
+                            cy="50%"
+                            outerRadius={90}
+                            label={(entry) => allCostsZero
+                              ? `${entry.name}: ${totalRequests > 0 ? ((entry.requests / totalRequests) * 100).toFixed(1) : '0'}%`
+                              : `${entry.name}: ${entry.percentage ? entry.percentage.toFixed(1) : '0'}%`
+                            }
+                            onClick={(data) => handleModelClick(data.name)}
+                          >
+                            {modelBreakdown.map((entry, index) => (
+                              <Cell
+                                key={`cell-${index}`}
+                                fill={CHART_COLORS[index % CHART_COLORS.length]}
+                                className="cursor-pointer hover:opacity-80"
+                                onClick={() => handleModelClick(entry.name)}
+                              />
+                            ))}
+                          </Pie>
+                          <Tooltip formatter={(value: number) => allCostsZero ? `${value.toLocaleString()} reqs` : formatCurrency(value)} />
+                        </PieChart>
+                      </ResponsiveContainer>
+                    </ChartContainer>
+                    {allCostsZero && (
+                      <p className="text-xs text-gray-400 mt-1">Showing request distribution (cost data unavailable)</p>
+                    )}
+                  </div>
+                );
+              })() : (
                 <div className="h-[300px] flex items-center justify-center text-gray-500">
                   No data available
                 </div>
@@ -347,8 +369,15 @@ export default function Dashboard() {
               ) : (
                 <div className="py-8 text-center text-gray-500">
                   <Lightbulb className="w-12 h-12 mx-auto mb-4 text-gray-300" />
-                  <p className="font-semibold text-gray-900 mb-2">Analyzing your usage...</p>
-                  <p className="text-sm">We need at least 100 requests to generate recommendations</p>
+                  <p className="font-semibold text-gray-900 mb-2">No recommendations yet</p>
+                  <p className="text-sm mb-4">Analyze your usage to discover cost optimization opportunities</p>
+                  <Button
+                    size="sm"
+                    onClick={handleGenerateRecommendations}
+                    disabled={generatingRecs}
+                  >
+                    {generatingRecs ? 'Analyzing...' : 'Analyze Usage'}
+                  </Button>
                 </div>
               )}
             </CardContent>

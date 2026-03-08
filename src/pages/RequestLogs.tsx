@@ -35,7 +35,7 @@ export default function RequestLogs() {
     environment: '',
     status: '',
   });
-  const [selectedRequestId, setSelectedRequestId] = useState<string | null>(null);
+  const [selectedRequest, setSelectedRequest] = useState<import('@/types').Request | null>(null);
   const [showSlideOver, setShowSlideOver] = useState(false);
   const [showExportWarning, setShowExportWarning] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
@@ -86,8 +86,8 @@ export default function RequestLogs() {
   const { data, loading, error, refresh } = useLogs(filterParams);
   const requests = data.items;
 
-  const handleRowClick = (requestId: string) => {
-    setSelectedRequestId(requestId);
+  const handleRowClick = (req: import('@/types').Request) => {
+    setSelectedRequest(req);
     setShowSlideOver(true);
   };
 
@@ -251,7 +251,7 @@ export default function RequestLogs() {
                       <Card
                         key={req.id}
                         className="cursor-pointer hover:shadow-md transition-shadow"
-                        onClick={() => handleRowClick(req.id)}
+                        onClick={() => handleRowClick(req)}
                       >
                         <CardContent className="p-4">
                           <div className="flex items-start justify-between mb-3">
@@ -316,7 +316,7 @@ export default function RequestLogs() {
                         <TableRow
                           key={req.id}
                           className="cursor-pointer hover:bg-accent/5 transition-colors"
-                          onClick={() => handleRowClick(req.id)}
+                          onClick={() => handleRowClick(req)}
                         >
                           <TableCell className="font-mono text-sm text-gray-700">
                             {new Date(req.timestamp).toLocaleString()}
@@ -389,11 +389,11 @@ export default function RequestLogs() {
 
       {/* Request Detail Slide-Over */}
       <RequestDetailSlideOver
-        requestId={selectedRequestId}
+        request={selectedRequest}
         open={showSlideOver}
         onClose={() => {
           setShowSlideOver(false);
-          setSelectedRequestId(null);
+          setSelectedRequest(null);
         }}
         onFilterByTag={handleFilterByTag}
       />

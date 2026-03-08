@@ -1,53 +1,26 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Copy, X } from 'lucide-react';
-import { getRequest } from '@/services/api';
+import { Copy } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import LoadingSpinner from '@/components/common/LoadingSpinner';
-import ErrorMessage from '@/components/common/ErrorMessage';
 import type { Request } from '@/types';
 
 interface RequestDetailSlideOverProps {
-  requestId: string | null;
+  request: Request | null;
   open: boolean;
   onClose: () => void;
   onFilterByTag?: (tagType: string, value: string) => void;
 }
 
 export default function RequestDetailSlideOver({
-  requestId,
+  request,
   open,
   onClose,
   onFilterByTag,
 }: RequestDetailSlideOverProps) {
-  const [request, setRequest] = useState<Request | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<Error | null>(null);
   const [showHeaders, setShowHeaders] = useState(false);
   const { toast } = useToast();
-
-  useEffect(() => {
-    if (open && requestId) {
-      fetchRequest();
-    }
-  }, [requestId, open]);
-
-  const fetchRequest = async () => {
-    if (!requestId) return;
-
-    try {
-      setLoading(true);
-      setError(null);
-      const data = await getRequest(requestId);
-      setRequest(data);
-    } catch (err) {
-      setError(err as Error);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const copyToClipboard = (text: string) => {
     navigator.clipboard.writeText(text);
@@ -77,28 +50,16 @@ export default function RequestDetailSlideOver({
 
   const getStatusColor = (status: number) => {
     if (status >= 200 && status < 300) return 'bg-green-100 text-green-800';
-    if (status >= 400 && status < 500) return 'bg-yellow-100 text-yellow-800';
-    if (status >= 500) return 'bg-red-100 text-red-800';
+    if (status >= 300 && status < 400) return 'bg-yellow-100 text-yellow-800';
+    if (status >= 400 && status < 500) return 'bg-red-100 text-red-800';
+    if (status >= 500) return 'bg-red-200 text-red-900';
     return 'bg-gray-100 text-gray-800';
   };
 
   return (
     <Sheet open={open} onOpenChange={onClose}>
       <SheetContent className="w-full sm:max-w-2xl overflow-y-auto">
-        {loading && (
-          <div className="flex items-center justify-center h-full">
-            <LoadingSpinner size="lg" />
-          </div>
-        )}
-
-        {error && !loading && (
-          <ErrorMessage
-            message={error.message || 'Failed to load request details'}
-            onRetry={fetchRequest}
-          />
-        )}
-
-        {request && !loading && !error && (
+        {request && (
           <>
             <SheetHeader className="border-b pb-4">
               <div className="flex items-start justify-between">
