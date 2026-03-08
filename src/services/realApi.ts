@@ -137,7 +137,22 @@ export async function getRequests(params: {
   const total_pages = Math.ceil(response.total / limit);
 
   return {
-    items: response.logs,
+    items: response.logs.map((log: any) => ({
+      id: log.request_id,
+      workspace_id: log.workspace_id ?? '',
+      timestamp: log.timestamp,
+      model: log.model,
+      input_tokens: log.prompt_tokens,
+      output_tokens: log.completion_tokens,
+      cost: (log.total_cost_cents || 0) / 100,
+      feature: log.feature,
+      user_id: log.end_user_id,
+      environment: log.environment,
+      status: log.status_code,
+      latency: log.latency_ms,
+      prompt: log.prompt,
+      completion: log.completion,
+    })),
     total: response.total,
     page,
     page_size: limit,
@@ -146,7 +161,23 @@ export async function getRequests(params: {
 }
 
 export async function getRequest(requestId: string): Promise<Request> {
-  return http.get<Request>(`/logs/${requestId}`);
+  const log: any = await http.get(`/logs/${requestId}`);
+  return {
+    id: log.request_id,
+    workspace_id: log.workspace_id ?? '',
+    timestamp: log.timestamp,
+    model: log.model,
+    input_tokens: log.prompt_tokens,
+    output_tokens: log.completion_tokens,
+    cost: (log.total_cost_cents || 0) / 100,
+    feature: log.feature,
+    user_id: log.end_user_id,
+    environment: log.environment,
+    status: log.status_code,
+    latency: log.latency_ms,
+    prompt: log.prompt,
+    completion: log.completion,
+  };
 }
 
 export async function getRequestCount(filters?: any): Promise<number> {
