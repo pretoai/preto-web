@@ -41,7 +41,7 @@ const navigation = [
   { name: 'Recommendations', href: '/recommendations', icon: Lightbulb },
   { name: 'Request Logs', href: '/logs', icon: FileText },
   { name: 'Alerts', href: '/alerts', icon: Bell },
-  { name: 'Settings', href: '/settings', icon: Settings },
+  { name: 'Settings', href: '/settings/general', icon: Settings },
 ];
 
 function Sidebar() {
@@ -170,7 +170,8 @@ function Sidebar() {
         
         {/* Secondary nav */}
         {navigation.slice(5).map((item) => {
-          const isActive = location.pathname === item.href || location.pathname.startsWith(item.href + '/');
+          const activeBase = item.name === 'Settings' ? '/settings' : item.href;
+          const isActive = location.pathname === item.href || location.pathname.startsWith(activeBase + '/');
           return (
             <Link
               key={item.name}

@@ -1,16 +1,16 @@
-import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState, useEffect, useCallback } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import AppLayout from '@/components/layouts/AppLayout';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { TrendingUp, TrendingDown, DollarSign, Activity, Zap, Lightbulb, Clock, Tag, Wrench, X } from 'lucide-react';
+import { TrendingUp, TrendingDown, DollarSign, Activity, Zap, Lightbulb, Clock, Tag, Wrench, X, AlertTriangle } from 'lucide-react';
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis, Cell, Pie, PieChart, Bar, BarChart } from 'recharts';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
 import { useDashboard } from '@/hooks/useDashboard';
-import { getUsageByModel, getUsageByFeature, getRecommendations, getRequests, generateRecommendations } from '@/services/api';
+import { getUsageByModel, getUsageByFeature, getRecommendations, getRequests, generateRecommendations, getBillingInfo } from '@/services/api';
 import { DashboardKPISkeleton, ChartSkeleton } from '@/components/common/SkeletonLoader';
 import ErrorMessage from '@/components/common/ErrorMessage';
 import FilterBanner from '@/components/dashboard/FilterBanner';
@@ -18,8 +18,51 @@ import KPICards from '@/components/dashboard/KPICards';
 import FinishSetupBanner from '@/components/dashboard/FinishSetupBanner';
 import RequestDetailSlideOver from '@/components/RequestDetailSlideOver';
 
+type DateRangePreset = 'today' | '7d' | 'month' | '30d' | 'last-month';
+
+function getDateRangeParams(range: DateRangePreset): { start: string; end: string } {
+  const now = new Date();
+  const endOfDay = new Date(now);
+  endOfDay.setHours(23, 59, 59, 999);
+
+  switch (range) {
+    case 'today': {
+      const start = new Date(now);
+      start.setHours(0, 0, 0, 0);
+      return { start: start.toISOString(), end: endOfDay.toISOString() };
+    }
+    case '7d': {
+      const start = new Date(now);
+      start.setDate(start.getDate() - 6);
+      start.setHours(0, 0, 0, 0);
+      return { start: start.toISOString(), end: endOfDay.toISOString() };
+    }
+    case 'month': {
+      const start = new Date(now.getFullYear(), now.getMonth(), 1);
+      return { start: start.toISOString(), end: endOfDay.toISOString() };
+    }
+    case '30d': {
+      const start = new Date(now);
+      start.setDate(start.getDate() - 29);
+      start.setHours(0, 0, 0, 0);
+      return { start: start.toISOString(), end: endOfDay.toISOString() };
+    }
+    case 'last-month': {
+      const start = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+      const end = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59, 999);
+      return { start: start.toISOString(), end: end.toISOString() };
+    }
+  }
+}
+
+function toDateStr(iso: string) {
+  return iso.slice(0, 10); // YYYY-MM-DD
+}
+
 export default function Dashboard() {
-  const [dateRange, setDateRange] = useState<'today' | '7d' | 'month' | '30d'>('month');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialRange = (searchParams.get('range') as DateRangePreset) || 'month';
+  const [dateRange, setDateRange] = useState<DateRangePreset>(initialRange);
   const [showBanner, setShowBanner] = useState(true);
   const [modelFilter, setModelFilter] = useState<string | null>(null);
   const [selectedRequestId, setSelectedRequestId] = useState<string | null>(null);
@@ -30,32 +73,48 @@ export default function Dashboard() {
   const [recentRequests, setRecentRequests] = useState<any[]>([]);
   const [dailySpend, setDailySpend] = useState<any[]>([]);
   const [generatingRecs, setGeneratingRecs] = useState(false);
+  const [billingInfo, setBillingInfo] = useState<{ usage: number; limit: number; plan: string } | null>(null);
 
   const { onboardingComplete } = useAuth();
   const navigate = useNavigate();
 
-  // Fetch KPI data with model filter
+  const { start: startDate, end: endDate } = getDateRangeParams(dateRange);
+
+  // Sync date range to URL
+  const handleDateRangeChange = useCallback((range: DateRangePreset) => {
+    setDateRange(range);
+    const { start, end } = getDateRangeParams(range);
+    setSearchParams({ range, from: toDateStr(start), to: toDateStr(end) }, { replace: true });
+  }, [setSearchParams]);
+
+  // Fetch KPI data with model filter and date range
   const { data: kpiData, loading, error, refetch } = useDashboard({
-    modelFilter: modelFilter || undefined
+    startDate,
+    endDate,
+    modelFilter: modelFilter || undefined,
   });
+
+  // Fetch billing info for plan limit banner
+  useEffect(() => {
+    getBillingInfo().then((info) => setBillingInfo({
+      usage: info.usage,
+      limit: info.limit,
+      plan: info.plan,
+    })).catch(() => {});
+  }, []);
 
   // Fetch additional dashboard data
   useEffect(() => {
     const fetchDashboardData = async () => {
       try {
-        // Get date range for recent requests (last 7 days)
-        const endDate = new Date();
-        const startDate = new Date();
-        startDate.setDate(startDate.getDate() - 7);
-
         const [models, features, recs, requests] = await Promise.all([
-          getUsageByModel({}),
-          getUsageByFeature({}),
+          getUsageByModel({ start_date: startDate, end_date: endDate }),
+          getUsageByFeature({ start_date: startDate, end_date: endDate }),
           getRecommendations('active'),
           getRequests({
             limit: 5,
-            start_date: startDate.toISOString(),
-            end_date: endDate.toISOString(),
+            start_date: startDate,
+            end_date: endDate,
           }),
         ]);
 
@@ -69,7 +128,7 @@ export default function Dashboard() {
     };
 
     fetchDashboardData();
-  }, [modelFilter]);
+  }, [modelFilter, startDate, endDate]);
 
   // Interactive click handlers
   const handleModelClick = (modelName: string) => {
@@ -125,6 +184,24 @@ export default function Dashboard() {
 
   return (
     <AppLayout>
+      {/* Plan Limit Banner - non-dismissible, shown at top above page content */}
+      {billingInfo && billingInfo.limit > 0 && billingInfo.usage >= billingInfo.limit && (
+        <div className="bg-red-600 text-white px-6 py-3 flex items-center gap-3">
+          <AlertTriangle className="w-5 h-5 flex-shrink-0" />
+          <p className="text-sm font-medium flex-1">
+            You've reached your plan limit ({billingInfo.usage.toLocaleString()} / {billingInfo.limit.toLocaleString()} requests). Upgrade your plan to continue proxying requests.
+          </p>
+          <Button
+            size="sm"
+            variant="secondary"
+            className="bg-white text-red-600 hover:bg-red-50 shrink-0"
+            onClick={() => navigate('/settings/billing')}
+          >
+            Upgrade Plan
+          </Button>
+        </div>
+      )}
+
       <div className="p-6 space-y-6">
         {/* Finish Setup Banner */}
         {!onboardingComplete && showBanner && (
@@ -149,7 +226,7 @@ export default function Dashboard() {
             <h1 className="text-3xl font-bold text-gray-900">Dashboard</h1>
             <p className="text-gray-600 mt-1">Monitor your AI API costs and usage</p>
           </div>
-          <Select value={dateRange} onValueChange={(v) => setDateRange(v as typeof dateRange)}>
+          <Select value={dateRange} onValueChange={(v) => handleDateRangeChange(v as DateRangePreset)}>
             <SelectTrigger className="w-[180px]">
               <SelectValue />
             </SelectTrigger>
@@ -157,6 +234,7 @@ export default function Dashboard() {
               <SelectItem value="today">Today</SelectItem>
               <SelectItem value="7d">Last 7 days</SelectItem>
               <SelectItem value="month">This Month</SelectItem>
+              <SelectItem value="last-month">Last Month</SelectItem>
               <SelectItem value="30d">Last 30 days</SelectItem>
             </SelectContent>
           </Select>

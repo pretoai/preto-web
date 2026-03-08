@@ -7,6 +7,7 @@ import type {
   Profile,
   Workspace,
   ApiKey,
+  ProviderKey,
   Request,
   KPIData,
   UsageBreakdown,
@@ -72,29 +73,58 @@ export async function cancelWorkspaceDeletion(workspaceId: string): Promise<void
 // API KEYS OPERATIONS
 // ============================================================================
 
+function mapPretoKey(r: any): ApiKey {
+  return {
+    id: String(r.id),
+    name: r.name,
+    description: r.description,
+    key_prefix: r.key_prefix || '',
+    hint: r.hint || '',
+    is_active: r.is_active,
+    created_at: r.created_at,
+    last_used_at: r.last_used_at,
+  };
+}
+
 export async function getApiKeys(): Promise<ApiKey[]> {
-  return http.get<ApiKey[]>('/keys/preto');
+  const keys = await http.get<any[]>('/keys/preto');
+  return keys.map(mapPretoKey);
 }
 
 export async function createApiKey(name: string): Promise<ApiKey & { api_key: string }> {
-  return http.post<ApiKey & { api_key: string }>('/keys/preto', { name });
+  const r = await http.post<any>('/keys/preto', { name });
+  return { ...mapPretoKey(r), api_key: r.api_key };
 }
 
 export async function revokeApiKey(keyId: string): Promise<void> {
   return http.delete<void>(`/keys/preto/${keyId}`);
 }
 
+function mapProviderKey(r: any): ProviderKey {
+  return {
+    id: String(r.id),
+    workspace_id: '',
+    provider: r.provider,
+    name: r.name,
+    key_preview: r.hint ? `...${r.hint}` : '****',
+    status: r.is_active ? 'active' : 'invalid',
+    created_at: r.created_at,
+  };
+}
+
 // Provider keys (OpenAI, Anthropic)
-export async function getProviderKeys(): Promise<any[]> {
-  return http.get<any[]>('/keys/provider');
+export async function getProviderKeys(): Promise<ProviderKey[]> {
+  const keys = await http.get<any[]>('/keys/provider');
+  return keys.map(mapProviderKey);
 }
 
 export async function createProviderKey(data: {
   provider: string;
   name: string;
   api_key: string;
-}): Promise<any> {
-  return http.post<any>('/keys/provider', data);
+}): Promise<ProviderKey> {
+  const r = await http.post<any>('/keys/provider', data);
+  return mapProviderKey(r);
 }
 
 export async function testProviderKey(keyId: string): Promise<{ valid: boolean }> {
@@ -201,16 +231,21 @@ export async function getKPIData(params?: {
   end_date?: string;
   model?: string;
 }): Promise<KPIData> {
-  const response = await http.get<{
-    kpis: {
-      total_cost_cents: number;
-      total_requests: number;
-      total_tokens: number;
-      avg_latency_ms: number;
-      cost_change_percent: number;
-      requests_change_percent: number;
-    };
-  }>('/dashboard', { params });
+  const [response, recsSummary] = await Promise.all([
+    http.get<{
+      kpis: {
+        total_cost_cents: number;
+        total_requests: number;
+        total_tokens: number;
+        avg_latency_ms: number;
+        cost_change_percent: number;
+        requests_change_percent: number;
+      };
+    }>('/dashboard', { params }),
+    http.get<{ total_estimated_savings_cents_monthly: number }>('/recommendations/summary').catch(() => ({
+      total_estimated_savings_cents_monthly: 0,
+    })),
+  ]);
 
   // Transform backend response to frontend format
   const { kpis } = response;
@@ -223,7 +258,7 @@ export async function getKPIData(params?: {
     total_spend: totalSpend,
     total_requests: kpis.total_requests,
     avg_cost_per_request: avgCostPerRequest,
-    available_savings: 0, // TODO: Calculate from recommendations
+    available_savings: (recsSummary.total_estimated_savings_cents_monthly || 0) / 100,
     spend_change: kpis.cost_change_percent,
     requests_change: kpis.requests_change_percent,
     avg_cost_change: 0, // TODO: Calculate month-over-month avg cost change
@@ -430,20 +465,60 @@ export async function getRecommendationsSummary(): Promise<{
 // ALERT OPERATIONS
 // ============================================================================
 
+function mapAlertRule(r: any): Alert {
+  const tc = r.threshold_config || {};
+  const threshold = tc.threshold ?? tc.amount ?? tc.value ?? tc.limit ?? 0;
+  const channels: Array<{ type: string; value: string }> = (r.channels || []).map((c: string) => ({
+    type: c,
+    value: c === 'email' ? (r.email_recipients?.[0] || '') : c === 'slack' ? (r.slack_webhook_url || '') : (r.webhook_url || ''),
+  }));
+  return {
+    id: String(r.id),
+    workspace_id: '',
+    name: r.name,
+    type: r.type,
+    threshold,
+    severity: tc.severity || 'warning',
+    status: r.is_active ? 'active' : 'inactive',
+    notification_channels: channels,
+    created_at: r.created_at,
+  } as Alert;
+}
+
 export async function getAlerts(): Promise<Alert[]> {
-  return http.get<Alert[]>('/alerts/rules');
+  const rules = await http.get<any[]>('/alerts/rules');
+  return rules.map(mapAlertRule);
 }
 
 export async function getAlert(id: string): Promise<Alert> {
-  return http.get<Alert>(`/alerts/rules/${id}`);
+  const r = await http.get<any>(`/alerts/rules/${id}`);
+  return mapAlertRule(r);
 }
 
 export async function createAlert(data: Partial<Alert>): Promise<Alert> {
-  return http.post<Alert>('/alerts/rules', data);
+  const payload = {
+    name: data.name,
+    type: data.type,
+    threshold_config: { threshold: data.threshold },
+    channels: (data.notification_channels || []).map((c: any) => c.type),
+    email_recipients: (data.notification_channels || []).filter((c: any) => c.type === 'email').map((c: any) => c.value),
+    is_active: data.status === 'active',
+  };
+  const r = await http.post<any>('/alerts/rules', payload);
+  return mapAlertRule(r);
 }
 
 export async function updateAlert(id: string, data: Partial<Alert>): Promise<Alert> {
-  return http.patch<Alert>(`/alerts/rules/${id}`, data);
+  const payload: any = {};
+  if (data.name !== undefined) payload.name = data.name;
+  if (data.threshold !== undefined) payload.threshold_config = { threshold: data.threshold };
+  if (data.status !== undefined) payload.is_active = data.status === 'active';
+  if (data.notification_channels !== undefined) {
+    payload.channels = data.notification_channels.map((c: any) => c.type);
+    payload.email_recipients = data.notification_channels.filter((c: any) => c.type === 'email').map((c: any) => c.value);
+  }
+  const r = await http.patch<any>(`/alerts/rules/${id}`, payload);
+  return mapAlertRule(r);
 }
 
 export async function deleteAlert(id: string): Promise<void> {
@@ -455,20 +530,27 @@ export async function getAlertHistory(params?: {
   limit?: number;
 }): Promise<PaginatedResponse<AlertHistory>> {
   const response = await http.get<{
-    events: AlertHistory[];
+    events: any[];
     total: number;
     limit: number;
     offset: number;
   }>('/alerts/events', { params });
 
-  // Transform backend response to frontend PaginatedResponse format
   const limit = params?.limit || 10;
   const offset = params?.offset || 0;
   const page = Math.floor(offset / limit) + 1;
   const total_pages = Math.ceil(response.total / limit);
 
   return {
-    items: response.events,
+    items: (response.events || []).map((e: any) => ({
+      id: String(e.id),
+      alert_id: String(e.alert_rule_id || ''),
+      workspace_id: '',
+      triggered_at: e.created_at,
+      severity: e.severity,
+      message: e.message || e.title,
+      acknowledged: e.acknowledged,
+    })),
     total: response.total,
     page,
     page_size: limit,

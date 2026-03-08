@@ -28,43 +28,17 @@ import {
 } from '@/components/ui/select';
 import LoadingSpinner from '@/components/common/LoadingSpinner';
 import ErrorMessage from '@/components/common/ErrorMessage';
-import type { ProviderKey } from '@/types';
-import { getProviderKeys, createProviderKey, testProviderKey, deleteProviderKey } from '@/services/api';
+import type { ApiKey, ProviderKey } from '@/types';
+import { getApiKeys, createApiKey, revokeApiKey, getProviderKeys, createProviderKey, testProviderKey, deleteProviderKey } from '@/services/api';
 import { API_CONFIG } from '@/config/api';
-
-// Hardcoded mock data for Preto API keys
-const mockApiKeys = [
-  {
-    id: '1',
-    name: 'Production Key',
-    key_preview: 'preto_sk_abc...xyz1',
-    created_at: '2026-01-15T10:00:00Z',
-    last_used_at: '2026-02-05T14:30:00Z',
-    status: 'active' as const,
-  },
-  {
-    id: '2',
-    name: 'Development Key',
-    key_preview: 'preto_sk_def...xyz2',
-    created_at: '2026-01-20T11:00:00Z',
-    last_used_at: '2026-02-04T09:15:00Z',
-    status: 'active' as const,
-  },
-  {
-    id: '3',
-    name: 'Staging Key',
-    key_preview: 'preto_sk_ghi...xyz3',
-    created_at: '2026-02-01T08:00:00Z',
-    last_used_at: null,
-    status: 'active' as const,
-  },
-];
 
 export default function SettingsApiKeys() {
   const { toast } = useToast();
   const { profile } = useAuth();
   const proxyUrl = API_CONFIG.proxyURL;
-  const [apiKeys, setApiKeys] = useState(mockApiKeys);
+  const [apiKeys, setApiKeys] = useState<ApiKey[]>([]);
+  const [loadingApiKeys, setLoadingApiKeys] = useState(true);
+  const [apiKeysError, setApiKeysError] = useState<Error | null>(null);
   const [newKeyName, setNewKeyName] = useState('');
   const [newKeyValue, setNewKeyValue] = useState('');
   const [showNewKeyDialog, setShowNewKeyDialog] = useState(false);
@@ -76,7 +50,7 @@ export default function SettingsApiKeys() {
   const [providerKeysError, setProviderKeysError] = useState<Error | null>(null);
   const [showNewProviderKeyDialog, setShowNewProviderKeyDialog] = useState(false);
   const [newProviderKeyData, setNewProviderKeyData] = useState({
-    provider: 'openai' as 'openai' | 'anthropic',
+    provider: 'openai' as 'openai' | 'anthropic' | 'nvidia' | 'google' | 'cohere',
     name: '',
     api_key: '',
   });
@@ -88,10 +62,24 @@ export default function SettingsApiKeys() {
   const isAdminOrOwner = profile?.role === 'admin' || profile?.role === 'owner';
 
   useEffect(() => {
+    fetchApiKeys();
     if (isAdminOrOwner) {
       fetchProviderKeys();
     }
   }, [isAdminOrOwner]);
+
+  const fetchApiKeys = async () => {
+    try {
+      setLoadingApiKeys(true);
+      setApiKeysError(null);
+      const keys = await getApiKeys();
+      setApiKeys(keys);
+    } catch (err) {
+      setApiKeysError(err as Error);
+    } finally {
+      setLoadingApiKeys(false);
+    }
+  };
 
   const fetchProviderKeys = async () => {
     try {
@@ -108,34 +96,18 @@ export default function SettingsApiKeys() {
 
   const handleCreateKey = async () => {
     if (!newKeyName) return;
-
     setCreatingKey(true);
     try {
-      const keyValue = 'preto_sk_' + Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
-      const keyPreview = keyValue.substring(0, 12) + '...' + keyValue.substring(keyValue.length - 4);
-
-      const newKey = {
-        id: String(apiKeys.length + 1),
-        name: newKeyName,
-        key_preview: keyPreview,
-        created_at: new Date().toISOString(),
-        last_used_at: null,
-        status: 'active' as const,
-      };
-      setApiKeys([newKey, ...apiKeys]);
-      setNewKeyValue(keyValue);
+      const result = await createApiKey(newKeyName);
+      setNewKeyValue(result.api_key);
       setNewKeyName('');
-
+      await fetchApiKeys();
       toast({
         title: 'API key created',
-        description: 'Make sure to copy your key now. You won\'t be able to see it again.',
+        description: "Make sure to copy your key now. You won't be able to see it again.",
       });
     } catch (error) {
-      toast({
-        title: 'Error',
-        description: 'Failed to create API key',
-        variant: 'destructive',
-      });
+      toast({ title: 'Error', description: 'Failed to create API key', variant: 'destructive' });
     } finally {
       setCreatingKey(false);
     }
@@ -143,17 +115,11 @@ export default function SettingsApiKeys() {
 
   const handleRevokeKey = async (keyId: string) => {
     try {
-      setApiKeys(apiKeys.filter(k => k.id !== keyId));
-      toast({
-        title: 'API key revoked',
-        description: 'This key can no longer be used.',
-      });
+      await revokeApiKey(keyId);
+      await fetchApiKeys();
+      toast({ title: 'API key revoked', description: 'This key can no longer be used.' });
     } catch (error) {
-      toast({
-        title: 'Error',
-        description: 'Failed to revoke API key',
-        variant: 'destructive',
-      });
+      toast({ title: 'Error', description: 'Failed to revoke API key', variant: 'destructive' });
     }
   };
 
@@ -179,7 +145,7 @@ export default function SettingsApiKeys() {
 
       toast({
         title: 'Provider key added',
-        description: `${newProviderKeyData.provider === 'openai' ? 'OpenAI' : 'Anthropic'} key has been securely stored (AES-256 encrypted).`,
+        description: `${getProviderDisplayName(newProviderKeyData.provider)} key has been securely stored (AES-256 encrypted).`,
       });
     } catch (error) {
       toast({
@@ -264,7 +230,14 @@ export default function SettingsApiKeys() {
   };
 
   const getProviderDisplayName = (provider: string) => {
-    return provider === 'openai' ? 'OpenAI' : 'Anthropic';
+    switch (provider) {
+      case 'openai': return 'OpenAI';
+      case 'anthropic': return 'Anthropic';
+      case 'nvidia': return 'NVIDIA NIM';
+      case 'google': return 'Google Gemini';
+      case 'cohere': return 'Cohere';
+      default: return provider;
+    }
   };
 
   return (
@@ -349,7 +322,11 @@ export default function SettingsApiKeys() {
           </div>
         </CardHeader>
         <CardContent>
-          {apiKeys.length > 0 ? (
+          {loadingApiKeys ? (
+            <div className="py-12"><LoadingSpinner /></div>
+          ) : apiKeysError ? (
+            <ErrorMessage message={apiKeysError.message} onRetry={fetchApiKeys} />
+          ) : apiKeys.length > 0 ? (
             <Table>
               <TableHeader>
                 <TableRow>
@@ -365,23 +342,19 @@ export default function SettingsApiKeys() {
                   <TableRow key={key.id}>
                     <TableCell className="font-medium">{key.name}</TableCell>
                     <TableCell>
-                      <code className="text-sm">{key.key_preview}</code>
+                      <code className="text-sm">{key.key_prefix}...{key.hint}</code>
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">
                       {new Date(key.created_at).toLocaleDateString()}
                     </TableCell>
                     <TableCell>
-                      <Badge variant={key.status === 'active' ? 'default' : 'secondary'}>
-                        {key.status}
+                      <Badge variant={key.is_active ? 'default' : 'secondary'}>
+                        {key.is_active ? 'active' : 'inactive'}
                       </Badge>
                     </TableCell>
                     <TableCell className="text-right">
-                      {key.status === 'active' && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleRevokeKey(key.id)}
-                        >
+                      {key.is_active && (
+                        <Button variant="ghost" size="sm" onClick={() => handleRevokeKey(key.id)}>
                           <Trash2 className="w-4 h-4" />
                         </Button>
                       )}
@@ -409,7 +382,7 @@ export default function SettingsApiKeys() {
                 <Lock className="w-4 h-4 text-muted-foreground" />
               </CardTitle>
               <CardDescription>
-                Store your OpenAI and Anthropic API keys securely (AES-256 encrypted)
+                Store your LLM provider API keys securely (AES-256 encrypted)
               </CardDescription>
             </div>
             {isAdminOrOwner && (
@@ -424,7 +397,7 @@ export default function SettingsApiKeys() {
                   <DialogHeader>
                     <DialogTitle>Add Provider API Key</DialogTitle>
                     <DialogDescription>
-                      Securely store your OpenAI or Anthropic API key. It will be encrypted with AES-256 encryption.
+                      Securely store your LLM provider API key. It will be encrypted with AES-256 encryption.
                     </DialogDescription>
                   </DialogHeader>
                   {newProviderKeyValue ? (
@@ -455,7 +428,7 @@ export default function SettingsApiKeys() {
                         <Select
                           value={newProviderKeyData.provider}
                           onValueChange={(value) =>
-                            setNewProviderKeyData({ ...newProviderKeyData, provider: value as 'openai' | 'anthropic' })
+                            setNewProviderKeyData({ ...newProviderKeyData, provider: value as 'openai' | 'anthropic' | 'nvidia' | 'google' | 'cohere' })
                           }
                         >
                           <SelectTrigger id="provider">
@@ -464,6 +437,9 @@ export default function SettingsApiKeys() {
                           <SelectContent>
                             <SelectItem value="openai">OpenAI</SelectItem>
                             <SelectItem value="anthropic">Anthropic</SelectItem>
+                            <SelectItem value="nvidia">NVIDIA NIM</SelectItem>
+                            <SelectItem value="google">Google Gemini</SelectItem>
+                            <SelectItem value="cohere">Cohere</SelectItem>
                           </SelectContent>
                         </Select>
                       </div>
@@ -483,7 +459,12 @@ export default function SettingsApiKeys() {
                         <Input
                           id="provider-api-key"
                           type="password"
-                          placeholder={newProviderKeyData.provider === 'openai' ? 'sk-...' : 'sk-ant-...'}
+                          placeholder={
+                            newProviderKeyData.provider === 'openai' ? 'sk-...' :
+                            newProviderKeyData.provider === 'anthropic' ? 'sk-ant-...' :
+                            newProviderKeyData.provider === 'nvidia' ? 'nvapi-...' :
+                            'Enter API key'
+                          }
                           value={newProviderKeyData.api_key}
                           onChange={(e) =>
                             setNewProviderKeyData({ ...newProviderKeyData, api_key: e.target.value })
@@ -606,7 +587,7 @@ export default function SettingsApiKeys() {
               <Lock className="w-12 h-12 mx-auto mb-4 text-muted-foreground/50" />
               <p>No provider keys stored yet</p>
               <p className="text-sm mt-1">
-                Add your OpenAI or Anthropic keys to store them securely
+                Add your provider keys to store them securely
               </p>
             </div>
           )}
@@ -620,38 +601,39 @@ export default function SettingsApiKeys() {
           <CardDescription>Use these endpoints to route your API calls through Preto.ai</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="space-y-2">
-            <Label>OpenAI</Label>
-            <div className="flex items-center space-x-2">
-              <code className="flex-1 bg-muted px-3 py-2 rounded border border-border text-sm">
-                {proxyUrl}
-              </code>
-              <Button
-                variant="outline"
-                size="icon"
-                onClick={() => copyToClipboard(proxyUrl)}
-              >
-                <Copy className="w-4 h-4" />
-              </Button>
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <Label>Anthropic</Label>
-            <div className="flex items-center space-x-2">
-              <code className="flex-1 bg-muted px-3 py-2 rounded border border-border text-sm">
-                {proxyUrl.replace('/openai', '/anthropic')}
-              </code>
-              <Button
-                variant="outline"
-                size="icon"
-                onClick={() => copyToClipboard(proxyUrl.replace('/openai', '/anthropic'))}
-              >
-                <Copy className="w-4 h-4" />
-              </Button>
-            </div>
-            <p className="text-xs text-muted-foreground">Coming soon</p>
-          </div>
+          {[
+            { label: 'OpenAI', path: '/openai', live: true },
+            { label: 'Anthropic', path: '/anthropic', live: true },
+            { label: 'NVIDIA NIM', path: '/nvidia', live: true },
+            { label: 'Google Gemini', path: '/google', live: false },
+            { label: 'Cohere', path: '/cohere', live: false },
+          ].map(({ label, path, live }) => {
+            const endpoint = proxyUrl.replace('/openai', path);
+            return (
+              <div key={path} className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <Label>{label}</Label>
+                  {!live && (
+                    <Badge variant="secondary" className="text-xs">Coming soon</Badge>
+                  )}
+                </div>
+                <div className="flex items-center space-x-2">
+                  <code className={`flex-1 px-3 py-2 rounded border text-sm ${live ? 'bg-muted border-border' : 'bg-muted/50 border-border text-muted-foreground'}`}>
+                    {endpoint}
+                  </code>
+                  {live && (
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      onClick={() => copyToClipboard(endpoint)}
+                    >
+                      <Copy className="w-4 h-4" />
+                    </Button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
         </CardContent>
       </Card>
 
@@ -659,17 +641,17 @@ export default function SettingsApiKeys() {
       <Card className="border-border">
         <CardHeader>
           <CardTitle>Integration Guide</CardTitle>
-          <CardDescription>Code examples for different languages</CardDescription>
+          <CardDescription>Code examples for routing requests through Preto.ai</CardDescription>
         </CardHeader>
         <CardContent>
-          <Tabs defaultValue="python">
-            <TabsList className="grid w-full grid-cols-4">
-              <TabsTrigger value="python">Python</TabsTrigger>
-              <TabsTrigger value="nodejs">Node.js</TabsTrigger>
-              <TabsTrigger value="curl">cURL</TabsTrigger>
-              <TabsTrigger value="go">Go</TabsTrigger>
+          <Tabs defaultValue="openai-python">
+            <TabsList className="flex flex-wrap gap-1 h-auto">
+              <TabsTrigger value="openai-python">OpenAI (Python)</TabsTrigger>
+              <TabsTrigger value="openai-node">OpenAI (Node)</TabsTrigger>
+              <TabsTrigger value="anthropic-python">Anthropic (Python)</TabsTrigger>
+              <TabsTrigger value="nvidia-curl">NVIDIA (cURL)</TabsTrigger>
             </TabsList>
-            <TabsContent value="python" className="mt-4">
+            <TabsContent value="openai-python" className="mt-4">
               <pre className="bg-muted p-4 rounded-lg text-sm overflow-x-auto">
                 <code>{`from openai import OpenAI
 
@@ -682,7 +664,7 @@ client = OpenAI(
 )`}</code>
               </pre>
             </TabsContent>
-            <TabsContent value="nodejs" className="mt-4">
+            <TabsContent value="openai-node" className="mt-4">
               <pre className="bg-muted p-4 rounded-lg text-sm overflow-x-auto">
                 <code>{`import OpenAI from 'openai';
 
@@ -695,26 +677,26 @@ const client = new OpenAI({
 });`}</code>
               </pre>
             </TabsContent>
-            <TabsContent value="curl" className="mt-4">
+            <TabsContent value="anthropic-python" className="mt-4">
               <pre className="bg-muted p-4 rounded-lg text-sm overflow-x-auto">
-                <code>{`curl ${proxyUrl}/chat/completions \\
-  -H "Authorization: Bearer YOUR_OPENAI_KEY" \\
-  -H "X-Preto-Key: YOUR_PRETO_KEY" \\
-  -H "Content-Type: application/json" \\
-  -d '{"model": "gpt-4", "messages": [...]}'`}</code>
+                <code>{`import anthropic
+
+client = anthropic.Anthropic(
+    base_url="${proxyUrl.replace('/openai', '/anthropic')}",
+    api_key="YOUR_ANTHROPIC_KEY",
+    default_headers={
+        "X-Preto-Key": "YOUR_PRETO_KEY"
+    }
+)`}</code>
               </pre>
             </TabsContent>
-            <TabsContent value="go" className="mt-4">
+            <TabsContent value="nvidia-curl" className="mt-4">
               <pre className="bg-muted p-4 rounded-lg text-sm overflow-x-auto">
-                <code>{`config := openai.DefaultConfig("YOUR_OPENAI_KEY")
-config.BaseURL = "${proxyUrl}"
-config.HTTPClient.Transport = &headerTransport{
-    Transport: http.DefaultTransport,
-    Headers: map[string]string{
-        "X-Preto-Key": "YOUR_PRETO_KEY",
-    },
-}
-client := openai.NewClientWithConfig(config)`}</code>
+                <code>{`curl ${proxyUrl.replace('/openai', '/nvidia')}/chat/completions \\
+  -H "Authorization: Bearer YOUR_NVIDIA_KEY" \\
+  -H "X-Preto-Key: YOUR_PRETO_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{"model": "meta/llama-3.1-8b-instruct", "messages": [...]}'`}</code>
               </pre>
             </TabsContent>
           </Tabs>
