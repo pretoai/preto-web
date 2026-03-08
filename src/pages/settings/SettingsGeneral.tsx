@@ -17,9 +17,10 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
-import { AlertTriangle, Trash2, Info, Calendar, Clock } from 'lucide-react';
+import { AlertTriangle, Trash2, Info, Calendar, Clock, Monitor, Sun, Moon } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
+import { useTheme } from '@/contexts/ThemeContext';
 import LoadingSpinner from '@/components/common/LoadingSpinner';
 import ErrorMessage from '@/components/common/ErrorMessage';
 import type { Workspace } from '@/types';
@@ -37,6 +38,7 @@ interface WorkspaceSettings extends Workspace {
 export default function SettingsGeneral() {
   const { toast } = useToast();
   const { workspace: currentWorkspace, profile, refreshProfile } = useAuth();
+  const { theme, setTheme } = useTheme();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const [saving, setSaving] = useState(false);
@@ -434,6 +436,41 @@ export default function SettingsGeneral() {
                 Reports are sent every Monday at 9 AM in your workspace timezone
               </p>
             </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Appearance */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Appearance</CardTitle>
+          <CardDescription>Choose how Preto.ai looks to you.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="flex gap-3">
+            {([
+              { value: 'system', label: 'System', icon: Monitor },
+              { value: 'light', label: 'Light', icon: Sun },
+              { value: 'dark', label: 'Dark', icon: Moon },
+            ] as const).map(({ value, label, icon: Icon }) => (
+              <button
+                key={value}
+                onClick={() => setTheme(value)}
+                className={`flex-1 flex flex-col items-center gap-2 rounded-lg border-2 p-4 text-sm font-medium transition-colors ${
+                  theme === value
+                    ? 'border-primary bg-primary/5 text-primary'
+                    : 'border-border text-muted-foreground hover:border-primary/50 hover:text-foreground'
+                }`}
+              >
+                <Icon className="w-5 h-5" />
+                {label}
+              </button>
+            ))}
+          </div>
+          {theme === 'system' && (
+            <p className="mt-3 text-xs text-muted-foreground">
+              Follows your operating system preference.
+            </p>
           )}
         </CardContent>
       </Card>

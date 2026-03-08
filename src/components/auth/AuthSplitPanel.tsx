@@ -4,7 +4,7 @@ export default function AuthSplitPanel() {
       <div className="max-w-[480px] mx-auto w-full">
         {/* Logo */}
         <div className="mb-12">
-          <h1 className="text-white text-3xl font-bold">Preto.ai</h1>
+          <img src="/images/logo/logo-dark.svg" alt="Preto.ai" className="h-8" />
         </div>
 
         {/* Headline */}

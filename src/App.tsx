@@ -6,6 +6,7 @@ import { Toaster } from 'sonner';
 import routes from './routes';
 
 import { AuthProvider } from '@/contexts/AuthContext';
+import { ThemeProvider } from '@/contexts/ThemeContext';
 import { RouteGuard } from '@/components/common/RouteGuard';
 import { Toaster as RadixToaster } from '@/components/ui/toaster';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
@@ -14,6 +15,7 @@ import { OfflineBanner } from '@/components/OfflineBanner';
 const App: React.FC = () => {
   return (
     <ErrorBoundary>
+      <ThemeProvider>
       <Router>
         <AuthProvider>
           <RouteGuard>
@@ -53,6 +55,7 @@ const App: React.FC = () => {
           </RouteGuard>
         </AuthProvider>
       </Router>
+      </ThemeProvider>
     </ErrorBoundary>
   );
 };

@@ -14,8 +14,9 @@ export default function OnboardingLayout({ step, children, footer }: OnboardingL
       <div className="max-w-[720px] mx-auto px-8 py-12">
         {/* Header Row */}
         <div className="flex items-center justify-between mb-6">
-          <a href="/dashboard" className="text-gray-900 text-xl font-bold hover:text-brand-primary transition-colors">
-            ◆ Preto.ai
+          <a href="/dashboard" className="flex items-center space-x-2 hover:opacity-80 transition-opacity">
+            <img src="/images/logo/logo-icon.svg" alt="" className="w-7 h-7" />
+            <span className="text-gray-900 text-xl font-bold">Preto.ai</span>
           </a>
           <div className="flex items-center space-x-2">
             <span className="text-sm text-gray-500">Step {step} of 3</span>

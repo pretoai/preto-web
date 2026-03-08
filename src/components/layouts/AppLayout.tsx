@@ -115,14 +115,12 @@ function Sidebar() {
   };
 
   return (
-    <div className="flex flex-col h-full bg-white border-r border-gray-200">
+    <div className="flex flex-col h-full bg-sidebar-background border-r border-sidebar-border">
       {/* Logo */}
-      <div className="p-6 border-b border-gray-200">
+      <div className="p-6 border-b border-sidebar-border">
         <Link to="/dashboard" className="flex items-center space-x-2">
-          <div className="w-8 h-8 rounded-lg bg-brand-primary flex items-center justify-center">
-            <span className="text-white font-bold text-lg">P</span>
-          </div>
-          <span className="text-xl font-bold text-gray-900">Preto.ai</span>
+          <img src="/images/logo/logo-icon.svg" alt="" className="w-8 h-8" />
+          <span className="text-xl font-bold text-sidebar-foreground">Preto.ai</span>
         </Link>
       </div>
 
@@ -149,11 +147,11 @@ function Sidebar() {
               to={item.href}
               className={`flex items-center space-x-3 px-3 py-2 rounded-md text-sm transition-colors relative ${
                 isActive
-                  ? 'bg-brand-primary-light text-brand-primary font-medium'
-                  : 'text-gray-600 hover:bg-gray-50'
+                  ? 'bg-sidebar-accent text-sidebar-primary font-medium'
+                  : 'text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground'
               }`}
             >
-              {isActive && <div className="absolute left-0 top-0 bottom-0 w-1 bg-brand-primary rounded-r" />}
+              {isActive && <div className="absolute left-0 top-0 bottom-0 w-1 bg-sidebar-primary rounded-r" />}
               <item.icon className="w-5 h-5" />
               <span className="flex-1">{item.name}</span>
               {badgeCount > 0 && (
@@ -166,8 +164,8 @@ function Sidebar() {
         })}
         
         {/* Divider */}
-        <div className="h-px bg-gray-200 my-2" />
-        
+        <div className="h-px bg-sidebar-border my-2" />
+
         {/* Secondary nav */}
         {navigation.slice(5).map((item) => {
           const activeBase = item.name === 'Settings' ? '/settings' : item.href;
@@ -178,11 +176,11 @@ function Sidebar() {
               to={item.href}
               className={`flex items-center space-x-3 px-3 py-2 rounded-md text-sm transition-colors relative ${
                 isActive
-                  ? 'bg-brand-primary-light text-brand-primary font-medium'
-                  : 'text-gray-600 hover:bg-gray-50'
+                  ? 'bg-sidebar-accent text-sidebar-primary font-medium'
+                  : 'text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground'
               }`}
             >
-              {isActive && <div className="absolute left-0 top-0 bottom-0 w-1 bg-brand-primary rounded-r" />}
+              {isActive && <div className="absolute left-0 top-0 bottom-0 w-1 bg-sidebar-primary rounded-r" />}
               <item.icon className="w-5 h-5" />
               <span>{item.name}</span>
             </Link>
@@ -192,7 +190,7 @@ function Sidebar() {
           href="https://docs.preto.ai"
           target="_blank"
           rel="noopener noreferrer"
-          className="flex items-center space-x-3 px-3 py-2 rounded-md text-sm text-gray-600 hover:bg-gray-50 transition-colors"
+          className="flex items-center space-x-3 px-3 py-2 rounded-md text-sm text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground transition-colors"
         >
           <ExternalLink className="w-5 h-5" />
           <span>Docs</span>
@@ -241,24 +239,24 @@ function Sidebar() {
       </div>
 
       {/* User Section at Bottom */}
-      <div className="p-4 border-t border-gray-200">
+      <div className="p-4 border-t border-sidebar-border">
         <Popover open={userPopoverOpen} onOpenChange={setUserPopoverOpen}>
           <PopoverTrigger asChild>
-            <button className="w-full flex items-center space-x-3 px-3 py-2 rounded-md hover:bg-gray-50 transition-colors">
+            <button className="w-full flex items-center space-x-3 px-3 py-2 rounded-md hover:bg-sidebar-accent transition-colors">
               <Avatar className="w-9 h-9">
-                <AvatarFallback className="bg-brand-primary text-white text-sm font-medium">
+                <AvatarFallback className="bg-sidebar-primary text-sidebar-primary-foreground text-sm font-medium">
                   {getInitials()}
                 </AvatarFallback>
               </Avatar>
               <div className="flex-1 text-left min-w-0">
-                <p className="text-sm font-medium text-gray-900 truncate">
+                <p className="text-sm font-medium text-sidebar-foreground truncate">
                   {getUserName()}
                 </p>
-                <p className="text-xs text-gray-500 truncate">
+                <p className="text-xs text-sidebar-foreground/60 truncate">
                   {profile?.email ? String(profile.email) : ''}
                 </p>
               </div>
-              <ChevronUp className="w-4 h-4 text-gray-400" />
+              <ChevronUp className="w-4 h-4 text-sidebar-foreground/40" />
             </button>
           </PopoverTrigger>
           <PopoverContent className="w-64 p-0" align="end" side="top">
@@ -323,8 +321,8 @@ function Sidebar() {
       </div>
 
       {/* Footer */}
-      <div className="px-4 py-3 border-t border-gray-200 bg-gray-50">
-        <p className="text-xs text-gray-500 text-center">
+      <div className="px-4 py-3 border-t border-sidebar-border">
+        <p className="text-xs text-sidebar-foreground/40 text-center">
           Version 1.0.0
         </p>
       </div>
@@ -334,7 +332,7 @@ function Sidebar() {
 
 export default function AppLayout({ children }: AppLayoutProps) {
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-gray-50">
+    <div className="flex h-screen w-full overflow-hidden bg-background">
       {/* Desktop Sidebar */}
       <aside className="hidden lg:block w-64 shrink-0">
         <Sidebar />
@@ -343,7 +341,7 @@ export default function AppLayout({ children }: AppLayoutProps) {
       {/* Main Content */}
       <div className="flex-1 flex flex-col overflow-hidden">
         {/* Mobile Header - Only for mobile menu trigger */}
-        <header className="h-16 border-b border-gray-200 bg-white flex items-center px-4 shrink-0 lg:hidden">
+        <header className="h-16 border-b border-border bg-background flex items-center px-4 shrink-0 lg:hidden">
           <Sheet>
             <SheetTrigger asChild>
               <Button variant="ghost" size="icon">
@@ -355,18 +353,18 @@ export default function AppLayout({ children }: AppLayoutProps) {
             </SheetContent>
           </Sheet>
           <div className="flex-1 flex justify-center">
-            <span className="text-lg font-bold text-gray-900">Preto.ai</span>
+            <span className="text-lg font-bold text-foreground">Preto.ai</span>
           </div>
           <NotificationBell />
         </header>
 
         {/* Desktop Header with Notification Bell */}
-        <header className="h-16 border-b border-gray-200 bg-white flex items-center justify-end px-6 shrink-0 hidden lg:flex">
+        <header className="h-16 border-b border-border bg-background flex items-center justify-end px-6 shrink-0 hidden lg:flex">
           <NotificationBell />
         </header>
 
         {/* Page Content */}
-        <main className="flex-1 overflow-auto bg-gray-50">
+        <main className="flex-1 overflow-auto bg-background">
           {children}
         </main>
       </div>
