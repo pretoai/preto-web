@@ -20,43 +20,39 @@ import RequestDetailSlideOver from '@/components/RequestDetailSlideOver';
 
 type DateRangePreset = 'today' | '7d' | 'month' | '30d' | 'last-month';
 
+function toLocalDateStr(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
 function getDateRangeParams(range: DateRangePreset): { start: string; end: string } {
   const now = new Date();
-  const endOfDay = new Date(now);
-  endOfDay.setHours(23, 59, 59, 999);
 
   switch (range) {
-    case 'today': {
-      const start = new Date(now);
-      start.setHours(0, 0, 0, 0);
-      return { start: start.toISOString(), end: endOfDay.toISOString() };
-    }
+    case 'today':
+      return { start: toLocalDateStr(now), end: toLocalDateStr(now) };
     case '7d': {
       const start = new Date(now);
       start.setDate(start.getDate() - 6);
-      start.setHours(0, 0, 0, 0);
-      return { start: start.toISOString(), end: endOfDay.toISOString() };
+      return { start: toLocalDateStr(start), end: toLocalDateStr(now) };
     }
     case 'month': {
       const start = new Date(now.getFullYear(), now.getMonth(), 1);
-      return { start: start.toISOString(), end: endOfDay.toISOString() };
+      return { start: toLocalDateStr(start), end: toLocalDateStr(now) };
     }
     case '30d': {
       const start = new Date(now);
       start.setDate(start.getDate() - 29);
-      start.setHours(0, 0, 0, 0);
-      return { start: start.toISOString(), end: endOfDay.toISOString() };
+      return { start: toLocalDateStr(start), end: toLocalDateStr(now) };
     }
     case 'last-month': {
       const start = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-      const end = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59, 999);
-      return { start: start.toISOString(), end: end.toISOString() };
+      const end = new Date(now.getFullYear(), now.getMonth(), 0);
+      return { start: toLocalDateStr(start), end: toLocalDateStr(end) };
     }
   }
-}
-
-function toDateStr(iso: string) {
-  return iso.slice(0, 10); // YYYY-MM-DD
 }
 
 export default function Dashboard() {
@@ -84,7 +80,7 @@ export default function Dashboard() {
   const handleDateRangeChange = useCallback((range: DateRangePreset) => {
     setDateRange(range);
     const { start, end } = getDateRangeParams(range);
-    setSearchParams({ range, from: toDateStr(start), to: toDateStr(end) }, { replace: true });
+    setSearchParams({ range, from: start, to: end }, { replace: true });
   }, [setSearchParams]);
 
   // Fetch KPI data with model filter and date range
