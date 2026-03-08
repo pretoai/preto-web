@@ -19,7 +19,7 @@ import LoadingSpinner from '@/components/common/LoadingSpinner';
 import ErrorMessage from '@/components/common/ErrorMessage';
 import { getBillingInfo, createCheckoutSession, downgradePlan, getCustomerPortal, getInvoices } from '@/services/api';
 
-type PlanTier = 'free' | 'pro' | 'business';
+type PlanTier = 'free' | 'pro' | 'business' | 'scale';
 
 interface BillingInfo {
   current_plan: PlanTier;
@@ -95,6 +95,25 @@ const PLAN_FEATURES = {
       'SSO support',
       'CSV export',
       'Dedicated support',
+    ],
+  },
+  scale: {
+    name: 'Scale',
+    price: 999,
+    requests: '10M',
+    seats: 'Unlimited',
+    retention: '2 years',
+    features: [
+      '10,000,000 requests/month',
+      'Unlimited team members',
+      '2-year data retention',
+      'SSO/SAML',
+      'All webhook types',
+      'Auto-routing',
+      'Hard budget enforcement',
+      'Chargeback reports (CSV + PDF)',
+      'Priority email + Slack support (<4h)',
+      '1-hour onboarding call',
     ],
   },
 };
@@ -336,9 +355,13 @@ export default function SettingsBilling() {
               </div>
             </div>
 
-            {billingInfo.current_plan !== 'business' && (
+            {billingInfo.current_plan !== 'scale' && (
               <Button
-                onClick={() => handleUpgrade(billingInfo.current_plan === 'free' ? 'pro' : 'business')}
+                onClick={() => {
+                  if (billingInfo.current_plan === 'free') handleUpgrade('pro');
+                  else if (billingInfo.current_plan === 'pro') handleUpgrade('business');
+                  else handleUpgrade('scale');
+                }}
                 disabled={!isOwner || isProcessing}
               >
                 Upgrade Plan
@@ -381,7 +404,10 @@ export default function SettingsBilling() {
                     className="w-full"
                     variant={plan === 'free' ? 'outline' : 'default'}
                     onClick={() => {
-                      if (plan === 'free' || (plan === 'pro' && billingInfo.current_plan === 'business')) {
+                      const planOrder: PlanTier[] = ['free', 'pro', 'business', 'scale'];
+                      const currentIdx = planOrder.indexOf(billingInfo.current_plan);
+                      const targetIdx = planOrder.indexOf(plan);
+                      if (targetIdx < currentIdx) {
                         handleDowngradeClick(plan);
                       } else {
                         handleUpgrade(plan);
@@ -389,9 +415,14 @@ export default function SettingsBilling() {
                     }}
                     disabled={!isOwner || isProcessing}
                   >
-                    {plan === 'free' || (plan === 'pro' && billingInfo.current_plan === 'business')
-                      ? `Downgrade to ${planInfo.name}`
-                      : `Upgrade to ${planInfo.name}`}
+                    {(() => {
+                      const planOrder: PlanTier[] = ['free', 'pro', 'business', 'scale'];
+                      const currentIdx = planOrder.indexOf(billingInfo.current_plan);
+                      const targetIdx = planOrder.indexOf(plan);
+                      return targetIdx < currentIdx
+                        ? `Downgrade to ${planInfo.name}`
+                        : `Upgrade to ${planInfo.name}`;
+                    })()}
                   </Button>
                 )}
               </CardContent>
@@ -399,6 +430,59 @@ export default function SettingsBilling() {
           );
         })}
       </div>
+
+      {/* Scale Tier Card */}
+      {(() => {
+        const scaleInfo = PLAN_FEATURES['scale'];
+        const isCurrent = billingInfo.current_plan === 'scale';
+        return (
+          <Card className={`border-violet-500/40 bg-gradient-to-br from-violet-950/20 to-gray-900 ${isCurrent ? 'ring-2 ring-violet-500' : ''}`}>
+            <CardHeader>
+              <div className="flex items-center justify-between mb-2">
+                <div className="flex items-center gap-2">
+                  <CardTitle>{scaleInfo.name}</CardTitle>
+                  <Badge className="bg-violet-600 text-white border-0 text-xs">Enterprise</Badge>
+                </div>
+                {isCurrent && <Badge>Current</Badge>}
+              </div>
+              <div className="mb-1">
+                <span className="text-4xl font-bold">${scaleInfo.price}</span>
+                <span className="text-muted-foreground">/month</span>
+              </div>
+              <p className="text-sm text-muted-foreground">
+                {scaleInfo.requests} requests &bull; {scaleInfo.seats} seats &bull; {scaleInfo.retention} retention
+              </p>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2">
+                {scaleInfo.features.map((feature, index) => (
+                  <div key={index} className="flex items-start space-x-2">
+                    <Check className="w-4 h-4 text-violet-400 mt-0.5 flex-shrink-0" />
+                    <span className="text-sm">{feature}</span>
+                  </div>
+                ))}
+              </div>
+
+              {!isCurrent && (
+                <div className="pt-2">
+                  <Button
+                    className="w-full sm:w-auto bg-violet-600 hover:bg-violet-700 text-white border-0"
+                    onClick={() => {
+                      window.open('mailto:sales@preto.ai?subject=Scale%20Plan%20Inquiry', '_blank');
+                    }}
+                    disabled={!isOwner || isProcessing}
+                  >
+                    Contact Sales
+                  </Button>
+                  <p className="text-xs text-muted-foreground mt-2">
+                    Reach out to discuss volume pricing, custom contracts, and onboarding.
+                  </p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        );
+      })()}
 
       {/* Payment Method */}
       {billingInfo.current_plan !== 'free' && (
@@ -512,6 +596,22 @@ export default function SettingsBilling() {
                   <li>Reduce retention from 365 days to 90 days</li>
                   <li>Limit to 5 team members</li>
                   <li>Disable Webhook alerts and SSO</li>
+                </>
+              )}
+              {selectedPlan === 'business' && billingInfo.current_plan === 'scale' && (
+                <>
+                  <li>Reduce retention from 2 years to 365 days</li>
+                  <li>Reduce request limit from 10M to 1M/month</li>
+                  <li>Disable auto-routing and hard budget enforcement</li>
+                  <li>Disable chargeback reports (CSV + PDF)</li>
+                </>
+              )}
+              {selectedPlan === 'pro' && billingInfo.current_plan === 'scale' && (
+                <>
+                  <li>Reduce retention from 2 years to 90 days</li>
+                  <li>Reduce request limit from 10M to 100K/month</li>
+                  <li>Limit to 5 team members</li>
+                  <li>Disable SSO/SAML, auto-routing, and hard budget enforcement</li>
                 </>
               )}
             </ul>

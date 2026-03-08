@@ -728,3 +728,27 @@ export async function getCustomerPortal(): Promise<{ portal_url: string }> {
 export async function getInvoices(): Promise<any[]> {
   return http.get('/billing/invoices');
 }
+
+// ============================================================================
+// SAVINGS (Phase 1)
+// ============================================================================
+
+export interface DashboardSavings {
+  total_usd: number;
+  this_month_usd: number;
+  routing_usd: number;
+  caching_usd: number;
+  recommendation_usd: number;
+  last_updated: string | null;
+}
+
+export async function getDashboardSavings(): Promise<DashboardSavings> {
+  return http.get<DashboardSavings>('/dashboard/savings').catch(() => ({
+    total_usd: 0,
+    this_month_usd: 0,
+    routing_usd: 0,
+    caching_usd: 0,
+    recommendation_usd: 0,
+    last_updated: null,
+  }));
+}

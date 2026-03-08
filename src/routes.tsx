@@ -141,6 +141,18 @@ const routes: RouteConfig[] = [
     visible: false,
   },
   {
+    name: 'Settings - Budget',
+    path: '/settings/budget',
+    element: <Settings />,
+    visible: false,
+  },
+  {
+    name: 'Settings - Routing',
+    path: '/settings/routing',
+    element: <Settings />,
+    visible: false,
+  },
+  {
     name: 'Privacy Policy',
     path: '/policy',
     element: <PrivacyPolicy />,
