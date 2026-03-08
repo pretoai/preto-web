@@ -319,11 +319,51 @@ export const getDailySpend = getUsageByDay;
 // RECOMMENDATION OPERATIONS
 // ============================================================================
 
-export async function getRecommendations(status?: string): Promise<Recommendation[]> {
-  const recs = await http.get<any[]>('/recommendations', {
-    params: status ? { status } : undefined,
+const EVIDENCE_LABELS: Record<string, string> = {
+  total_cacheable_requests: 'Cacheable Requests',
+  unique_repeated_prompts: 'Unique Repeated Prompts',
+  estimated_cache_hit_rate: 'Estimated Cache Hit Rate (%)',
+  total_cacheable_cost_cents: 'Cacheable Cost',
+  batchable_requests: 'Batchable Requests',
+  batchable_time_windows: 'High-Traffic Time Windows',
+  avg_requests_per_window: 'Avg Requests per Window',
+  total_batchable_cost_cents: 'Batchable Cost',
+  request_count: 'Request Count',
+  avg_tokens_used: 'Avg Tokens Used',
+  max_tokens_available: 'Max Tokens Available',
+  utilization_percentage: 'Context Utilization (%)',
+  avg_completion_tokens: 'Avg Completion Tokens',
+  verbose_request_count: 'Verbose Request Count',
+  avg_prompt_tokens: 'Avg Prompt Tokens',
+  avg_completion_tokens_ratio: 'Avg Completion Tokens',
+  prompt_to_completion_ratio: 'Prompt:Completion Ratio',
+  total_prompt_cost_cents: 'Total Prompt Cost',
+};
+
+function evidenceToRows(evidence: Record<string, any>): Array<{ metric: string; current: string; optimized: string }> {
+  return Object.entries(evidence).map(([key, value]) => {
+    const label = EVIDENCE_LABELS[key] || key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+    let current: string;
+    if (key.endsWith('_cents')) {
+      current = `$${((value as number) / 100).toFixed(4)}`;
+    } else if (typeof value === 'number') {
+      current = value.toLocaleString();
+    } else {
+      current = String(value);
+    }
+    return { metric: label, current, optimized: '—' };
   });
-  return recs.map((rec: any) => ({
+}
+
+function mapRec(rec: any): Recommendation {
+  const evidence = rec.evidence || {};
+  const affected_requests =
+    evidence.request_count ??
+    evidence.verbose_request_count ??
+    evidence.total_cacheable_requests ??
+    evidence.batchable_requests ??
+    0;
+  return {
     id: rec.id,
     workspace_id: '',
     type: rec.type,
@@ -331,14 +371,26 @@ export async function getRecommendations(status?: string): Promise<Recommendatio
     title: rec.title,
     description: rec.description,
     monthly_savings: (rec.estimated_savings_cents_monthly || 0) / 100,
-    evidence: rec.evidence,
+    affected_requests,
+    effort: rec.implementation_difficulty || 'medium',
+    risk_level: 'low',
     status: rec.status,
     created_at: rec.created_at,
-  }));
+    implementation_guide: rec.implementation_guide,
+    evidence: evidenceToRows(evidence),
+  } as any;
+}
+
+export async function getRecommendations(status?: string): Promise<Recommendation[]> {
+  const recs = await http.get<any[]>('/recommendations', {
+    params: status ? { status } : undefined,
+  });
+  return recs.map(mapRec);
 }
 
 export async function getRecommendation(id: string): Promise<Recommendation> {
-  return http.get<Recommendation>(`/recommendations/${id}`);
+  const rec: any = await http.get(`/recommendations/${id}`);
+  return mapRec(rec);
 }
 
 export async function updateRecommendationStatus(
@@ -353,16 +405,25 @@ export async function updateRecommendationStatus(
 }
 
 export async function generateRecommendations(): Promise<{ message: string; count: number }> {
-  return http.post<{ message: string; count: number }>('/recommendations/generate', { lookback_days: 30 });
+  const res = await http.post<{ recommendations_created: number; recommendation_ids: number[] }>(
+    '/recommendations/generate',
+    { lookback_days: 30 }
+  );
+  return { message: 'ok', count: res.recommendations_created };
 }
 
 export async function getRecommendationsSummary(): Promise<{
   active_count: number;
   total_savings: number;
 }> {
-  return http.get<{ active_count: number; total_savings: number }>(
-    '/recommendations/summary'
-  );
+  const res = await http.get<{
+    active_recommendations: number;
+    total_estimated_savings_cents_monthly: number;
+  }>('/recommendations/summary');
+  return {
+    active_count: res.active_recommendations,
+    total_savings: (res.total_estimated_savings_cents_monthly || 0) / 100,
+  };
 }
 
 // ============================================================================

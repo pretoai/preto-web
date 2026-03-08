@@ -356,8 +356,14 @@ export default function Dashboard() {
                           <p className="text-sm text-gray-600">{rec.description}</p>
                         </div>
                         <div className="text-right ml-4">
-                          <p className="text-lg font-bold text-success">{formatCurrency(rec.monthly_savings)}</p>
-                          <p className="text-xs text-gray-500">per month</p>
+                          {rec.monthly_savings > 0 ? (
+                            <>
+                              <p className="text-lg font-bold text-success">{formatCurrency(rec.monthly_savings)}</p>
+                              <p className="text-xs text-gray-500">per month</p>
+                            </>
+                          ) : (
+                            <p className="text-xs text-gray-400 italic">Cost data N/A</p>
+                          )}
                         </div>
                       </div>
                     </div>

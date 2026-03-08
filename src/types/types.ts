@@ -92,6 +92,7 @@ export interface Recommendation {
   dismissed_reason?: string;
   remind_at?: string;
   created_at: string;
+  implementation_guide?: string;
 }
 
 export type AlertType = 
