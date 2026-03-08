@@ -112,6 +112,10 @@ export const getKPIData = USE_MOCK
   ? MockDataService.getKPIData.bind(MockDataService)
   : RealAPI.getKPIData;
 
+export const getDashboardSavings = USE_MOCK
+  ? async () => ({ total_usd: 0, this_month_usd: 0, routing_usd: 0, caching_usd: 0, recommendation_usd: 0, last_updated: null })
+  : RealAPI.getDashboardSavings;
+
 // ============================================================================
 // USAGE BREAKDOWN OPERATIONS
 // ============================================================================

@@ -6,11 +6,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { TrendingUp, TrendingDown, DollarSign, Activity, Zap, Lightbulb, Clock, Tag, Wrench, X, AlertTriangle } from 'lucide-react';
+import { TrendingUp, TrendingDown, DollarSign, Activity, Zap, Lightbulb, Clock, Tag, Wrench, X, AlertTriangle, PiggyBank } from 'lucide-react';
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis, Cell, Pie, PieChart, Bar, BarChart } from 'recharts';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
 import { useDashboard } from '@/hooks/useDashboard';
-import { getUsageByModel, getUsageByFeature, getRecommendations, getRequests, generateRecommendations, getBillingInfo } from '@/services/api';
+import { getUsageByModel, getUsageByFeature, getRecommendations, getRequests, generateRecommendations, getBillingInfo, getDashboardSavings } from '@/services/api';
 import { DashboardKPISkeleton, ChartSkeleton } from '@/components/common/SkeletonLoader';
 import ErrorMessage from '@/components/common/ErrorMessage';
 import FilterBanner from '@/components/dashboard/FilterBanner';
@@ -70,6 +70,7 @@ export default function Dashboard() {
   const [dailySpend, setDailySpend] = useState<any[]>([]);
   const [generatingRecs, setGeneratingRecs] = useState(false);
   const [billingInfo, setBillingInfo] = useState<{ usage: number; limit: number; plan: string } | null>(null);
+  const [savings, setSavings] = useState<{ total_usd: number; this_month_usd: number; routing_usd: number; caching_usd: number; recommendation_usd: number } | null>(null);
 
   const { onboardingComplete } = useAuth();
   const navigate = useNavigate();
@@ -97,6 +98,11 @@ export default function Dashboard() {
       limit: info.limit,
       plan: info.plan,
     })).catch(() => {});
+  }, []);
+
+  // Fetch savings summary for hero card
+  useEffect(() => {
+    getDashboardSavings().then((data) => setSavings(data)).catch(() => {});
   }, []);
 
   // Fetch additional dashboard data
@@ -235,6 +241,47 @@ export default function Dashboard() {
             </SelectContent>
           </Select>
         </div>
+
+        {/* Money Saved Hero Card */}
+        <Card className="border-green-200 bg-green-50">
+          <CardContent className="pt-6">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="p-2 bg-green-100 rounded-lg">
+                  <PiggyBank className="w-6 h-6 text-green-600" />
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-green-700">Money Saved</p>
+                  {savings && savings.total_usd > 0 ? (
+                    <p className="text-3xl font-bold text-green-800">{formatCurrency(savings.total_usd)}</p>
+                  ) : (
+                    <p className="text-sm text-green-600 mt-1">Implement a recommendation to start tracking savings</p>
+                  )}
+                </div>
+              </div>
+              {savings && savings.total_usd > 0 && (
+                <div className="text-right text-sm text-green-700 space-y-1">
+                  <div className="flex gap-4">
+                    <span className="text-gray-500">This month:</span>
+                    <span className="font-semibold">{formatCurrency(savings.this_month_usd)}</span>
+                  </div>
+                  <div className="flex gap-4">
+                    <span className="text-gray-500">Routing:</span>
+                    <span>{formatCurrency(savings.routing_usd)}</span>
+                  </div>
+                  <div className="flex gap-4">
+                    <span className="text-gray-500">Caching:</span>
+                    <span>{formatCurrency(savings.caching_usd)}</span>
+                  </div>
+                  <div className="flex gap-4">
+                    <span className="text-gray-500">Recommendations:</span>
+                    <span>{formatCurrency(savings.recommendation_usd)}</span>
+                  </div>
+                </div>
+              )}
+            </div>
+          </CardContent>
+        </Card>
 
         {/* KPI Cards */}
         {loading && <DashboardKPISkeleton />}

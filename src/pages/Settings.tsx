@@ -7,6 +7,8 @@ import SettingsApiKeys from './settings/SettingsApiKeys';
 import SettingsTeam from './settings/SettingsTeam';
 import SettingsBilling from './settings/SettingsBilling';
 import SettingsPrivacy from './settings/SettingsPrivacy';
+import SettingsBudget from './settings/SettingsBudget';
+import SettingsRouting from './settings/SettingsRouting';
 
 export default function Settings() {
   const navigate = useNavigate();
@@ -33,6 +35,8 @@ export default function Settings() {
               <TabsTrigger value="team" className="data-[state=active]:bg-white whitespace-nowrap">Team</TabsTrigger>
               <TabsTrigger value="billing" className="data-[state=active]:bg-white whitespace-nowrap">Billing</TabsTrigger>
               <TabsTrigger value="privacy" className="data-[state=active]:bg-white whitespace-nowrap">Privacy</TabsTrigger>
+              <TabsTrigger value="budget" className="data-[state=active]:bg-white whitespace-nowrap">Budget</TabsTrigger>
+              <TabsTrigger value="routing" className="data-[state=active]:bg-white whitespace-nowrap">Auto-Routing</TabsTrigger>
             </TabsList>
           </div>
 
@@ -54,6 +58,14 @@ export default function Settings() {
 
           <TabsContent value="privacy">
             <SettingsPrivacy />
+          </TabsContent>
+
+          <TabsContent value="budget">
+            <SettingsBudget />
+          </TabsContent>
+
+          <TabsContent value="routing">
+            <SettingsRouting />
           </TabsContent>
         </Tabs>
       </div>
