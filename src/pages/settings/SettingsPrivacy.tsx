@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react';
+import { usePostHog } from 'posthog-js/react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Events } from '@/lib/analytics/events';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
@@ -27,6 +29,7 @@ const EXPORT_COOLDOWN_MS = 60 * 60 * 1000; // 60 minutes
 export default function SettingsPrivacy() {
   const { toast } = useToast();
   const { profile } = useAuth();
+  const ph = usePostHog();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
 
@@ -102,6 +105,7 @@ export default function SettingsPrivacy() {
 
       setInitialLogPrompts(logPrompts);
       setInitialLogCompletions(logCompletions);
+      ph?.capture(Events.PRIVACY_SETTINGS_UPDATED, { log_prompts: logPrompts, log_completions: logCompletions });
 
       toast({
         title: 'Settings saved',
@@ -132,6 +136,7 @@ export default function SettingsPrivacy() {
     setExporting(true);
     try {
       await requestDataExport();
+      ph?.capture(Events.DATA_EXPORT_REQUESTED);
 
       const now = Date.now();
       setLastExportTime(now);

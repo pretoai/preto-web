@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react';
+import { usePostHog } from 'posthog-js/react';
 import AppLayout from '@/components/layouts/AppLayout';
+import { Events } from '@/lib/analytics/events';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -60,6 +62,7 @@ const CHANNEL_TIERS = {
 export default function Alerts() {
   const { toast } = useToast();
   const { profile } = useAuth();
+  const ph = usePostHog();
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [history, setHistory] = useState<AlertHistory[]>([]);
   const [loading, setLoading] = useState(true);
@@ -154,6 +157,7 @@ export default function Alerts() {
         notification_channels: formData.notification_channels,
       });
 
+      ph?.capture(Events.ALERT_CREATED, { alert_type: formData.type, channels: formData.notification_channels.map(c => c.type) });
       await fetchAlerts();
       setShowCreateDialog(false);
       resetForm();
@@ -183,6 +187,7 @@ export default function Alerts() {
         notification_channels: formData.notification_channels,
       });
 
+      ph?.capture(Events.ALERT_UPDATED, { alert_id: editingAlert.id });
       await fetchAlerts();
       setShowCreateDialog(false);
       setEditingAlert(null);
@@ -206,6 +211,7 @@ export default function Alerts() {
 
     try {
       await deleteAlert(deletingAlert.id);
+      ph?.capture(Events.ALERT_DELETED, { alert_id: deletingAlert.id });
       await fetchAlerts();
       setShowDeleteDialog(false);
       setDeletingAlert(null);
@@ -245,6 +251,7 @@ export default function Alerts() {
   const handleAcknowledge = async (eventId: string) => {
     try {
       await acknowledgeAlert(eventId);
+      ph?.capture(Events.ALERT_ACKNOWLEDGED, { event_id: eventId });
       await fetchHistory();
 
       toast({

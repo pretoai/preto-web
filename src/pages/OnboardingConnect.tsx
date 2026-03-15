@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { usePostHog } from 'posthog-js/react';
 import { Button } from '@/components/ui/button';
+import { Events } from '@/lib/analytics/events';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ChevronDown, ChevronRight, Copy, Check, Loader2 } from 'lucide-react';
 import { toast } from '@/lib/toast';
@@ -36,6 +38,7 @@ const BASE_PROXY_URL = API_CONFIG.proxyURL.replace(/\/openai$/, '');
 
 export default function OnboardingConnect() {
   const navigate = useNavigate();
+  const ph = usePostHog();
   const [selectedProvider, setSelectedProvider] = useState<Provider>('openai');
   const [showKeyOptions, setShowKeyOptions] = useState(false);
   const [copiedUrl, setCopiedUrl] = useState(false);
@@ -47,6 +50,10 @@ export default function OnboardingConnect() {
 
   const provider = PROVIDERS.find(p => p.id === selectedProvider)!;
   const proxyUrl = `${BASE_PROXY_URL}/${selectedProvider}`;
+
+  useEffect(() => {
+    ph?.capture(Events.ONBOARDING_CONNECT_VIEWED);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Fetch or create real Preto API key from backend
   useEffect(() => {
@@ -74,6 +81,7 @@ export default function OnboardingConnect() {
         if (newKey && newKey.api_key) {
           setPretoApiKey(newKey.api_key);
           sessionStorage.setItem('onboarding_api_key', newKey.api_key);
+          ph?.capture(Events.API_KEY_GENERATED, { context: 'onboarding' });
           toast.success('Preto API key created!');
         } else {
           console.error('Invalid key response:', newKey);
@@ -217,6 +225,7 @@ const response = await client.chat.completions.create({
     try {
       await navigator.clipboard.writeText(proxyUrl);
       setCopiedUrl(true);
+      ph?.capture(Events.PROXY_URL_COPIED, { provider: selectedProvider });
       toast.success('Copied to clipboard!');
       setTimeout(() => setCopiedUrl(false), 2000);
     } catch (err) {

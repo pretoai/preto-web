@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react';
+import { usePostHog } from 'posthog-js/react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Events } from '@/lib/analytics/events';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -38,6 +40,7 @@ interface WorkspaceSettings extends Workspace {
 export default function SettingsGeneral() {
   const { toast } = useToast();
   const { workspace: currentWorkspace, profile, refreshProfile } = useAuth();
+  const ph = usePostHog();
   const { theme, setTheme } = useTheme();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<Error | null>(null);
@@ -94,6 +97,7 @@ export default function SettingsGeneral() {
 
       setOriginalWorkspace(workspace);
       await refreshProfile();
+      ph?.capture(Events.WORKSPACE_SETTINGS_UPDATED);
 
       toast({
         title: 'Settings saved',

@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { usePostHog } from 'posthog-js/react';
 import { motion } from 'framer-motion';
+import { Events } from '@/lib/analytics/events';
 import { Button } from '@/components/ui/button';
 import OnboardingLayout from '@/components/auth/OnboardingLayout';
 import CodeBlock from '@/components/auth/CodeBlock';
@@ -13,6 +15,7 @@ type VerificationState = 'waiting' | 'received' | 'timeout';
 
 export default function OnboardingVerify() {
   const navigate = useNavigate();
+  const ph = usePostHog();
   const [state, setState] = useState<VerificationState>('waiting');
   const [elapsedTime, setElapsedTime] = useState(0);
   const [copiedKey, setCopiedKey] = useState(false);
@@ -22,6 +25,10 @@ export default function OnboardingVerify() {
     cost: 0.037,
     latency: 2340,
   });
+
+  useEffect(() => {
+    ph?.capture(Events.ONBOARDING_VERIFY_VIEWED);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Poll for first request every 5 seconds
   useEffect(() => {
@@ -43,6 +50,7 @@ export default function OnboardingVerify() {
         const response = await checkFirstRequest();
 
         if (response.has_request && response.details) {
+          ph?.capture(Events.FIRST_REQUEST_VERIFIED, { model: response.details.model });
           setState('received');
           setRequestDetails({
             model: response.details.model,

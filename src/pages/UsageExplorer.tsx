@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { usePostHog } from 'posthog-js/react';
+import { Events } from '@/lib/analytics/events';
 import AppLayout from '@/components/layouts/AppLayout';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -30,6 +32,7 @@ export default function UsageExplorer() {
   const [isExporting, setIsExporting] = useState(false);
   const [showExportWarning, setShowExportWarning] = useState(false);
   const { toast } = useToast();
+  const ph = usePostHog();
 
   // Calculate date range
   const getDateRange = () => {
@@ -66,7 +69,8 @@ export default function UsageExplorer() {
   // Update URL when tab changes
   useEffect(() => {
     setSearchParams({ view: activeTab });
-  }, [activeTab, setSearchParams]);
+    ph?.capture(Events.USAGE_TAB_CHANGED, { tab: activeTab });
+  }, [activeTab, setSearchParams, ph]);
 
   // Handle feature filter from URL
   useEffect(() => {
@@ -90,6 +94,7 @@ export default function UsageExplorer() {
   };
 
   const handleExportCSV = async () => {
+    ph?.capture(Events.USAGE_CSV_EXPORTED, { tab: activeTab, date_range: dateRange });
     try {
       setIsExporting(true);
 
@@ -314,7 +319,7 @@ export default function UsageExplorer() {
             <p className="text-muted-foreground mt-1">Analyze your AI API usage across dimensions</p>
           </div>
           <div className="flex items-center space-x-2">
-            <Select value={dateRange} onValueChange={(v) => setDateRange(v as typeof dateRange)}>
+            <Select value={dateRange} onValueChange={(v) => { setDateRange(v as typeof dateRange); ph?.capture(Events.USAGE_DATE_RANGE_CHANGED, { date_range: v }); }}>
               <SelectTrigger className="w-[180px]">
                 <SelectValue />
               </SelectTrigger>

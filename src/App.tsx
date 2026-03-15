@@ -1,7 +1,9 @@
-import React from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import React, { useEffect } from 'react';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { usePostHog } from 'posthog-js/react';
 import IntersectObserver from '@/components/common/IntersectObserver';
 import { Toaster } from 'sonner';
+import { Events } from '@/lib/analytics/events';
 
 import routes from './routes';
 
@@ -12,11 +14,24 @@ import { Toaster as RadixToaster } from '@/components/ui/toaster';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { OfflineBanner } from '@/components/OfflineBanner';
 
+function PageViewTracker() {
+  const location = useLocation();
+  const ph = usePostHog();
+  useEffect(() => {
+    ph?.capture(Events.PAGE_VIEWED, {
+      path: location.pathname,
+      search: location.search,
+    });
+  }, [location, ph]);
+  return null;
+}
+
 const App: React.FC = () => {
   return (
     <ErrorBoundary>
       <ThemeProvider>
       <Router>
+        <PageViewTracker />
         <AuthProvider>
           <RouteGuard>
             <IntersectObserver />

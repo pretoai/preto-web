@@ -1,5 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { usePostHog } from 'posthog-js/react';
+import { Events } from '@/lib/analytics/events';
 import { useAuth } from '@/contexts/AuthContext';
 import AppLayout from '@/components/layouts/AppLayout';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -74,15 +76,17 @@ export default function Dashboard() {
 
   const { onboardingComplete } = useAuth();
   const navigate = useNavigate();
+  const ph = usePostHog();
 
   const { start: startDate, end: endDate } = getDateRangeParams(dateRange);
 
   // Sync date range to URL
   const handleDateRangeChange = useCallback((range: DateRangePreset) => {
     setDateRange(range);
+    ph?.capture(Events.DASHBOARD_DATE_RANGE_CHANGED, { date_range: range });
     const { start, end } = getDateRangeParams(range);
     setSearchParams({ range, from: start, to: end }, { replace: true });
-  }, [setSearchParams]);
+  }, [setSearchParams, ph]);
 
   // Fetch KPI data with model filter and date range
   const { data: kpiData, loading, error, refetch } = useDashboard({
@@ -134,6 +138,7 @@ export default function Dashboard() {
 
   // Interactive click handlers
   const handleModelClick = (modelName: string) => {
+    ph?.capture(Events.DASHBOARD_MODEL_FILTER_CHANGED, { model: modelName });
     setModelFilter(modelName);
     refetch();
   };
@@ -147,11 +152,13 @@ export default function Dashboard() {
   };
 
   const handleRequestClick = (requestId: string) => {
+    ph?.capture(Events.DASHBOARD_REQUEST_DETAIL_OPENED, { request_id: requestId });
     setSelectedRequestId(requestId);
     setShowSlideOver(true);
   };
 
   const handleGenerateRecommendations = async () => {
+    ph?.capture(Events.DASHBOARD_GENERATE_RECOMMENDATIONS_CLICKED);
     setGeneratingRecs(true);
     try {
       await generateRecommendations();

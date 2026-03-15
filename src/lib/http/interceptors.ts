@@ -7,6 +7,8 @@ import type {
 } from 'axios';
 import { API_CONFIG } from '@/config/api';
 import { handleApiError } from '@/lib/errors';
+import { posthog } from '@/lib/analytics/posthog';
+import { Events } from '@/lib/analytics/events';
 
 // Storage keys for auth tokens
 const STORAGE_KEYS = {
@@ -92,6 +94,16 @@ export async function errorInterceptor(error: AxiosError): Promise<never> {
       url: error.config?.url,
       message: error.message,
       data: error.response?.data,
+    });
+  }
+
+  // Capture non-401 errors to PostHog
+  if (error.response?.status !== 401) {
+    posthog.capture(Events.API_ERROR, {
+      endpoint: error.config?.url,
+      method: error.config?.method,
+      status: error.response?.status,
+      error_message: error.message,
     });
   }
 

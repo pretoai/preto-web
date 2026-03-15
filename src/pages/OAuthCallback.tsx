@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { usePostHog } from 'posthog-js/react';
 import { useAuth } from '@/contexts/AuthContext';
 import type { OAuthProvider } from '@/services/auth';
+import { Events } from '@/lib/analytics/events';
 
 export default function OAuthCallback() {
   const [searchParams] = useSearchParams();
@@ -9,6 +11,7 @@ export default function OAuthCallback() {
   const { handleOAuthCallback } = useAuth();
   const [error, setError] = useState<string | null>(null);
   const processed = useRef(false);
+  const ph = usePostHog();
 
   useEffect(() => {
     if (processed.current) return;
@@ -28,6 +31,7 @@ export default function OAuthCallback() {
         } else {
           setError('OAuth authentication failed');
         }
+        ph?.capture(Events.OAUTH_FAILED, { provider, error_message: errorParam });
         setTimeout(() => navigate('/login'), 3000);
         return;
       }
@@ -41,9 +45,11 @@ export default function OAuthCallback() {
       const result = await handleOAuthCallback(provider, code, state, errorParam || undefined);
 
       if (result.error) {
+        ph?.capture(Events.OAUTH_FAILED, { provider, error_message: result.error.message });
         setError(result.error.message);
         setTimeout(() => navigate('/login'), 3000);
       } else {
+        ph?.capture(Events.OAUTH_COMPLETED, { provider });
         // Success - check onboarding status
         const onboardingStatus = localStorage.getItem('onboarding_complete');
         const isOnboardingComplete = onboardingStatus === 'true';

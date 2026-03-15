@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { usePostHog } from 'posthog-js/react';
+import { Events } from '@/lib/analytics/events';
 import AppLayout from '@/components/layouts/AppLayout';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -40,6 +42,7 @@ export default function RecommendationDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { toast } = useToast();
+  const ph = usePostHog();
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
@@ -63,6 +66,7 @@ export default function RecommendationDetail() {
       setError(null);
       const data = await getRecommendation(id);
       setRecommendation(data as RecommendationDetail);
+      ph?.capture(Events.RECOMMENDATION_VIEWED, { recommendation_id: id, rec_type: (data as RecommendationDetail).type });
     } catch (err) {
       setError(err as Error);
     } finally {
@@ -75,6 +79,7 @@ export default function RecommendationDetail() {
     setActionLoading(true);
     try {
       await updateRecommendationStatus(id, 'implemented');
+      ph?.capture(Events.RECOMMENDATION_STATUS_UPDATED, { recommendation_id: id, status: 'implemented' });
       toast({
         title: 'Marked as implemented',
         description: "We'll track your savings over time.",
@@ -96,6 +101,7 @@ export default function RecommendationDetail() {
     setActionLoading(true);
     try {
       await updateRecommendationStatus(id, 'dismissed', { dismissed_reason: dismissReason });
+      ph?.capture(Events.RECOMMENDATION_STATUS_UPDATED, { recommendation_id: id, status: 'dismissed' });
       toast({
         title: 'Recommendation dismissed',
       });
@@ -118,6 +124,7 @@ export default function RecommendationDetail() {
       const remindDate = new Date();
       remindDate.setDate(remindDate.getDate() + parseInt(snoozeDays));
       await updateRecommendationStatus(id, 'snoozed', { remind_at: remindDate.toISOString() });
+      ph?.capture(Events.RECOMMENDATION_STATUS_UPDATED, { recommendation_id: id, status: 'snoozed' });
       toast({
         title: 'Recommendation snoozed',
         description: `You'll be reminded in ${snoozeDays} days.`,

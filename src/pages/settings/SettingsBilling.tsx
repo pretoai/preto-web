@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react';
+import { usePostHog } from 'posthog-js/react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Events } from '@/lib/analytics/events';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -127,6 +129,7 @@ export default function SettingsBilling() {
   const [selectedPlan, setSelectedPlan] = useState<PlanTier | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const { profile } = useAuth();
+  const ph = usePostHog();
   const { toast } = useToast();
 
   const isOwner = profile?.role === 'owner';
@@ -183,6 +186,7 @@ export default function SettingsBilling() {
       });
 
       // Call backend to create Stripe checkout session
+      ph?.capture(Events.BILLING_PLAN_CHECKOUT_STARTED, { plan_tier: plan });
       const { checkout_url } = await createCheckoutSession(plan);
       window.location.href = checkout_url;
     } catch (err) {
@@ -218,6 +222,7 @@ export default function SettingsBilling() {
 
       // Call backend to schedule downgrade
       await downgradePlan(selectedPlan);
+      ph?.capture(Events.BILLING_PLAN_DOWNGRADED, { plan_tier: selectedPlan });
 
       toast({
         title: 'Downgrade scheduled',
@@ -256,6 +261,7 @@ export default function SettingsBilling() {
       });
 
       // Call backend to get Stripe Customer Portal URL
+      ph?.capture(Events.BILLING_PORTAL_OPENED);
       const { portal_url } = await getCustomerPortal();
       window.location.href = portal_url;
     } catch (err) {

@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react';
+import { usePostHog } from 'posthog-js/react';
 import AppLayout from '@/components/layouts/AppLayout';
+import { Events } from '@/lib/analytics/events';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -40,6 +42,7 @@ export default function RequestLogs() {
   const [showExportWarning, setShowExportWarning] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const { toast } = useToast();
+  const ph = usePostHog();
   const pageSize = 50;
 
   // Calculate date range
@@ -87,6 +90,7 @@ export default function RequestLogs() {
   const requests = data.items;
 
   const handleRowClick = (req: import('@/types').Request) => {
+    ph?.capture(Events.LOGS_DETAIL_OPENED, { request_id: req.id });
     setSelectedRequest(req);
     setShowSlideOver(true);
   };
@@ -102,6 +106,7 @@ export default function RequestLogs() {
   };
 
   const performExport = async () => {
+    ph?.capture(Events.LOGS_CSV_EXPORTED, { date_range: dateRange, total: data.total });
     try {
       setIsExporting(true);
       setShowExportWarning(false);
@@ -153,6 +158,13 @@ export default function RequestLogs() {
         break;
     }
   };
+
+  // Track search
+  useEffect(() => {
+    if (debouncedSearch) {
+      ph?.capture(Events.LOGS_SEARCH_PERFORMED, { query: debouncedSearch });
+    }
+  }, [debouncedSearch, ph]);
 
   // Reset page when filters change
   useEffect(() => {

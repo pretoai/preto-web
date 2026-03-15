@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { usePostHog } from 'posthog-js/react';
 import { useAuth } from '@/contexts/AuthContext';
+import { Events } from '@/lib/analytics/events';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -21,6 +23,7 @@ export default function LogIn() {
   const { signInWithUsername, signInWithOAuth, user, redirectUrl } = useAuth();
   const navigate = useNavigate();
   const { toast } = useToast();
+  const ph = usePostHog();
 
   const expired = searchParams.get('expired') === 'true';
   const redirect = searchParams.get('redirect') || '/dashboard';
@@ -61,6 +64,7 @@ export default function LogIn() {
     }
 
     setLoading(true);
+    ph?.capture(Events.LOGIN_STARTED, { method: 'email' });
 
     const { error } = await signInWithUsername(email, password, rememberMe);
 
@@ -86,9 +90,11 @@ export default function LogIn() {
           variant: 'destructive',
         });
       }
+      ph?.capture(Events.LOGIN_FAILED, { error_message: error.message });
       setPassword('');
       setLoading(false);
     } else {
+      ph?.capture(Events.LOGIN_COMPLETED, { method: 'email' });
       // Success - the useEffect will handle the redirect based on onboarding status
       // Just reset loading state here
       setLoading(false);
@@ -96,6 +102,7 @@ export default function LogIn() {
   };
 
   const handleOAuthLogin = (provider: 'google' | 'github') => {
+    ph?.capture(Events.OAUTH_INITIATED, { provider });
     setOauthLoading(provider);
 
     // Store redirect URL before OAuth redirect

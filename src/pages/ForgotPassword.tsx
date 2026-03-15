@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { usePostHog } from 'posthog-js/react';
 import { Button } from '@/components/ui/button';
+import { Events } from '@/lib/analytics/events';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
@@ -14,6 +16,7 @@ export default function ForgotPassword() {
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const { toast } = useToast();
+  const ph = usePostHog();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -33,6 +36,7 @@ export default function ForgotPassword() {
       if (!API_CONFIG.useMockData) {
         await AuthService.forgotPasswordAPI(email);
       }
+      ph?.capture(Events.PASSWORD_RESET_REQUESTED, { email });
       setSubmitted(true);
     } catch (error: any) {
       if (error.message?.includes('OAuth') || error.message?.includes('Google') || error.message?.includes('GitHub')) {

@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { usePostHog } from 'posthog-js/react';
+import { Events } from '@/lib/analytics/events';
 import AppLayout from '@/components/layouts/AppLayout';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -16,6 +18,7 @@ import { Recommendation } from '@/types/types';
 
 export default function RecommendationsList() {
   const { toast } = useToast();
+  const ph = usePostHog();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
   const [generating, setGenerating] = useState(false);
@@ -49,6 +52,7 @@ export default function RecommendationsList() {
   };
 
   const handleGenerateRecommendations = async () => {
+    ph?.capture(Events.RECOMMENDATIONS_GENERATED);
     setGenerating(true);
     try {
       const result = await generateRecommendations();
@@ -194,7 +198,7 @@ export default function RecommendationsList() {
         </Card>
 
         {/* Tabs */}
-        <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as typeof activeTab)}>
+        <Tabs value={activeTab} onValueChange={(v) => { setActiveTab(v as typeof activeTab); ph?.capture(Events.RECOMMENDATION_STATUS_FILTER_CHANGED, { status: v }); }}>
           <TabsList className="inline-flex w-auto">
             <TabsTrigger value="active">
               Active {activeTab === 'active' && recommendations.length > 0 && `(${recommendations.length})`}
@@ -213,7 +217,7 @@ export default function RecommendationsList() {
           <TabsContent value={activeTab} className="space-y-6 mt-6">
             {/* Filters */}
             <div className="flex flex-wrap gap-4">
-              <Select value={filter} onValueChange={(v) => setFilter(v as typeof filter)}>
+              <Select value={filter} onValueChange={(v) => { setFilter(v as typeof filter); ph?.capture(Events.RECOMMENDATION_SEVERITY_FILTER_CHANGED, { severity: v }); }}>
                 <SelectTrigger className="w-[180px]">
                   <SelectValue />
                 </SelectTrigger>

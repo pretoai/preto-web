@@ -1,5 +1,8 @@
 import { useNavigate } from 'react-router-dom';
+import { useEffect } from 'react';
+import { usePostHog } from 'posthog-js/react';
 import { Button } from '@/components/ui/button';
+import { Events } from '@/lib/analytics/events';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import OnboardingLayout from '@/components/auth/OnboardingLayout';
 import CodeBlock from '@/components/auth/CodeBlock';
@@ -9,8 +12,13 @@ import { API_CONFIG } from '@/config/api';
 
 export default function OnboardingTags() {
   const navigate = useNavigate();
+  const ph = usePostHog();
   const { completeOnboarding } = useAuth();
   const selectedProvider = (sessionStorage.getItem('onboarding_provider') || 'openai') as 'openai' | 'anthropic' | 'nvidia';
+
+  useEffect(() => {
+    ph?.capture(Events.ONBOARDING_TAGS_VIEWED);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const BASE_PROXY_URL = API_CONFIG.proxyURL.replace(/\/openai$/, '');
 
@@ -72,6 +80,7 @@ export default function OnboardingTags() {
   };
 
   const handleComplete = async () => {
+    ph?.capture(Events.ONBOARDING_COMPLETED);
     await completeOnboarding();
     navigate('/dashboard');
   };

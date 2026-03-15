@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { AuthService, type OAuthProvider } from '@/services/auth';
 import { API_CONFIG } from '@/config/api';
 import type { User, Profile, Workspace } from '@/types';
+import { posthog } from '@/lib/analytics/posthog';
 
 interface AuthContextType {
   user: User | null;
@@ -98,6 +99,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       localStorage.setItem('onboarding_complete', isOnboardingComplete ? 'true' : 'false');
       setOnboardingComplete(isOnboardingComplete);
 
+      // Identify user in PostHog
+      posthog.identify(authData.user.id, { email: authData.user.email });
+      if (authData.workspace?.id) {
+        posthog.group('workspace', authData.workspace.id, { name: authData.workspace.name });
+      }
+
       return { error: null };
     } catch (error) {
       return { error: error as Error };
@@ -140,6 +147,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       localStorage.setItem('onboarding_complete', isOnboardingComplete ? 'true' : 'false');
       setOnboardingComplete(isOnboardingComplete);
 
+      // Identify user in PostHog
+      posthog.identify(authData.user.id, { email: authData.user.email });
+      if (authData.workspace?.id) {
+        posthog.group('workspace', authData.workspace.id, { name: authData.workspace.name });
+      }
+
       return { error: null };
     } catch (error) {
       return { error: error as Error };
@@ -160,6 +173,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setOnboardingComplete(false);
     localStorage.removeItem('onboarding_complete');
     localStorage.removeItem('preto_current_workspace_id');
+    posthog.reset();
   };
 
   const signInWithOAuth = (provider: OAuthProvider, redirectUrl?: string) => {
@@ -197,6 +211,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // OAuth accounts are auto-verified, check onboarding status
       const onboardingStatus = localStorage.getItem('onboarding_complete');
       setOnboardingComplete(onboardingStatus === 'true');
+
+      // Identify user in PostHog
+      posthog.identify(authData.user.id, { email: authData.user.email });
+      if (authData.workspace?.id) {
+        posthog.group('workspace', authData.workspace.id, { name: authData.workspace.name });
+      }
 
       return { error: null };
     } catch (error) {

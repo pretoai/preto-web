@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react';
+import { usePostHog } from 'posthog-js/react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Events } from '@/lib/analytics/events';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -43,6 +45,7 @@ interface InviteLinkData {
 export default function SettingsTeam() {
   const { toast } = useToast();
   const { profile } = useAuth();
+  const ph = usePostHog();
   const [members, setMembers] = useState<Profile[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
@@ -105,6 +108,7 @@ export default function SettingsTeam() {
   const handleGenerateLink = async () => {
     try {
       const result = await createInviteLink(linkFormData);
+      ph?.capture(Events.TEAM_MEMBER_INVITED, { role: linkFormData.role });
       setInviteLink({
         token: result.token,
         url: result.url,
@@ -157,6 +161,7 @@ export default function SettingsTeam() {
 
     try {
       await updateTeamMemberRole(memberId, newRole);
+      ph?.capture(Events.TEAM_MEMBER_ROLE_UPDATED, { member_id: memberId, role: newRole });
       setMembers(prevMembers =>
         prevMembers.map(m => (m.id === memberId ? { ...m, role: newRole } : m))
       );
@@ -179,6 +184,7 @@ export default function SettingsTeam() {
     setRemoving(true);
     try {
       await removeTeamMember(memberToRemove.id);
+      ph?.capture(Events.TEAM_MEMBER_REMOVED, { member_id: memberToRemove.id });
       setMembers(prevMembers => prevMembers.filter(m => m.id !== memberToRemove.id));
       setMemberToRemove(null);
       toast({
@@ -202,6 +208,7 @@ export default function SettingsTeam() {
     setTransferring(true);
     try {
       await transferOwnership(transferTargetId);
+      ph?.capture(Events.OWNERSHIP_TRANSFERRED, { new_owner_id: transferTargetId });
       toast({
         title: 'Ownership transferred',
         description: 'You have successfully transferred ownership. Your role is now Admin.',

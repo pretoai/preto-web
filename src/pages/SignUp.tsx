@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { usePostHog } from 'posthog-js/react';
 import { useAuth } from '@/contexts/AuthContext';
+import { Events } from '@/lib/analytics/events';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -21,6 +23,12 @@ export default function SignUp() {
   const [nameError, setNameError] = useState('');
   const { signUpWithUsername, signInWithOAuth, user, redirectUrl } = useAuth();
   const navigate = useNavigate();
+  const ph = usePostHog();
+
+  // Track page view
+  useEffect(() => {
+    ph?.capture(Events.SIGNUP_STARTED);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Redirect if already logged in
   useEffect(() => {
@@ -84,11 +92,13 @@ export default function SignUp() {
     }
 
     setLoading(true);
+    ph?.capture(Events.SIGNUP_STARTED, { method: 'email' });
 
     const { error } = await signUpWithUsername(email, password, fullName, companyName);
 
     if (error) {
       setLoading(false);
+      ph?.capture(Events.SIGNUP_FAILED, { error_message: error.message });
 
       // Get error details - check both .data and .details for compatibility
       const errorData = (error as any);
@@ -131,6 +141,7 @@ export default function SignUp() {
         toast.error(error.message || 'Signup failed. Please try again.');
       }
     } else {
+      ph?.capture(Events.SIGNUP_COMPLETED, { method: 'email' });
       // Success - the useEffect will handle the redirect based on onboarding status
       // Just reset loading state here
       setLoading(false);
@@ -138,6 +149,7 @@ export default function SignUp() {
   };
 
   const handleOAuthSignup = (provider: 'google' | 'github') => {
+    ph?.capture(Events.OAUTH_INITIATED, { provider });
     const returnUrl = window.location.origin + '/oauth/callback';
     signInWithOAuth(provider, returnUrl);
   };

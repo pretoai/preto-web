@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react';
+import { usePostHog } from 'posthog-js/react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Events } from '@/lib/analytics/events';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -35,6 +37,7 @@ import { API_CONFIG } from '@/config/api';
 export default function SettingsApiKeys() {
   const { toast } = useToast();
   const { profile } = useAuth();
+  const ph = usePostHog();
   const proxyUrl = API_CONFIG.proxyURL;
   const [apiKeys, setApiKeys] = useState<ApiKey[]>([]);
   const [loadingApiKeys, setLoadingApiKeys] = useState(true);
@@ -99,6 +102,7 @@ export default function SettingsApiKeys() {
     setCreatingKey(true);
     try {
       const result = await createApiKey(newKeyName);
+      ph?.capture(Events.API_KEY_CREATED, { key_name: newKeyName });
       setNewKeyValue(result.api_key);
       setNewKeyName('');
       await fetchApiKeys();
@@ -116,6 +120,7 @@ export default function SettingsApiKeys() {
   const handleRevokeKey = async (keyId: string) => {
     try {
       await revokeApiKey(keyId);
+      ph?.capture(Events.API_KEY_REVOKED, { key_id: keyId });
       await fetchApiKeys();
       toast({ title: 'API key revoked', description: 'This key can no longer be used.' });
     } catch (error) {

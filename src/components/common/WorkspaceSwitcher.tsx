@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react';
+import { usePostHog } from 'posthog-js/react';
 import { useAuth } from '@/contexts/AuthContext';
+import { Events } from '@/lib/analytics/events';
 import { useNavigate } from 'react-router-dom';
 import {
   Popover,
@@ -25,6 +27,7 @@ export default function WorkspaceSwitcher() {
   const { workspace, refreshProfile } = useAuth();
   const navigate = useNavigate();
   const { toast } = useToast();
+  const ph = usePostHog();
   const [open, setOpen] = useState(false);
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [loading, setLoading] = useState(false);
@@ -60,6 +63,7 @@ export default function WorkspaceSwitcher() {
     try {
       // Update workspace ID in localStorage
       localStorage.setItem('preto_current_workspace_id', newWorkspace.id);
+      ph?.capture(Events.WORKSPACE_SWITCHED, { workspace_id: newWorkspace.id, workspace_name: newWorkspace.name });
 
       // Refresh the profile to update context
       await refreshProfile();
