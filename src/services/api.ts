@@ -311,24 +311,36 @@ export const requestDataExport = USE_MOCK
 // ============================================================================
 export const getBillingInfo = USE_MOCK
   ? async () => ({
-      plan: 'free',
+      plan: 'free' as string,
       usage: 1250,
       limit: 10000,
       seats: 1,
       seat_limit: 1,
+      subscription: null as null | {
+        subscription_id: string;
+        provider: string;
+        status: string;
+        current_period_end: string | null;
+        cancel_at_period_end: boolean;
+      },
+      razorpay_customer_id: null as string | null | undefined,
     })
   : RealAPI.getBillingInfo;
 
 export const createCheckoutSession = USE_MOCK
-  ? async () => ({ checkout_url: 'https://checkout.stripe.com/mock' })
+  ? async (_plan: string) => ({ checkout_url: 'https://checkout.razorpay.com/mock' })
   : RealAPI.createCheckoutSession;
 
 export const downgradePlan = USE_MOCK
-  ? async () => {}
+  ? async (_plan: string) => {}
   : RealAPI.downgradePlan;
 
+export const cancelScheduledDowngrade = USE_MOCK
+  ? async () => {}
+  : RealAPI.cancelScheduledDowngrade;
+
 export const getCustomerPortal = USE_MOCK
-  ? async () => ({ portal_url: 'https://billing.stripe.com/mock' })
+  ? async () => ({ portal_url: '' })
   : RealAPI.getCustomerPortal;
 
 export const getInvoices = USE_MOCK

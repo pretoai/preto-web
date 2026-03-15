@@ -19,7 +19,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import LoadingSpinner from '@/components/common/LoadingSpinner';
 import ErrorMessage from '@/components/common/ErrorMessage';
-import { getBillingInfo, createCheckoutSession, downgradePlan, getCustomerPortal, getInvoices } from '@/services/api';
+import { getBillingInfo, createCheckoutSession, downgradePlan, cancelScheduledDowngrade, getCustomerPortal, getInvoices } from '@/services/api';
 
 type PlanTier = 'free' | 'pro' | 'business' | 'scale';
 
@@ -42,6 +42,14 @@ interface BillingInfo {
     to_plan: PlanTier;
     effective_date: string;
   };
+  subscription?: {
+    subscription_id: string;
+    provider: string;
+    status: string;
+    current_period_end: string | null;
+    cancel_at_period_end: boolean;
+  };
+  razorpay_customer_id?: string | null;
 }
 
 interface Invoice {
@@ -70,11 +78,11 @@ const PLAN_FEATURES = {
   pro: {
     name: 'Pro',
     price: 49,
-    requests: '100K',
+    requests: '250K',
     seats: 5,
     retention: '90 days',
     features: [
-      '100,000 requests/month',
+      '250,000 requests/month',
       '5 team members',
       '90-day retention',
       'Email & Slack alerts',
@@ -85,11 +93,11 @@ const PLAN_FEATURES = {
   business: {
     name: 'Business',
     price: 199,
-    requests: '1M',
+    requests: '2M',
     seats: 'Unlimited',
     retention: '365 days',
     features: [
-      '1,000,000 requests/month',
+      '2,000,000 requests/month',
       'Unlimited team members',
       '365-day retention',
       'Email, Slack & Webhook alerts',
@@ -128,6 +136,7 @@ export default function SettingsBilling() {
   const [showDowngradeModal, setShowDowngradeModal] = useState(false);
   const [selectedPlan, setSelectedPlan] = useState<PlanTier | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [isCancellingDowngrade, setIsCancellingDowngrade] = useState(false);
   const { profile } = useAuth();
   const ph = usePostHog();
   const { toast } = useToast();
@@ -156,6 +165,12 @@ export default function SettingsBilling() {
           seats_used: billingData.seats,
           seats_limit: billingData.seat_limit,
         },
+        downgrade_scheduled: billingData.subscription?.cancel_at_period_end
+          ? { to_plan: 'free', effective_date: billingData.subscription.current_period_end ?? '' }
+          : undefined,
+        next_billing_date: billingData.subscription?.current_period_end ?? undefined,
+        subscription: billingData.subscription ?? undefined,
+        razorpay_customer_id: billingData.razorpay_customer_id,
       };
 
       setBillingInfo(mappedBillingInfo);
@@ -182,7 +197,7 @@ export default function SettingsBilling() {
 
       toast({
         title: 'Redirecting to checkout...',
-        description: 'You will be redirected to Stripe',
+        description: 'You will be redirected to the payment page',
       });
 
       // Call backend to create Stripe checkout session
@@ -242,6 +257,26 @@ export default function SettingsBilling() {
     }
   };
 
+  const handleCancelDowngrade = async () => {
+    try {
+      setIsCancellingDowngrade(true);
+      await cancelScheduledDowngrade();
+      toast({
+        title: 'Downgrade cancelled',
+        description: 'Your plan will continue unchanged',
+      });
+      await fetchBillingData();
+    } catch (err) {
+      toast({
+        title: 'Failed to cancel downgrade',
+        description: err instanceof Error ? err.message : 'Please try again',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsCancellingDowngrade(false);
+    }
+  };
+
   const openCustomerPortal = async () => {
     if (!isOwner) {
       toast({
@@ -257,13 +292,21 @@ export default function SettingsBilling() {
 
       toast({
         title: 'Opening payment portal...',
-        description: 'You will be redirected to Stripe',
+        description: 'Opening billing portal...',
       });
 
-      // Call backend to get Stripe Customer Portal URL
+      // Call backend to get Customer Portal URL
       ph?.capture(Events.BILLING_PORTAL_OPENED);
       const { portal_url } = await getCustomerPortal();
-      window.location.href = portal_url;
+      if (portal_url) {
+        window.location.href = portal_url;
+      } else {
+        toast({
+          title: 'Portal unavailable',
+          description: 'Billing portal is not available yet',
+          variant: 'destructive',
+        });
+      }
     } catch (err) {
       toast({
         title: 'Failed to open portal',
@@ -310,9 +353,23 @@ export default function SettingsBilling() {
       {billingInfo.downgrade_scheduled && (
         <Alert>
           <AlertTriangle className="h-4 w-4" />
-          <AlertDescription>
-            Your plan will change to {PLAN_FEATURES[billingInfo.downgrade_scheduled.to_plan].name} on{' '}
-            {new Date(billingInfo.downgrade_scheduled.effective_date).toLocaleDateString()}
+          <AlertDescription className="flex items-center justify-between gap-4">
+            <span>
+              Your plan will change to {PLAN_FEATURES[billingInfo.downgrade_scheduled.to_plan].name} on{' '}
+              {billingInfo.downgrade_scheduled.effective_date
+                ? new Date(billingInfo.downgrade_scheduled.effective_date).toLocaleDateString()
+                : 'end of billing period'}
+            </span>
+            {isOwner && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleCancelDowngrade}
+                disabled={isCancellingDowngrade}
+              >
+                {isCancellingDowngrade ? 'Cancelling...' : 'Cancel Downgrade'}
+              </Button>
+            )}
           </AlertDescription>
         </Alert>
       )}
@@ -329,6 +386,12 @@ export default function SettingsBilling() {
               <div className="flex items-center space-x-2 mb-2">
                 <h3 className="text-2xl font-bold">{currentPlanInfo.name} Plan</h3>
                 <Badge variant="secondary">Active</Badge>
+                {billingInfo.subscription?.status === 'halted' && (
+                  <Badge variant="destructive">Payment Failed</Badge>
+                )}
+                {(billingInfo.subscription?.status === 'cancelled' || billingInfo.subscription?.cancel_at_period_end) && billingInfo.subscription?.status !== 'halted' && (
+                  <Badge variant="secondary" className="bg-yellow-500/20 text-yellow-700 dark:text-yellow-400">Cancelling</Badge>
+                )}
               </div>
               <p className="text-muted-foreground mb-4">
                 {currentPlanInfo.requests} requests • {currentPlanInfo.seats} seats • {currentPlanInfo.retention} retention
@@ -509,7 +572,31 @@ export default function SettingsBilling() {
                 </div>
                 <Button variant="outline" onClick={openCustomerPortal} disabled={!isOwner || isProcessing}>
                   <ExternalLink className="w-4 h-4 mr-2" />
-                  Update Payment Method
+                  Manage via Portal
+                </Button>
+              </div>
+            ) : billingInfo.razorpay_customer_id ? (
+              <div className="flex items-center justify-between">
+                <div className="flex items-center space-x-3">
+                  <div className="bg-muted p-3 rounded">
+                    <span className="text-sm">Payments managed via Razorpay</span>
+                  </div>
+                  {billingInfo.subscription?.status && (
+                    <Badge
+                      variant={billingInfo.subscription.status === 'active' ? 'default' : billingInfo.subscription.status === 'halted' ? 'destructive' : 'secondary'}
+                    >
+                      {billingInfo.subscription.status}
+                    </Badge>
+                  )}
+                </div>
+                <Button
+                  variant="outline"
+                  onClick={openCustomerPortal}
+                  disabled={!isOwner || isProcessing}
+                  title="Coming soon"
+                >
+                  <ExternalLink className="w-4 h-4 mr-2" />
+                  Manage via Portal
                 </Button>
               </div>
             ) : (
