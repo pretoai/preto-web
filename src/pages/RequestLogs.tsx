@@ -174,8 +174,8 @@ export default function RequestLogs() {
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-bold text-gray-900">Request Logs</h1>
-            <p className="text-gray-600 mt-1">Detailed history of all API requests</p>
+            <h1 className="text-3xl font-bold text-foreground">Request Logs</h1>
+            <p className="text-muted-foreground mt-1">Detailed history of all API requests</p>
           </div>
           <div className="flex items-center space-x-2">
             <Select value={dateRange} onValueChange={(v) => setDateRange(v as typeof dateRange)}>
@@ -200,11 +200,11 @@ export default function RequestLogs() {
         </div>
 
         {/* Search and Filters */}
-        <Card className="border-gray-200 bg-white">
+        <Card className="border-border">
           <CardContent className="pt-6">
             <div className="flex flex-wrap gap-4">
               <div className="flex-1 min-w-[200px] relative">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                 <Input
                   placeholder="Search by prompt content, request ID, user ID..."
                   value={searchTerm}
@@ -231,7 +231,7 @@ export default function RequestLogs() {
         </Card>
 
         {/* Logs Table */}
-        <Card className="border-gray-200 bg-white">
+        <Card className="border-border">
           <CardContent className="pt-6">
             {loading ? (
               <div className="py-12">
@@ -256,7 +256,7 @@ export default function RequestLogs() {
                         <CardContent className="p-4">
                           <div className="flex items-start justify-between mb-3">
                             <div className="flex items-center gap-2">
-                              <Badge variant="outline" className="border-gray-300 text-gray-700">
+                              <Badge variant="outline" className="border-border text-foreground">
                                 {req.model}
                               </Badge>
                               <Badge
@@ -266,29 +266,29 @@ export default function RequestLogs() {
                                 {req.status}
                               </Badge>
                             </div>
-                            <span className="text-sm font-mono text-gray-700 font-semibold">
+                            <span className="text-sm font-mono text-foreground font-semibold">
                               {formatCurrency(req.cost)}
                             </span>
                           </div>
 
-                          <div className="text-xs text-gray-500 mb-3">
+                          <div className="text-xs text-muted-foreground mb-3">
                             {new Date(req.timestamp).toLocaleString()}
                           </div>
 
                           <div className="grid grid-cols-2 gap-2 text-sm">
                             <div>
-                              <span className="text-gray-500">Input:</span>
-                              <span className="ml-1 text-gray-700">{req.input_tokens.toLocaleString()}</span>
+                              <span className="text-muted-foreground">Input:</span>
+                              <span className="ml-1 text-foreground">{req.input_tokens.toLocaleString()}</span>
                             </div>
                             <div>
-                              <span className="text-gray-500">Output:</span>
-                              <span className="ml-1 text-gray-700">{req.output_tokens.toLocaleString()}</span>
+                              <span className="text-muted-foreground">Output:</span>
+                              <span className="ml-1 text-foreground">{req.output_tokens.toLocaleString()}</span>
                             </div>
                           </div>
 
                           {req.feature && (
                             <div className="mt-3">
-                              <Badge variant="secondary" className="bg-gray-100 text-gray-700">
+                              <Badge variant="secondary" className="bg-muted text-foreground">
                                 {req.feature}
                               </Badge>
                             </div>
@@ -318,20 +318,20 @@ export default function RequestLogs() {
                           className="cursor-pointer hover:bg-accent/5 transition-colors"
                           onClick={() => handleRowClick(req)}
                         >
-                          <TableCell className="font-mono text-sm text-gray-700">
+                          <TableCell className="font-mono text-sm text-foreground">
                             {new Date(req.timestamp).toLocaleString()}
                           </TableCell>
                           <TableCell>
-                            <Badge variant="outline" className="border-gray-300 text-gray-700">{req.model}</Badge>
+                            <Badge variant="outline" className="border-border text-foreground">{req.model}</Badge>
                           </TableCell>
-                          <TableCell className="text-right text-gray-700">{req.input_tokens.toLocaleString()}</TableCell>
-                          <TableCell className="text-right text-gray-700">{req.output_tokens.toLocaleString()}</TableCell>
-                          <TableCell className="text-right font-mono text-gray-700">{formatCurrency(req.cost)}</TableCell>
+                          <TableCell className="text-right text-foreground">{req.input_tokens.toLocaleString()}</TableCell>
+                          <TableCell className="text-right text-foreground">{req.output_tokens.toLocaleString()}</TableCell>
+                          <TableCell className="text-right font-mono text-foreground">{formatCurrency(req.cost)}</TableCell>
                           <TableCell>
                             {req.feature ? (
-                              <Badge variant="secondary" className="bg-gray-100 text-gray-700">{req.feature}</Badge>
+                              <Badge variant="secondary" className="bg-muted text-foreground">{req.feature}</Badge>
                             ) : (
-                              <span className="text-gray-400 text-sm">—</span>
+                              <span className="text-muted-foreground text-sm">—</span>
                             )}
                           </TableCell>
                           <TableCell>
@@ -350,7 +350,7 @@ export default function RequestLogs() {
 
                 {/* Pagination */}
                 <div className="flex items-center justify-between mt-4">
-                  <p className="text-sm text-gray-500">
+                  <p className="text-sm text-muted-foreground">
                     Showing {page * pageSize + 1} - {Math.min((page + 1) * pageSize, data.total)} of {data.total.toLocaleString()}
                   </p>
                   <div className="flex space-x-2">
@@ -411,10 +411,10 @@ export default function RequestLogs() {
             </DialogDescription>
           </DialogHeader>
           <div className="py-4">
-            <p className="text-sm text-gray-600">
+            <p className="text-sm text-muted-foreground">
               To export specific data, try narrowing your filters by:
             </p>
-            <ul className="list-disc list-inside mt-2 text-sm text-gray-600 space-y-1">
+            <ul className="list-disc list-inside mt-2 text-sm text-muted-foreground space-y-1">
               <li>Reducing the date range</li>
               <li>Filtering by specific model or feature</li>
               <li>Adding cost or user filters</li>

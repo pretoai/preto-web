@@ -502,7 +502,7 @@ export default function SettingsGeneral() {
 
               <div className="flex items-center justify-between p-4 rounded-lg border border-destructive/50 bg-destructive/5">
                 <div>
-                  <p className="font-medium text-gray-900">Delete Workspace</p>
+                  <p className="font-medium text-foreground">Delete Workspace</p>
                   <p className="text-sm text-muted-foreground">
                     Schedule permanent deletion with 72-hour grace period
                   </p>

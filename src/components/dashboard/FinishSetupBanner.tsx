@@ -10,10 +10,10 @@ export default function FinishSetupBanner({ onDismiss }: FinishSetupBannerProps)
   const navigate = useNavigate();
 
   return (
-    <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 flex items-center justify-between">
+    <div className="bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4 flex items-center justify-between">
       <div className="flex items-center space-x-3">
-        <Wrench className="w-5 h-5 text-blue-600" />
-        <p className="text-sm text-gray-700">
+        <Wrench className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+        <p className="text-sm text-foreground">
           Finish setting up Preto to start tracking costs.
         </p>
       </div>

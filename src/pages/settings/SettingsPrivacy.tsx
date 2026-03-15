@@ -200,7 +200,7 @@ export default function SettingsPrivacy() {
           {/* Prompt Logging Toggle */}
           <div className="flex items-start justify-between pb-4 border-b border-border">
             <div className="space-y-1 flex-1 max-w-2xl">
-              <Label htmlFor="prompt-logging" className="text-base text-gray-900">
+              <Label htmlFor="prompt-logging" className="text-base text-foreground">
                 Store Prompts
               </Label>
               <p className="text-sm text-muted-foreground">
@@ -218,7 +218,7 @@ export default function SettingsPrivacy() {
           {/* Completion Logging Toggle */}
           <div className="flex items-start justify-between pb-4 border-b border-border">
             <div className="space-y-1 flex-1 max-w-2xl">
-              <Label htmlFor="completion-logging" className="text-base text-gray-900">
+              <Label htmlFor="completion-logging" className="text-base text-foreground">
                 Store Completions
               </Label>
               <p className="text-sm text-muted-foreground">
@@ -255,7 +255,7 @@ export default function SettingsPrivacy() {
                   </span>
                 </div>
                 <div>
-                  <p className="text-sm font-medium text-gray-900">
+                  <p className="text-sm font-medium text-foreground">
                     {logPrompts && logCompletions
                       ? 'Full Logging Enabled'
                       : logPrompts
@@ -302,7 +302,7 @@ export default function SettingsPrivacy() {
           <div className="space-y-4">
             <div className="flex items-center justify-between p-4 rounded-lg border border-border">
               <div>
-                <p className="font-medium text-gray-900">Current Plan Retention</p>
+                <p className="font-medium text-foreground">Current Plan Retention</p>
                 <p className="text-sm text-muted-foreground">
                   Free Plan: 30 days • Pro: 90 days • Business: 365 days
                 </p>

@@ -370,8 +370,8 @@ export default function Alerts() {
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-bold text-gray-900">Alerts</h1>
-            <p className="text-gray-600 mt-1">Monitor cost thresholds and anomalies</p>
+            <h1 className="text-3xl font-bold text-foreground">Alerts</h1>
+            <p className="text-muted-foreground mt-1">Monitor cost thresholds and anomalies</p>
           </div>
           <Button
             onClick={() => {
@@ -386,11 +386,11 @@ export default function Alerts() {
 
         {/* Tabs */}
         <Tabs defaultValue="rules" className="w-full">
-          <TabsList className="inline-flex w-auto bg-gray-100">
-            <TabsTrigger value="rules" className="data-[state=active]:bg-white">
+          <TabsList className="inline-flex w-auto bg-muted">
+            <TabsTrigger value="rules" className="data-[state=active]:bg-background">
               Alert Rules
             </TabsTrigger>
-            <TabsTrigger value="history" className="data-[state=active]:bg-white">
+            <TabsTrigger value="history" className="data-[state=active]:bg-background">
               History
             </TabsTrigger>
           </TabsList>
@@ -412,7 +412,7 @@ export default function Alerts() {
                             {alert.severity}
                           </Badge>
                         </div>
-                        <h3 className="text-lg font-semibold text-gray-900 mb-1">{alert.name}</h3>
+                        <h3 className="text-lg font-semibold text-foreground mb-1">{alert.name}</h3>
                         <p className="text-sm text-muted-foreground mb-3">
                           Threshold: ${alert.threshold} • Channels: {alert.notification_channels.map(c => c.type).join(', ')}
                         </p>
@@ -456,8 +456,8 @@ export default function Alerts() {
               <Card className="border-border">
                 <CardContent className="py-12">
                   <div className="text-center">
-                    <Bell className="w-12 h-12 mx-auto mb-4 text-gray-300" />
-                    <h3 className="text-lg font-semibold text-gray-900 mb-2">No Alert Rules</h3>
+                    <Bell className="w-12 h-12 mx-auto mb-4 text-muted-foreground/60" />
+                    <h3 className="text-lg font-semibold text-foreground mb-2">No Alert Rules</h3>
                     <p className="text-muted-foreground mb-4">
                       Create your first alert to monitor spending and errors
                     </p>
@@ -497,7 +497,7 @@ export default function Alerts() {
                             {event.severity}
                           </Badge>
                           <div className="flex-1">
-                            <p className="text-sm font-medium text-gray-900">{event.message}</p>
+                            <p className="text-sm font-medium text-foreground">{event.message}</p>
                             <p className="text-xs text-muted-foreground">
                               {new Date(event.triggered_at).toLocaleString()}
                             </p>

@@ -175,10 +175,10 @@ export default function RecommendationDetail() {
     return (
       <AppLayout>
         <div className="p-6">
-          <Card className="border-gray-200 bg-white">
+          <Card className="border-border">
             <CardContent className="py-12">
               <div className="text-center">
-                <p className="text-gray-500">Recommendation not found</p>
+                <p className="text-muted-foreground">Recommendation not found</p>
                 <Button onClick={() => navigate('/recommendations')} className="mt-4" variant="outline">
                   Back to Recommendations
                 </Button>
@@ -209,15 +209,15 @@ export default function RecommendationDetail() {
             <Badge variant="outline">{recommendation.risk_level} risk</Badge>
             <Badge variant="secondary" className="capitalize">{recommendation.status}</Badge>
           </div>
-          <h1 className="text-3xl font-bold text-gray-900">{recommendation.title}</h1>
-          <p className="text-gray-600 mt-2">{recommendation.description}</p>
+          <h1 className="text-3xl font-bold text-foreground">{recommendation.title}</h1>
+          <p className="text-muted-foreground mt-2">{recommendation.description}</p>
         </div>
 
         {/* Overview Cards */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-          <Card className="border-green-200 bg-gradient-to-br from-green-50 to-white">
+          <Card className="border-green-200 dark:border-green-800 bg-gradient-to-br from-green-50 dark:from-green-950/20 to-transparent">
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-gray-600">Monthly Savings</CardTitle>
+              <CardTitle className="text-sm font-medium text-muted-foreground">Monthly Savings</CardTitle>
             </CardHeader>
             <CardContent>
               <div className="flex items-center space-x-2">
@@ -226,61 +226,61 @@ export default function RecommendationDetail() {
                   {formatCurrency(recommendation.monthly_savings)}
                 </span>
               </div>
-              <p className="text-xs text-gray-500 mt-1">potential cost reduction</p>
+              <p className="text-xs text-muted-foreground mt-1">potential cost reduction</p>
             </CardContent>
           </Card>
 
-          <Card className="border-gray-200 bg-white">
+          <Card className="border-border">
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-gray-600">Affected Requests</CardTitle>
+              <CardTitle className="text-sm font-medium text-muted-foreground">Affected Requests</CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-2xl font-bold text-gray-900">{recommendation.affected_requests.toLocaleString()}</p>
-              <p className="text-xs text-gray-500 mt-1">requests per month</p>
+              <p className="text-2xl font-bold text-foreground">{recommendation.affected_requests.toLocaleString()}</p>
+              <p className="text-xs text-muted-foreground mt-1">requests per month</p>
             </CardContent>
           </Card>
 
-          <Card className="border-gray-200 bg-white">
+          <Card className="border-border">
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-gray-600">Risk Level</CardTitle>
+              <CardTitle className="text-sm font-medium text-muted-foreground">Risk Level</CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-2xl font-bold text-gray-900 capitalize">{recommendation.risk_level}</p>
-              <p className="text-xs text-gray-500 mt-1">quality impact</p>
+              <p className="text-2xl font-bold text-foreground capitalize">{recommendation.risk_level}</p>
+              <p className="text-xs text-muted-foreground mt-1">quality impact</p>
             </CardContent>
           </Card>
 
-          <Card className="border-gray-200 bg-white">
+          <Card className="border-border">
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-gray-600">Implementation</CardTitle>
+              <CardTitle className="text-sm font-medium text-muted-foreground">Implementation</CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-2xl font-bold text-gray-900 capitalize">{recommendation.effort}</p>
-              <p className="text-xs text-gray-500 mt-1">effort required</p>
+              <p className="text-2xl font-bold text-foreground capitalize">{recommendation.effort}</p>
+              <p className="text-xs text-muted-foreground mt-1">effort required</p>
             </CardContent>
           </Card>
         </div>
 
         {/* Details Tabs */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="bg-gray-100">
+          <TabsList className="bg-muted">
             <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="implementation">Implementation</TabsTrigger>
             <TabsTrigger value="evidence">Evidence</TabsTrigger>
           </TabsList>
 
           <TabsContent value="overview" className="space-y-6 mt-6">
-            <Card className="border-gray-200 bg-white">
+            <Card className="border-border">
               <CardHeader>
                 <CardTitle>What We Found</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
-                <p className="text-gray-700">
+                <p className="text-foreground">
                   {recommendation.description}
                 </p>
-                <div className="bg-blue-50 border border-blue-200 p-4 rounded-lg">
-                  <h4 className="font-semibold text-gray-900 mb-2">Key Findings:</h4>
-                  <ul className="list-disc list-inside space-y-1 text-sm text-gray-700">
+                <div className="bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800 p-4 rounded-lg">
+                  <h4 className="font-semibold text-foreground mb-2">Key Findings:</h4>
+                  <ul className="list-disc list-inside space-y-1 text-sm text-foreground">
                     <li>{recommendation.affected_requests.toLocaleString()} requests could be optimized</li>
                     <li>Potential monthly savings: {formatCurrency(recommendation.monthly_savings)}</li>
                     <li>Implementation effort: {recommendation.effort}</li>
@@ -291,7 +291,7 @@ export default function RecommendationDetail() {
             </Card>
 
             {(recommendation.quality_impact || recommendation.rollback_difficulty || recommendation.testing_recommendation) && (
-              <Card className="border-gray-200 bg-white">
+              <Card className="border-border">
                 <CardHeader>
                   <CardTitle>Risk Assessment</CardTitle>
                 </CardHeader>
@@ -300,8 +300,8 @@ export default function RecommendationDetail() {
                     <div className="flex items-start space-x-3">
                       <AlertCircle className="w-5 h-5 text-yellow-600 mt-0.5" />
                       <div>
-                        <h4 className="font-semibold text-gray-900 mb-1">Quality Impact</h4>
-                        <p className="text-sm text-gray-700">
+                        <h4 className="font-semibold text-foreground mb-1">Quality Impact</h4>
+                        <p className="text-sm text-foreground">
                           {recommendation.quality_impact}
                         </p>
                       </div>
@@ -311,8 +311,8 @@ export default function RecommendationDetail() {
                     <div className="flex items-start space-x-3">
                       <Check className="w-5 h-5 text-green-600 mt-0.5" />
                       <div>
-                        <h4 className="font-semibold text-gray-900 mb-1">Rollback Difficulty</h4>
-                        <p className="text-sm text-gray-700">
+                        <h4 className="font-semibold text-foreground mb-1">Rollback Difficulty</h4>
+                        <p className="text-sm text-foreground">
                           {recommendation.rollback_difficulty}
                         </p>
                       </div>
@@ -322,8 +322,8 @@ export default function RecommendationDetail() {
                     <div className="flex items-start space-x-3">
                       <Clock className="w-5 h-5 text-blue-600 mt-0.5" />
                       <div>
-                        <h4 className="font-semibold text-gray-900 mb-1">Testing Recommendation</h4>
-                        <p className="text-sm text-gray-700">
+                        <h4 className="font-semibold text-foreground mb-1">Testing Recommendation</h4>
+                        <p className="text-sm text-foreground">
                           {recommendation.testing_recommendation}
                         </p>
                       </div>
@@ -336,7 +336,7 @@ export default function RecommendationDetail() {
 
           <TabsContent value="implementation" className="space-y-6 mt-6">
             {recommendation.implementation_guide ? (
-              <Card className="border-gray-200 bg-white">
+              <Card className="border-border">
                 <CardHeader>
                   <CardTitle>Implementation Guide</CardTitle>
                   <CardDescription>Code examples to implement this optimization</CardDescription>
@@ -350,11 +350,11 @@ export default function RecommendationDetail() {
                 </CardContent>
               </Card>
             ) : (
-              <Card className="border-gray-200 bg-white">
+              <Card className="border-border">
                 <CardContent className="py-12">
                   <div className="text-center">
-                    <AlertCircle className="w-12 h-12 mx-auto mb-4 text-gray-300" />
-                    <p className="text-gray-600">Implementation guide not available for this recommendation</p>
+                    <AlertCircle className="w-12 h-12 mx-auto mb-4 text-muted-foreground/60" />
+                    <p className="text-muted-foreground">Implementation guide not available for this recommendation</p>
                   </div>
                 </CardContent>
               </Card>
@@ -363,7 +363,7 @@ export default function RecommendationDetail() {
 
           <TabsContent value="evidence" className="space-y-6 mt-6">
             {recommendation.evidence && recommendation.evidence.length > 0 ? (
-              <Card className="border-gray-200 bg-white">
+              <Card className="border-border">
                 <CardHeader>
                   <CardTitle>Supporting Evidence</CardTitle>
                   <CardDescription>Data analysis supporting this recommendation</CardDescription>
@@ -390,11 +390,11 @@ export default function RecommendationDetail() {
                 </CardContent>
               </Card>
             ) : (
-              <Card className="border-gray-200 bg-white">
+              <Card className="border-border">
                 <CardContent className="py-12">
                   <div className="text-center">
-                    <AlertCircle className="w-12 h-12 mx-auto mb-4 text-gray-300" />
-                    <p className="text-gray-600">Supporting evidence not available for this recommendation</p>
+                    <AlertCircle className="w-12 h-12 mx-auto mb-4 text-muted-foreground/60" />
+                    <p className="text-muted-foreground">Supporting evidence not available for this recommendation</p>
                   </div>
                 </CardContent>
               </Card>
@@ -404,7 +404,7 @@ export default function RecommendationDetail() {
 
         {/* Actions */}
         {recommendation.status === 'active' && (
-          <Card className="border-gray-200 bg-white">
+          <Card className="border-border">
             <CardContent className="pt-6">
               <div className="flex flex-wrap gap-3">
                 <AlertDialog>
@@ -526,9 +526,9 @@ export default function RecommendationDetail() {
         )}
 
         {recommendation.status !== 'active' && (
-          <Card className="border-gray-200 bg-white">
+          <Card className="border-border">
             <CardContent className="pt-6">
-              <div className="flex items-center space-x-3 text-gray-600">
+              <div className="flex items-center space-x-3 text-muted-foreground">
                 <AlertCircle className="w-5 h-5" />
                 <p>
                   This recommendation has been {recommendation.status}.

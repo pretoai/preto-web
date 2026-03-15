@@ -179,7 +179,7 @@ export default function UsageExplorer() {
               <TableCell className="text-right">{formatNumber(item.tokens)}</TableCell>
               <TableCell className="text-right">{formatCurrency(item.cost)}</TableCell>
               <TableCell className="text-right">
-                <Badge variant="secondary" className="bg-gray-100 text-gray-700">
+                <Badge variant="secondary" className="bg-muted text-foreground">
                   {item.percentage?.toFixed(1) || '0.0'}%
                 </Badge>
               </TableCell>
@@ -205,7 +205,7 @@ export default function UsageExplorer() {
 
     if (!dailyData || dailyData.length === 0) {
       return (
-        <div className="h-[300px] flex items-center justify-center text-gray-500">
+        <div className="h-[300px] flex items-center justify-center text-muted-foreground">
           No data available for the selected period
         </div>
       );
@@ -269,7 +269,7 @@ export default function UsageExplorer() {
 
     if (!hourlyData || hourlyData.length === 0) {
       return (
-        <div className="h-[400px] flex items-center justify-center text-gray-500">
+        <div className="h-[400px] flex items-center justify-center text-muted-foreground">
           No hourly data available
         </div>
       );
@@ -310,8 +310,8 @@ export default function UsageExplorer() {
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-bold text-gray-900">Usage Explorer</h1>
-            <p className="text-gray-600 mt-1">Analyze your AI API usage across dimensions</p>
+            <h1 className="text-3xl font-bold text-foreground">Usage Explorer</h1>
+            <p className="text-muted-foreground mt-1">Analyze your AI API usage across dimensions</p>
           </div>
           <div className="flex items-center space-x-2">
             <Select value={dateRange} onValueChange={(v) => setDateRange(v as typeof dateRange)}>
@@ -337,34 +337,34 @@ export default function UsageExplorer() {
 
         {/* Analysis Tabs */}
         <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as ViewType)}>
-          <TabsList className="inline-flex w-auto bg-gray-100">
+          <TabsList className="inline-flex w-auto bg-muted">
             <TabsTrigger
               value="model"
-              className="data-[state=active]:bg-white data-[state=active]:border-b-2 data-[state=active]:border-brand-primary"
+              className="data-[state=active]:bg-background data-[state=active]:border-b-2 data-[state=active]:border-brand-primary"
             >
               By Model
             </TabsTrigger>
             <TabsTrigger
               value="feature"
-              className="data-[state=active]:bg-white data-[state=active]:border-b-2 data-[state=active]:border-brand-primary"
+              className="data-[state=active]:bg-background data-[state=active]:border-b-2 data-[state=active]:border-brand-primary"
             >
               By Feature
             </TabsTrigger>
             <TabsTrigger
               value="user"
-              className="data-[state=active]:bg-white data-[state=active]:border-b-2 data-[state=active]:border-brand-primary"
+              className="data-[state=active]:bg-background data-[state=active]:border-b-2 data-[state=active]:border-brand-primary"
             >
               By User
             </TabsTrigger>
             <TabsTrigger
               value="day"
-              className="data-[state=active]:bg-white data-[state=active]:border-b-2 data-[state=active]:border-brand-primary"
+              className="data-[state=active]:bg-background data-[state=active]:border-b-2 data-[state=active]:border-brand-primary"
             >
               By Day
             </TabsTrigger>
             <TabsTrigger
               value="hour"
-              className="data-[state=active]:bg-white data-[state=active]:border-b-2 data-[state=active]:border-brand-primary"
+              className="data-[state=active]:bg-background data-[state=active]:border-b-2 data-[state=active]:border-brand-primary"
             >
               By Hour
             </TabsTrigger>
@@ -372,7 +372,7 @@ export default function UsageExplorer() {
 
           {/* Model Tab */}
           <TabsContent value="model" className="space-y-6">
-            <Card className="border-gray-200 bg-white">
+            <Card className="border-border">
               <CardHeader>
                 <CardTitle>Model Breakdown</CardTitle>
                 <CardDescription>Detailed metrics by AI model</CardDescription>
@@ -383,7 +383,7 @@ export default function UsageExplorer() {
 
           {/* Feature Tab */}
           <TabsContent value="feature" className="space-y-6">
-            <Card className="border-gray-200 bg-white">
+            <Card className="border-border">
               <CardHeader>
                 <CardTitle>Feature Breakdown</CardTitle>
                 <CardDescription>Cost allocation by feature tag</CardDescription>
@@ -394,7 +394,7 @@ export default function UsageExplorer() {
 
           {/* User Tab */}
           <TabsContent value="user" className="space-y-6">
-            <Card className="border-gray-200 bg-white">
+            <Card className="border-border">
               <CardHeader>
                 <CardTitle>User Breakdown</CardTitle>
                 <CardDescription>Per-user cost analysis</CardDescription>
@@ -405,7 +405,7 @@ export default function UsageExplorer() {
 
           {/* Day Tab */}
           <TabsContent value="day">
-            <Card className="border-gray-200 bg-white">
+            <Card className="border-border">
               <CardHeader>
                 <CardTitle>Daily Usage</CardTitle>
                 <CardDescription>Cost trends over time</CardDescription>
@@ -416,7 +416,7 @@ export default function UsageExplorer() {
 
           {/* Hour Tab */}
           <TabsContent value="hour">
-            <Card className="border-gray-200 bg-white">
+            <Card className="border-border">
               <CardHeader>
                 <CardTitle>Hourly Distribution</CardTitle>
                 <CardDescription>Peak usage identification</CardDescription>

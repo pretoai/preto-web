@@ -74,17 +74,17 @@ const KPICards = memo(function KPICards({ data }: KPICardsProps) {
 
         return (
           <motion.div key={card.title} variants={staggerItemVariants}>
-            <Card className="border-gray-200 bg-white h-full">
+            <Card className="border-border h-full">
             <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium text-gray-600">
+              <CardTitle className="text-sm font-medium text-muted-foreground">
                 {card.title}
               </CardTitle>
-              <div className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center">
-                <Icon className="w-4 h-4 text-gray-600" />
+              <div className="w-8 h-8 rounded-full bg-muted flex items-center justify-center">
+                <Icon className="w-4 h-4 text-muted-foreground" />
               </div>
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-gray-900">{card.value}</div>
+              <div className="text-2xl font-bold text-foreground">{card.value}</div>
               {!card.hideChange && (
                 <div className="flex items-center mt-1 text-xs">
                   {card.change >= 0 ? (
@@ -95,7 +95,7 @@ const KPICards = memo(function KPICards({ data }: KPICardsProps) {
                   <span className={isNegative ? 'text-danger' : 'text-success'}>
                     {formatPercentage(card.change)}
                   </span>
-                  <span className="text-gray-500 ml-1">vs last period</span>
+                  <span className="text-muted-foreground ml-1">vs last period</span>
                 </div>
               )}
             </CardContent>

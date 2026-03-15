@@ -49,11 +49,11 @@ export default function RequestDetailSlideOver({
   };
 
   const getStatusColor = (status: number) => {
-    if (status >= 200 && status < 300) return 'bg-green-100 text-green-800';
-    if (status >= 300 && status < 400) return 'bg-yellow-100 text-yellow-800';
-    if (status >= 400 && status < 500) return 'bg-red-100 text-red-800';
-    if (status >= 500) return 'bg-red-200 text-red-900';
-    return 'bg-gray-100 text-gray-800';
+    if (status >= 200 && status < 300) return 'bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-300';
+    if (status >= 300 && status < 400) return 'bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-300';
+    if (status >= 400 && status < 500) return 'bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-300';
+    if (status >= 500) return 'bg-red-200 dark:bg-red-900/40 text-red-900 dark:text-red-200';
+    return 'bg-muted text-muted-foreground';
   };
 
   return (
@@ -66,7 +66,7 @@ export default function RequestDetailSlideOver({
                 <div className="flex-1">
                   <SheetTitle>Request Details</SheetTitle>
                   <div className="flex items-center gap-2 mt-2">
-                    <code className="text-xs bg-gray-100 px-2 py-1 rounded">
+                    <code className="text-xs bg-muted px-2 py-1 rounded">
                       {request.id}
                     </code>
                     <Button
@@ -85,46 +85,46 @@ export default function RequestDetailSlideOver({
             <div className="space-y-6 py-6">
               {/* Metadata Grid */}
               <div>
-                <h3 className="text-sm font-semibold text-gray-900 mb-3">Metadata</h3>
+                <h3 className="text-sm font-semibold text-foreground mb-3">Metadata</h3>
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <p className="text-xs text-gray-500">Timestamp</p>
-                    <p className="text-sm text-gray-900 mt-1">
+                    <p className="text-xs text-muted-foreground">Timestamp</p>
+                    <p className="text-sm text-foreground mt-1">
                       {formatTimestamp(request.timestamp)}
                     </p>
                   </div>
                   <div>
-                    <p className="text-xs text-gray-500">Status</p>
+                    <p className="text-xs text-muted-foreground">Status</p>
                     <Badge className={`mt-1 ${getStatusColor(request.status)}`}>
                       {request.status}
                     </Badge>
                   </div>
                   <div>
-                    <p className="text-xs text-gray-500">Model</p>
-                    <p className="text-sm text-gray-900 mt-1">{request.model}</p>
+                    <p className="text-xs text-muted-foreground">Model</p>
+                    <p className="text-sm text-foreground mt-1">{request.model}</p>
                   </div>
                   <div>
-                    <p className="text-xs text-gray-500">Cost</p>
-                    <p className="text-sm font-semibold text-gray-900 mt-1">
+                    <p className="text-xs text-muted-foreground">Cost</p>
+                    <p className="text-sm font-semibold text-foreground mt-1">
                       ${request.cost.toFixed(4)}
                     </p>
                   </div>
                   <div>
-                    <p className="text-xs text-gray-500">Input Tokens</p>
-                    <p className="text-sm text-gray-900 mt-1">
+                    <p className="text-xs text-muted-foreground">Input Tokens</p>
+                    <p className="text-sm text-foreground mt-1">
                       {request.input_tokens.toLocaleString()}
                     </p>
                   </div>
                   <div>
-                    <p className="text-xs text-gray-500">Output Tokens</p>
-                    <p className="text-sm text-gray-900 mt-1">
+                    <p className="text-xs text-muted-foreground">Output Tokens</p>
+                    <p className="text-sm text-foreground mt-1">
                       {request.output_tokens.toLocaleString()}
                     </p>
                   </div>
                   {request.latency && (
                     <div>
-                      <p className="text-xs text-gray-500">Latency</p>
-                      <p className="text-sm text-gray-900 mt-1">{request.latency}ms</p>
+                      <p className="text-xs text-muted-foreground">Latency</p>
+                      <p className="text-sm text-foreground mt-1">{request.latency}ms</p>
                     </div>
                   )}
                 </div>
@@ -133,12 +133,12 @@ export default function RequestDetailSlideOver({
               {/* Tags */}
               {(request.feature || request.user_id || request.environment) && (
                 <div>
-                  <h3 className="text-sm font-semibold text-gray-900 mb-3">Tags</h3>
+                  <h3 className="text-sm font-semibold text-foreground mb-3">Tags</h3>
                   <div className="flex flex-wrap gap-2">
                     {request.feature && (
                       <Badge
                         variant="outline"
-                        className="cursor-pointer hover:bg-gray-100"
+                        className="cursor-pointer hover:bg-muted"
                         onClick={() => handleTagClick('feature', request.feature!)}
                       >
                         Feature: {request.feature}
@@ -147,7 +147,7 @@ export default function RequestDetailSlideOver({
                     {request.user_id && (
                       <Badge
                         variant="outline"
-                        className="cursor-pointer hover:bg-gray-100"
+                        className="cursor-pointer hover:bg-muted"
                         onClick={() => handleTagClick('user_id', request.user_id!)}
                       >
                         User: {request.user_id}
@@ -156,14 +156,14 @@ export default function RequestDetailSlideOver({
                     {request.environment && (
                       <Badge
                         variant="outline"
-                        className="cursor-pointer hover:bg-gray-100"
+                        className="cursor-pointer hover:bg-muted"
                         onClick={() => handleTagClick('environment', request.environment!)}
                       >
                         Env: {request.environment}
                       </Badge>
                     )}
                   </div>
-                  <p className="text-xs text-gray-500 mt-2">
+                  <p className="text-xs text-muted-foreground mt-2">
                     Click a tag to filter the logs table
                   </p>
                 </div>
@@ -172,9 +172,9 @@ export default function RequestDetailSlideOver({
               {/* Prompt (if available) */}
               {request.prompt && (
                 <div>
-                  <h3 className="text-sm font-semibold text-gray-900 mb-3">Prompt</h3>
-                  <div className="bg-gray-50 rounded-lg p-4 max-h-64 overflow-y-auto">
-                    <pre className="text-xs text-gray-700 whitespace-pre-wrap font-mono">
+                  <h3 className="text-sm font-semibold text-foreground mb-3">Prompt</h3>
+                  <div className="bg-muted rounded-lg p-4 max-h-64 overflow-y-auto">
+                    <pre className="text-xs text-foreground whitespace-pre-wrap font-mono">
                       {request.prompt}
                     </pre>
                   </div>
@@ -184,9 +184,9 @@ export default function RequestDetailSlideOver({
               {/* Completion (if available) */}
               {request.completion && (
                 <div>
-                  <h3 className="text-sm font-semibold text-gray-900 mb-3">Completion</h3>
-                  <div className="bg-gray-50 rounded-lg p-4 max-h-64 overflow-y-auto">
-                    <pre className="text-xs text-gray-700 whitespace-pre-wrap font-mono">
+                  <h3 className="text-sm font-semibold text-foreground mb-3">Completion</h3>
+                  <div className="bg-muted rounded-lg p-4 max-h-64 overflow-y-auto">
+                    <pre className="text-xs text-foreground whitespace-pre-wrap font-mono">
                       {request.completion}
                     </pre>
                   </div>
@@ -204,8 +204,8 @@ export default function RequestDetailSlideOver({
                   {showHeaders ? 'Hide' : 'Show'} Raw Headers
                 </Button>
                 {showHeaders && (
-                  <div className="mt-3 bg-gray-50 rounded-lg p-4 max-h-64 overflow-y-auto">
-                    <pre className="text-xs text-gray-700 whitespace-pre-wrap font-mono">
+                  <div className="mt-3 bg-muted rounded-lg p-4 max-h-64 overflow-y-auto">
+                    <pre className="text-xs text-foreground whitespace-pre-wrap font-mono">
                       {JSON.stringify(
                         {
                           request_headers: {},

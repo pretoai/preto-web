@@ -129,7 +129,7 @@ export default function SettingsBudget() {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-48">
-        <div className="text-gray-400 text-sm">Loading budget settings...</div>
+        <div className="text-muted-foreground text-sm">Loading budget settings...</div>
       </div>
     );
   }
@@ -137,8 +137,8 @@ export default function SettingsBudget() {
   return (
     <div className="space-y-8 max-w-2xl">
       <div>
-        <h2 className="text-lg font-semibold text-white">Budget & Limits</h2>
-        <p className="text-sm text-gray-400 mt-1">
+        <h2 className="text-lg font-semibold text-foreground">Budget & Limits</h2>
+        <p className="text-sm text-muted-foreground mt-1">
           Control how Preto responds when your workspace exceeds its monthly cost cap.
         </p>
       </div>
@@ -146,7 +146,7 @@ export default function SettingsBudget() {
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-8">
         {/* Enforcement Mode */}
         <div className="space-y-3">
-          <label className="text-sm font-medium text-gray-300">Enforcement Mode</label>
+          <label className="text-sm font-medium text-foreground">Enforcement Mode</label>
           <div className="grid grid-cols-1 gap-3">
             {modeOptions.map((opt) => (
               <button
@@ -156,15 +156,15 @@ export default function SettingsBudget() {
                 className={`flex items-start gap-4 p-4 rounded-lg border text-left transition-colors ${
                   currentMode === opt.value
                     ? "border-blue-500 bg-blue-500/10"
-                    : "border-gray-700 bg-gray-800/50 hover:border-gray-600"
+                    : "border-border bg-muted/50 hover:border-border/70"
                 }`}
               >
                 <span className={`text-lg mt-0.5 ${
-                  opt.value === "hard" ? "text-red-400" : opt.value === "soft" ? "text-yellow-400" : "text-gray-500"
+                  opt.value === "hard" ? "text-red-400" : opt.value === "soft" ? "text-yellow-400" : "text-muted-foreground"
                 }`}>{opt.icon}</span>
                 <div>
-                  <div className="text-sm font-medium text-white">{opt.label}</div>
-                  <div className="text-xs text-gray-400 mt-0.5">{opt.description}</div>
+                  <div className="text-sm font-medium text-foreground">{opt.label}</div>
+                  <div className="text-xs text-muted-foreground mt-0.5">{opt.description}</div>
                 </div>
                 {currentMode === opt.value && (
                   <span className="ml-auto text-blue-400 text-xs font-medium mt-0.5">Active</span>
@@ -176,31 +176,31 @@ export default function SettingsBudget() {
 
         {/* Monthly Cap */}
         <div className="space-y-2">
-          <label className="text-sm font-medium text-gray-300">Monthly Cost Cap (USD)</label>
+          <label className="text-sm font-medium text-foreground">Monthly Cost Cap (USD)</label>
           <div className="flex items-center gap-2">
-            <span className="text-gray-400 text-sm">$</span>
+            <span className="text-muted-foreground text-sm">$</span>
             <input
               type="number"
               step="0.01"
               min="0"
               placeholder="0.00 (no limit)"
               {...register("monthly_spend_cap", { valueAsNumber: true })}
-              className="flex-1 bg-gray-800 border border-gray-700 rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500"
+              className="flex-1 bg-background border border-border rounded-md px-3 py-2 text-sm text-foreground focus:outline-none focus:border-blue-500"
             />
           </div>
-          <p className="text-xs text-gray-500">Set to 0 or leave blank for no limit.</p>
+          <p className="text-xs text-muted-foreground">Set to 0 or leave blank for no limit.</p>
         </div>
 
         {/* Current Spend Progress */}
         {status && status.monthly_spend_cap && status.monthly_spend_cap > 0 && (
-          <div className="space-y-2 p-4 rounded-lg bg-gray-800/50 border border-gray-700">
+          <div className="space-y-2 p-4 rounded-lg bg-muted/50 border border-border">
             <div className="flex items-center justify-between text-sm">
-              <span className="text-gray-400">Current month spend</span>
-              <span className={`font-medium ${spendPercent >= 90 ? "text-red-400" : spendPercent >= 70 ? "text-yellow-400" : "text-white"}`}>
+              <span className="text-muted-foreground">Current month spend</span>
+              <span className={`font-medium ${spendPercent >= 90 ? "text-red-400" : spendPercent >= 70 ? "text-yellow-400" : "text-foreground"}`}>
                 ${status.current_month_spend_usd.toFixed(2)} / ${status.monthly_spend_cap.toFixed(2)}
               </span>
             </div>
-            <div className="w-full bg-gray-700 rounded-full h-2">
+            <div className="w-full bg-muted rounded-full h-2">
               <div
                 className={`h-2 rounded-full transition-all ${
                   spendPercent >= 90 ? "bg-red-500" : spendPercent >= 70 ? "bg-yellow-500" : "bg-blue-500"
@@ -208,7 +208,7 @@ export default function SettingsBudget() {
                 style={{ width: `${spendPercent}%` }}
               />
             </div>
-            <p className="text-xs text-gray-500">{spendPercent.toFixed(1)}% of monthly cap used</p>
+            <p className="text-xs text-muted-foreground">{spendPercent.toFixed(1)}% of monthly cap used</p>
           </div>
         )}
 
@@ -224,16 +224,16 @@ export default function SettingsBudget() {
       {/* Hard Block Confirmation Modal */}
       {showHardBlockModal && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div className="bg-gray-900 border border-gray-700 rounded-xl p-6 max-w-md mx-4 space-y-4">
-            <h3 className="text-white font-semibold">Enable Hard Block?</h3>
-            <p className="text-gray-400 text-sm">
-              When monthly spend exceeds your cap, <strong className="text-white">all LLM requests will return 429</strong> until the next billing cycle.
+          <div className="bg-card border border-border rounded-xl p-6 max-w-md mx-4 space-y-4">
+            <h3 className="text-foreground font-semibold">Enable Hard Block?</h3>
+            <p className="text-muted-foreground text-sm">
+              When monthly spend exceeds your cap, <strong className="text-foreground">all LLM requests will return 429</strong> until the next billing cycle.
               Make sure your application handles this gracefully.
             </p>
             <div className="flex gap-3 pt-2">
               <button
                 onClick={() => { setShowHardBlockModal(false); setPendingMode(null); }}
-                className="flex-1 px-4 py-2 border border-gray-600 text-gray-300 text-sm rounded-md hover:border-gray-500"
+                className="flex-1 px-4 py-2 border border-border text-muted-foreground text-sm rounded-md hover:border-border/70"
               >
                 Cancel
               </button>

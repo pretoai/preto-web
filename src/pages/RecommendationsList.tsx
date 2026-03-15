@@ -134,8 +134,8 @@ export default function RecommendationsList() {
         {/* Header */}
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-3xl font-bold text-gray-900">Recommendations</h1>
-            <p className="text-gray-600 mt-1">AI-powered cost optimization opportunities</p>
+            <h1 className="text-3xl font-bold text-foreground">Recommendations</h1>
+            <p className="text-muted-foreground mt-1">AI-powered cost optimization opportunities</p>
           </div>
           <Button onClick={handleGenerateRecommendations} disabled={generating} variant="outline">
             {generating ? (
@@ -157,9 +157,9 @@ export default function RecommendationsList() {
           <CardContent className="pt-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-gray-600 mb-1">Total Potential Savings</p>
+                <p className="text-sm text-muted-foreground mb-1">Total Potential Savings</p>
                 <p className="text-4xl font-bold text-success">{formatCurrency(totalSavings)}</p>
-                <p className="text-sm text-gray-600 mt-1">
+                <p className="text-sm text-muted-foreground mt-1">
                   {savingsPercentage}% reduction • {recommendations.length} opportunities
                 </p>
               </div>
@@ -170,7 +170,7 @@ export default function RecommendationsList() {
                       {recommendations.filter(r => r.severity === 'high').length}
                     </span>
                   </div>
-                  <p className="text-xs text-gray-600">High</p>
+                  <p className="text-xs text-muted-foreground">High</p>
                 </div>
                 <div className="text-center">
                   <div className="w-16 h-16 rounded-full bg-warning flex items-center justify-center mb-2">
@@ -178,7 +178,7 @@ export default function RecommendationsList() {
                       {recommendations.filter(r => r.severity === 'medium').length}
                     </span>
                   </div>
-                  <p className="text-xs text-gray-600">Medium</p>
+                  <p className="text-xs text-muted-foreground">Medium</p>
                 </div>
                 <div className="text-center">
                   <div className="w-16 h-16 rounded-full bg-info flex items-center justify-center mb-2">
@@ -186,7 +186,7 @@ export default function RecommendationsList() {
                       {recommendations.filter(r => r.severity === 'low').length}
                     </span>
                   </div>
-                  <p className="text-xs text-gray-600">Low</p>
+                  <p className="text-xs text-muted-foreground">Low</p>
                 </div>
               </div>
             </div>
@@ -195,17 +195,17 @@ export default function RecommendationsList() {
 
         {/* Tabs */}
         <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as typeof activeTab)}>
-          <TabsList className="inline-flex w-auto bg-gray-100">
-            <TabsTrigger value="active" className="data-[state=active]:bg-white">
+          <TabsList className="inline-flex w-auto">
+            <TabsTrigger value="active">
               Active {activeTab === 'active' && recommendations.length > 0 && `(${recommendations.length})`}
             </TabsTrigger>
-            <TabsTrigger value="implemented" className="data-[state=active]:bg-white">
+            <TabsTrigger value="implemented">
               Implemented
             </TabsTrigger>
-            <TabsTrigger value="snoozed" className="data-[state=active]:bg-white">
+            <TabsTrigger value="snoozed">
               Snoozed
             </TabsTrigger>
-            <TabsTrigger value="dismissed" className="data-[state=active]:bg-white">
+            <TabsTrigger value="dismissed">
               Dismissed
             </TabsTrigger>
           </TabsList>
@@ -239,7 +239,7 @@ export default function RecommendationsList() {
             {filteredRecs.length > 0 ? (
               <div className="space-y-4">
                 {filteredRecs.map((rec) => (
-                  <Card key={rec.id} className="border-gray-200 bg-white hover:border-brand-primary transition-colors">
+                  <Card key={rec.id} className="border-border hover:border-brand-primary transition-colors">
                     <CardContent className="pt-6">
                       <div className="flex items-start justify-between">
                         <div className="flex items-start space-x-4 flex-1">
@@ -257,12 +257,12 @@ export default function RecommendationsList() {
                               >
                                 {rec.severity} impact
                               </Badge>
-                              <Badge variant="outline" className="border-gray-300 text-gray-700">{rec.effort} effort</Badge>
-                              <Badge variant="outline" className="border-gray-300 text-gray-700">{rec.risk_level} risk</Badge>
+                              <Badge variant="outline">{rec.effort} effort</Badge>
+                              <Badge variant="outline">{rec.risk_level} risk</Badge>
                             </div>
-                            <h3 className="text-xl font-semibold text-gray-900 mb-2">{rec.title}</h3>
-                            <p className="text-gray-600 mb-3">{rec.description}</p>
-                            <div className="flex items-center space-x-4 text-sm text-gray-500">
+                            <h3 className="text-xl font-semibold text-foreground mb-2">{rec.title}</h3>
+                            <p className="text-muted-foreground mb-3">{rec.description}</p>
+                            <div className="flex items-center space-x-4 text-sm text-muted-foreground">
                               <span>{rec.affected_requests.toLocaleString()} requests affected</span>
                               {rec.remind_at && (
                                 <span className="text-warning">• Snoozed until {new Date(rec.remind_at).toLocaleDateString()}</span>
@@ -277,7 +277,7 @@ export default function RecommendationsList() {
                               {formatCurrency(rec.monthly_savings)}
                             </span>
                           </div>
-                          <p className="text-xs text-gray-500 mb-4">per month</p>
+                          <p className="text-xs text-muted-foreground mb-4">per month</p>
                           <Button asChild>
                             <Link to={`/recommendations/${rec.id}`}>
                               View Details
@@ -291,12 +291,12 @@ export default function RecommendationsList() {
                 ))}
               </div>
             ) : recommendations.length === 0 && activeTab === 'active' ? (
-              <Card className="border-gray-200 bg-white">
+              <Card className="border-border">
                 <CardContent className="py-12">
                   <div className="text-center max-w-md mx-auto">
                     <CheckCircle className="w-16 h-16 mx-auto mb-4 text-success" />
-                    <h3 className="text-xl font-semibold text-gray-900 mb-2">No active recommendations</h3>
-                    <p className="text-gray-600 mb-6">
+                    <h3 className="text-xl font-semibold text-foreground mb-2">No active recommendations</h3>
+                    <p className="text-muted-foreground mb-6">
                       Your usage looks efficient! Generate new recommendations to discover optimization opportunities.
                     </p>
                     <Button onClick={handleGenerateRecommendations} disabled={generating}>
@@ -316,21 +316,21 @@ export default function RecommendationsList() {
                 </CardContent>
               </Card>
             ) : filteredRecs.length === 0 && recommendations.length > 0 ? (
-              <Card className="border-gray-200 bg-white">
+              <Card className="border-border">
                 <CardContent className="py-12">
                   <div className="text-center">
-                    <Lightbulb className="w-16 h-16 mx-auto mb-4 text-gray-300" />
-                    <p className="text-gray-600">No recommendations match your current filters</p>
+                    <Lightbulb className="w-16 h-16 mx-auto mb-4 text-muted-foreground/40" />
+                    <p className="text-muted-foreground">No recommendations match your current filters</p>
                   </div>
                 </CardContent>
               </Card>
             ) : (
-              <Card className="border-gray-200 bg-white">
+              <Card className="border-border">
                 <CardContent className="py-12">
                   <div className="text-center">
-                    <Lightbulb className="w-16 h-16 mx-auto mb-4 text-gray-300" />
-                    <h3 className="text-xl font-semibold text-gray-900 mb-2">No {activeTab} recommendations</h3>
-                    <p className="text-gray-600">You have no {activeTab} recommendations at this time.</p>
+                    <Lightbulb className="w-16 h-16 mx-auto mb-4 text-muted-foreground/40" />
+                    <h3 className="text-xl font-semibold text-foreground mb-2">No {activeTab} recommendations</h3>
+                    <p className="text-muted-foreground">You have no {activeTab} recommendations at this time.</p>
                   </div>
                 </CardContent>
               </Card>

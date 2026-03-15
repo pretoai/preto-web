@@ -582,8 +582,8 @@ export default function SettingsBilling() {
             </DialogDescription>
           </DialogHeader>
           <div className="py-4">
-            <p className="text-sm text-gray-600 mb-2">This will:</p>
-            <ul className="list-disc list-inside space-y-1 text-sm text-gray-600">
+            <p className="text-sm text-muted-foreground mb-2">This will:</p>
+            <ul className="list-disc list-inside space-y-1 text-sm text-muted-foreground">
               {selectedPlan === 'free' && (
                 <>
                   <li>Reduce retention from {currentPlanInfo.retention} to 30 days (older data will be deleted)</li>
@@ -615,7 +615,7 @@ export default function SettingsBilling() {
                 </>
               )}
             </ul>
-            <p className="text-sm text-gray-500 mt-4">
+            <p className="text-sm text-muted-foreground mt-4">
               Takes effect at end of billing period {billingInfo.next_billing_date && `(${new Date(billingInfo.next_billing_date).toLocaleDateString()})`}
             </p>
           </div>

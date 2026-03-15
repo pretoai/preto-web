@@ -115,14 +115,14 @@ export default function SettingsRouting() {
   }
 
   if (loading) {
-    return <div className="flex items-center justify-center h-48"><div className="text-gray-400 text-sm">Loading routing settings...</div></div>;
+    return <div className="flex items-center justify-center h-48"><div className="text-muted-foreground text-sm">Loading routing settings...</div></div>;
   }
 
   return (
     <div className="space-y-8 max-w-2xl">
       <div>
-        <h2 className="text-lg font-semibold text-white">Auto-Routing</h2>
-        <p className="text-sm text-gray-400 mt-1">
+        <h2 className="text-lg font-semibold text-foreground">Auto-Routing</h2>
+        <p className="text-sm text-muted-foreground mt-1">
           Automatically route simple requests to cheaper models to reduce costs.
         </p>
       </div>
@@ -161,10 +161,10 @@ export default function SettingsRouting() {
       )}
 
       {/* Enable toggle */}
-      <div className="flex items-center justify-between p-4 rounded-lg bg-gray-800/50 border border-gray-700">
+      <div className="flex items-center justify-between p-4 rounded-lg bg-muted/50 border border-border">
         <div>
-          <div className="text-sm font-medium text-white">Enable Auto-Routing</div>
-          <div className="text-xs text-gray-400 mt-0.5">
+          <div className="text-sm font-medium text-foreground">Enable Auto-Routing</div>
+          <div className="text-xs text-muted-foreground mt-0.5">
             {config?.enabled ? "Routing is active (dry-run for first 14 days)" : "Routing is disabled"}
           </div>
         </div>
@@ -172,7 +172,7 @@ export default function SettingsRouting() {
           onClick={toggleEnabled}
           disabled={saving}
           className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none ${
-            config?.enabled ? "bg-blue-600" : "bg-gray-600"
+            config?.enabled ? "bg-blue-600" : "bg-muted-foreground"
           }`}
         >
           <span
@@ -187,7 +187,7 @@ export default function SettingsRouting() {
       {config?.enabled && (
         <div className="space-y-4">
           <div className="flex items-center justify-between">
-            <label className="text-sm font-medium text-gray-300">Routing Rules</label>
+            <label className="text-sm font-medium text-foreground">Routing Rules</label>
             <button
               onClick={() => setShowNewRule(true)}
               className="text-xs text-blue-400 hover:text-blue-300"
@@ -197,26 +197,26 @@ export default function SettingsRouting() {
           </div>
 
           {rules.length === 0 && !showNewRule && (
-            <div className="text-center py-8 text-gray-500 text-sm border border-dashed border-gray-700 rounded-lg">
+            <div className="text-center py-8 text-muted-foreground text-sm border border-dashed border-border rounded-lg">
               No routing rules yet. Add a rule to get started.
             </div>
           )}
 
           <div className="space-y-2">
             {rules.map((rule) => (
-              <div key={rule.id} className="flex items-center gap-3 p-3 rounded-lg bg-gray-800 border border-gray-700">
+              <div key={rule.id} className="flex items-center gap-3 p-3 rounded-lg bg-muted border border-border">
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="text-sm text-white font-medium truncate">{rule.name}</span>
-                    {rule.is_builtin && <span className="text-xs bg-gray-700 text-gray-400 px-1.5 py-0.5 rounded">Built-in</span>}
+                    <span className="text-sm text-foreground font-medium truncate">{rule.name}</span>
+                    {rule.is_builtin && <span className="text-xs bg-muted-foreground/20 text-muted-foreground px-1.5 py-0.5 rounded">Built-in</span>}
                   </div>
-                  <div className="text-xs text-gray-400 mt-0.5">
+                  <div className="text-xs text-muted-foreground mt-0.5">
                     {rule.max_tokens && `max ${rule.max_tokens} tokens → `}
                     <span className="text-blue-400">{rule.target_model}</span>
                   </div>
                 </div>
                 {!rule.is_builtin && (
-                  <button onClick={() => deleteRule(rule.id)} className="text-gray-500 hover:text-red-400 text-xs">
+                  <button onClick={() => deleteRule(rule.id)} className="text-muted-foreground hover:text-red-400 text-xs">
                     Delete
                   </button>
                 )}
@@ -226,43 +226,43 @@ export default function SettingsRouting() {
 
           {/* New Rule Form */}
           {showNewRule && (
-            <div className="p-4 rounded-lg bg-gray-800 border border-blue-500/30 space-y-3">
-              <p className="text-sm font-medium text-white">New Routing Rule</p>
+            <div className="p-4 rounded-lg bg-muted border border-blue-500/30 space-y-3">
+              <p className="text-sm font-medium text-foreground">New Routing Rule</p>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs text-gray-400">Rule Name</label>
+                  <label className="text-xs text-muted-foreground">Rule Name</label>
                   <input
                     value={newRule.name}
                     onChange={(e) => setNewRule({ ...newRule, name: e.target.value })}
                     placeholder="e.g. Simple tasks"
-                    className="w-full mt-1 bg-gray-700 border border-gray-600 rounded px-2 py-1.5 text-sm text-white"
+                    className="w-full mt-1 bg-background border border-border rounded px-2 py-1.5 text-sm text-foreground"
                   />
                 </div>
                 <div>
-                  <label className="text-xs text-gray-400">Max Tokens (trigger)</label>
+                  <label className="text-xs text-muted-foreground">Max Tokens (trigger)</label>
                   <input
                     type="number"
                     value={newRule.max_tokens}
                     onChange={(e) => setNewRule({ ...newRule, max_tokens: e.target.value })}
                     placeholder="e.g. 500"
-                    className="w-full mt-1 bg-gray-700 border border-gray-600 rounded px-2 py-1.5 text-sm text-white"
+                    className="w-full mt-1 bg-background border border-border rounded px-2 py-1.5 text-sm text-foreground"
                   />
                 </div>
                 <div>
-                  <label className="text-xs text-gray-400">Target Model</label>
+                  <label className="text-xs text-muted-foreground">Target Model</label>
                   <input
                     value={newRule.target_model}
                     onChange={(e) => setNewRule({ ...newRule, target_model: e.target.value })}
                     placeholder="e.g. gpt-4o-mini"
-                    className="w-full mt-1 bg-gray-700 border border-gray-600 rounded px-2 py-1.5 text-sm text-white"
+                    className="w-full mt-1 bg-background border border-border rounded px-2 py-1.5 text-sm text-foreground"
                   />
                 </div>
                 <div>
-                  <label className="text-xs text-gray-400">Provider</label>
+                  <label className="text-xs text-muted-foreground">Provider</label>
                   <select
                     value={newRule.target_provider}
                     onChange={(e) => setNewRule({ ...newRule, target_provider: e.target.value })}
-                    className="w-full mt-1 bg-gray-700 border border-gray-600 rounded px-2 py-1.5 text-sm text-white"
+                    className="w-full mt-1 bg-background border border-border rounded px-2 py-1.5 text-sm text-foreground"
                   >
                     <option value="openai">OpenAI</option>
                     <option value="anthropic">Anthropic</option>
@@ -271,7 +271,7 @@ export default function SettingsRouting() {
                 </div>
               </div>
               <div className="flex gap-2 pt-1">
-                <button onClick={() => setShowNewRule(false)} className="flex-1 py-1.5 border border-gray-600 text-gray-300 text-xs rounded">
+                <button onClick={() => setShowNewRule(false)} className="flex-1 py-1.5 border border-border text-muted-foreground text-xs rounded">
                   Cancel
                 </button>
                 <button onClick={createRule} className="flex-1 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium rounded">

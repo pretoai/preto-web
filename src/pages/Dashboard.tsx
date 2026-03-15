@@ -225,8 +225,8 @@ export default function Dashboard() {
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-bold text-gray-900">Dashboard</h1>
-            <p className="text-gray-600 mt-1">Monitor your AI API costs and usage</p>
+            <h1 className="text-3xl font-bold text-foreground">Dashboard</h1>
+            <p className="text-muted-foreground mt-1">Monitor your AI API costs and usage</p>
           </div>
           <Select value={dateRange} onValueChange={(v) => handleDateRangeChange(v as DateRangePreset)}>
             <SelectTrigger className="w-[180px]">
@@ -243,38 +243,38 @@ export default function Dashboard() {
         </div>
 
         {/* Money Saved Hero Card */}
-        <Card className="border-green-200 bg-green-50">
+        <Card className="border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-950/20">
           <CardContent className="pt-6">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <div className="p-2 bg-green-100 rounded-lg">
-                  <PiggyBank className="w-6 h-6 text-green-600" />
+                <div className="p-2 bg-green-100 dark:bg-green-900/40 rounded-lg">
+                  <PiggyBank className="w-6 h-6 text-green-600 dark:text-green-400" />
                 </div>
                 <div>
-                  <p className="text-sm font-medium text-green-700">Money Saved</p>
+                  <p className="text-sm font-medium text-green-700 dark:text-green-400">Money Saved</p>
                   {savings && savings.total_usd > 0 ? (
-                    <p className="text-3xl font-bold text-green-800">{formatCurrency(savings.total_usd)}</p>
+                    <p className="text-3xl font-bold text-green-800 dark:text-green-300">{formatCurrency(savings.total_usd)}</p>
                   ) : (
-                    <p className="text-sm text-green-600 mt-1">Implement a recommendation to start tracking savings</p>
+                    <p className="text-sm text-green-600 dark:text-green-500 mt-1">Implement a recommendation to start tracking savings</p>
                   )}
                 </div>
               </div>
               {savings && savings.total_usd > 0 && (
-                <div className="text-right text-sm text-green-700 space-y-1">
+                <div className="text-right text-sm text-green-700 dark:text-green-400 space-y-1">
                   <div className="flex gap-4">
-                    <span className="text-gray-500">This month:</span>
+                    <span className="text-muted-foreground">This month:</span>
                     <span className="font-semibold">{formatCurrency(savings.this_month_usd)}</span>
                   </div>
                   <div className="flex gap-4">
-                    <span className="text-gray-500">Routing:</span>
+                    <span className="text-muted-foreground">Routing:</span>
                     <span>{formatCurrency(savings.routing_usd)}</span>
                   </div>
                   <div className="flex gap-4">
-                    <span className="text-gray-500">Caching:</span>
+                    <span className="text-muted-foreground">Caching:</span>
                     <span>{formatCurrency(savings.caching_usd)}</span>
                   </div>
                   <div className="flex gap-4">
-                    <span className="text-gray-500">Recommendations:</span>
+                    <span className="text-muted-foreground">Recommendations:</span>
                     <span>{formatCurrency(savings.recommendation_usd)}</span>
                   </div>
                 </div>
@@ -289,7 +289,7 @@ export default function Dashboard() {
         {kpiData && !loading && !error && <KPICards data={kpiData} />}
 
         {/* Spend Over Time - Full Width */}
-        <Card className="border-gray-200 bg-white">
+        <Card className="border-border">
           <CardHeader>
             <CardTitle>Spend Over Time</CardTitle>
             <CardDescription>Daily cost breakdown by model</CardDescription>
@@ -334,7 +334,7 @@ export default function Dashboard() {
                 </ResponsiveContainer>
               </ChartContainer>
             ) : (
-              <div className="h-[300px] flex items-center justify-center text-gray-500">
+              <div className="h-[300px] flex items-center justify-center text-muted-foreground">
                 No data available
               </div>
             )}
@@ -344,7 +344,7 @@ export default function Dashboard() {
         {/* Charts Row - Cost by Model and Cost by Feature */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Cost by Model */}
-          <Card className="border-gray-200 bg-white">
+          <Card className="border-border">
             <CardHeader>
               <CardTitle>Cost by Model</CardTitle>
               <CardDescription>Spend distribution across AI models</CardDescription>
@@ -391,12 +391,12 @@ export default function Dashboard() {
                       </ResponsiveContainer>
                     </ChartContainer>
                     {allCostsZero && (
-                      <p className="text-xs text-gray-400 mt-1">Showing request distribution (cost data unavailable)</p>
+                      <p className="text-xs text-muted-foreground mt-1">Showing request distribution (cost data unavailable)</p>
                     )}
                   </div>
                 );
               })() : (
-                <div className="h-[300px] flex items-center justify-center text-gray-500">
+                <div className="h-[300px] flex items-center justify-center text-muted-foreground">
                   No data available
                 </div>
               )}
@@ -404,7 +404,7 @@ export default function Dashboard() {
           </Card>
 
           {/* Cost by Feature */}
-          <Card className="border-gray-200 bg-white">
+          <Card className="border-border">
             <CardHeader>
               <CardTitle>Cost by Feature</CardTitle>
               <CardDescription>Spend breakdown by feature tag</CardDescription>
@@ -437,9 +437,9 @@ export default function Dashboard() {
                 </ChartContainer>
               ) : (
                 <div className="h-[300px] flex flex-col items-center justify-center text-center px-4">
-                  <Tag className="w-12 h-12 text-gray-300 mb-4" />
-                  <h3 className="text-lg font-semibold text-gray-900 mb-2">Tag your requests to see cost by feature</h3>
-                  <p className="text-sm text-gray-600">Add the X-Preto-Feature header to your API requests</p>
+                  <Tag className="w-12 h-12 text-muted-foreground/40 mb-4" />
+                  <h3 className="text-lg font-semibold text-foreground mb-2">Tag your requests to see cost by feature</h3>
+                  <p className="text-sm text-muted-foreground">Add the X-Preto-Feature header to your API requests</p>
                 </div>
               )}
             </CardContent>
@@ -449,7 +449,7 @@ export default function Dashboard() {
         {/* Bottom Row */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Top Recommendations */}
-          <Card className="border-gray-200 bg-white">
+          <Card className="border-border">
             <CardHeader>
               <CardTitle>Top Recommendations</CardTitle>
               <CardDescription>High-impact cost optimization opportunities</CardDescription>
@@ -458,11 +458,11 @@ export default function Dashboard() {
               {recommendations.length > 0 ? (
                 <div className="space-y-4">
                   {recommendations.map((rec) => (
-                    <div key={rec.id} className="p-4 rounded-lg border border-gray-200 bg-white hover:border-brand-primary transition-colors">
+                    <div key={rec.id} className="p-4 rounded-lg border border-border hover:border-brand-primary transition-colors">
                       <div className="flex items-start justify-between mb-2">
                         <div className="flex-1">
                           <div className="flex items-center space-x-2 mb-1">
-                            <Badge 
+                            <Badge
                               variant={rec.severity === 'high' ? 'destructive' : rec.severity === 'medium' ? 'default' : 'secondary'}
                               className={
                                 rec.severity === 'high' ? 'bg-danger text-white' :
@@ -472,18 +472,18 @@ export default function Dashboard() {
                             >
                               {rec.severity}
                             </Badge>
-                            <span className="text-sm font-semibold text-gray-900">{rec.title}</span>
+                            <span className="text-sm font-semibold text-foreground">{rec.title}</span>
                           </div>
-                          <p className="text-sm text-gray-600">{rec.description}</p>
+                          <p className="text-sm text-muted-foreground">{rec.description}</p>
                         </div>
                         <div className="text-right ml-4">
                           {rec.monthly_savings > 0 ? (
                             <>
                               <p className="text-lg font-bold text-success">{formatCurrency(rec.monthly_savings)}</p>
-                              <p className="text-xs text-gray-500">per month</p>
+                              <p className="text-xs text-muted-foreground">per month</p>
                             </>
                           ) : (
-                            <p className="text-xs text-gray-400 italic">Cost data N/A</p>
+                            <p className="text-xs text-muted-foreground italic">Cost data N/A</p>
                           )}
                         </div>
                       </div>
@@ -495,9 +495,9 @@ export default function Dashboard() {
                 </div>
               ) : (
                 <div className="py-8 text-center text-gray-500">
-                  <Lightbulb className="w-12 h-12 mx-auto mb-4 text-gray-300" />
-                  <p className="font-semibold text-gray-900 mb-2">No recommendations yet</p>
-                  <p className="text-sm mb-4">Analyze your usage to discover cost optimization opportunities</p>
+                  <Lightbulb className="w-12 h-12 mx-auto mb-4 text-muted-foreground/40" />
+                  <p className="font-semibold text-foreground mb-2">No recommendations yet</p>
+                  <p className="text-sm text-muted-foreground mb-4">Analyze your usage to discover cost optimization opportunities</p>
                   <Button
                     size="sm"
                     onClick={handleGenerateRecommendations}
@@ -511,7 +511,7 @@ export default function Dashboard() {
           </Card>
 
           {/* Recent Activity */}
-          <Card className="border-gray-200 bg-white">
+          <Card className="border-border">
             <CardHeader>
               <CardTitle>Recent Activity</CardTitle>
               <CardDescription>Latest API requests</CardDescription>
@@ -520,20 +520,20 @@ export default function Dashboard() {
               {recentRequests.length > 0 ? (
                 <div className="space-y-3">
                   {recentRequests.map((req) => (
-                    <div key={req.id} className="flex items-center justify-between p-3 rounded-lg border border-gray-200 bg-white hover:border-brand-primary transition-colors">
+                    <div key={req.id} className="flex items-center justify-between p-3 rounded-lg border border-border hover:border-brand-primary transition-colors">
                       <div className="flex items-center space-x-3">
-                        <Clock className="w-4 h-4 text-gray-400" />
+                        <Clock className="w-4 h-4 text-muted-foreground" />
                         <div>
-                          <p className="text-sm font-medium text-gray-900">{req.model}</p>
-                          <p className="text-xs text-gray-500">
+                          <p className="text-sm font-medium text-foreground">{req.model}</p>
+                          <p className="text-xs text-muted-foreground">
                             {new Date(req.timestamp).toLocaleTimeString()} • {req.input_tokens + req.output_tokens} tokens
                           </p>
                         </div>
                       </div>
                       <div className="text-right">
-                        <p className="text-sm font-semibold text-gray-900">{formatCurrency(req.cost)}</p>
+                        <p className="text-sm font-semibold text-foreground">{formatCurrency(req.cost)}</p>
                         {req.feature && (
-                          <Badge variant="secondary" className="text-xs mt-1 bg-gray-100 text-gray-600">
+                          <Badge variant="secondary" className="text-xs mt-1">
                             {req.feature}
                           </Badge>
                         )}
@@ -545,7 +545,7 @@ export default function Dashboard() {
                   </Button>
                 </div>
               ) : (
-                <div className="py-8 text-center text-gray-500">
+                <div className="py-8 text-center text-muted-foreground">
                   No requests yet
                 </div>
               )}

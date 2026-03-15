@@ -13,14 +13,14 @@ interface FilterBannerProps {
 const FilterBanner = memo(function FilterBanner({ filterType, filterValue, onClear }: FilterBannerProps) {
   return (
     <motion.div
-      className="bg-blue-50 border border-blue-200 rounded-lg p-3 flex items-center justify-between"
+      className="bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800 rounded-lg p-3 flex items-center justify-between"
       variants={slideDownVariants}
       initial="hidden"
       animate="visible"
       exit="exit"
     >
       <div className="flex items-center gap-2">
-        <span className="text-sm text-gray-700">
+        <span className="text-sm text-foreground">
           Filtered by <span className="font-semibold">{filterType}:</span>{' '}
           <span className="font-medium">{filterValue}</span>
         </span>
