@@ -1,6 +1,4 @@
 export default function AuthSplitPanel() {
-  const bars = [38, 52, 44, 62, 48, 70, 64, 82, 74, 90, 84, 46];
-
   return (
     <div className="hidden lg:flex lg:w-1/2 relative flex-col bg-[#0A2540] overflow-hidden">
       {/* Radial glow */}
@@ -32,66 +30,65 @@ export default function AuthSplitPanel() {
           </h2>
         </div>
 
-        <p className="text-white/55 text-[0.9375rem] leading-relaxed mb-8">
-          Track every token. Find every waste.
+        <p className="text-white/55 text-[0.9375rem] leading-relaxed mb-10">
+          One line of code. Full visibility into every LLM call.
           <br />
-          Save 40–60% on LLM spend with zero code changes.
+          Get your first savings recommendation within 24 hours.
         </p>
 
-        {/* Savings preview card */}
-        <div className="bg-white/[0.06] border border-white/10 rounded-xl p-5 mb-4 backdrop-blur-sm">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-white/45 text-[0.6875rem] font-semibold uppercase tracking-wider">
-              Monthly Savings
-            </span>
-            <span className="text-emerald-400 text-[0.75rem] font-medium bg-emerald-400/10 px-2.5 py-0.5 rounded-full">
-              ↑ 52% saved
-            </span>
-          </div>
-          <div className="text-white text-[2rem] font-bold tracking-tight mb-0.5">$12,400</div>
-          <div className="text-white/35 text-xs mb-4">vs. $25,800 prior month spend</div>
-          {/* Mini bar chart */}
-          <div className="flex items-end gap-1 h-9">
-            {bars.map((h, i) => (
-              <div
-                key={i}
-                className="flex-1 rounded-sm transition-all"
-                style={{
-                  height: `${h}%`,
-                  background: i === bars.length - 1 ? 'rgba(96,165,250,0.9)' : 'rgba(255,255,255,0.15)',
-                }}
-              />
-            ))}
-          </div>
-        </div>
-
-        {/* Quote */}
-        <div className="bg-white/[0.04] border border-white/[0.08] rounded-xl p-5 mb-8">
-          <p className="text-white/75 text-[0.875rem] leading-relaxed mb-3">
-            "Saved us $12K/month on our OpenAI bill. Setup took 5 minutes — just a one-line endpoint change."
-          </p>
-          <div className="flex items-center gap-2.5">
-            <div className="w-7 h-7 rounded-full bg-blue-500/25 border border-blue-400/20 flex items-center justify-center text-[0.6875rem] text-blue-300 font-semibold shrink-0">
-              AT
+        {/* How it works */}
+        <div className="mb-8">
+          <span className="text-white/40 text-[0.6875rem] font-semibold uppercase tracking-wider">
+            How it works
+          </span>
+          <div className="mt-4 space-y-4">
+            <div className="flex items-start gap-3.5">
+              <span className="text-[#00D4AA] text-[0.8125rem] font-bold leading-6 shrink-0">1.</span>
+              <div>
+                <div className="text-white text-[0.875rem] font-medium leading-6">Point your API calls to Preto</div>
+                <div className="text-white/40 text-[0.8125rem] leading-snug mt-0.5">Swap your base URL — one line, no SDK</div>
+              </div>
             </div>
-            <span className="text-white/35 text-xs">Alex T., CTO at TechCorp</span>
+            <div className="flex items-start gap-3.5">
+              <span className="text-[#00D4AA] text-[0.8125rem] font-bold leading-6 shrink-0">2.</span>
+              <div>
+                <div className="text-white text-[0.875rem] font-medium leading-6">See every token and dollar in real time</div>
+                <div className="text-white/40 text-[0.8125rem] leading-snug mt-0.5">Dashboard tracks cost, latency, and usage per model</div>
+              </div>
+            </div>
+            <div className="flex items-start gap-3.5">
+              <span className="text-[#00D4AA] text-[0.8125rem] font-bold leading-6 shrink-0">3.</span>
+              <div>
+                <div className="text-white text-[0.875rem] font-medium leading-6">Get actionable savings recommendations</div>
+                <div className="text-white/40 text-[0.8125rem] leading-snug mt-0.5">We analyze your traffic and suggest cheaper models, caching, and prompt tweaks</div>
+              </div>
+            </div>
           </div>
         </div>
 
-        {/* Stats */}
-        <div className="mt-auto grid grid-cols-3 gap-4 pt-6 border-t border-white/[0.09]">
-          <div>
-            <div className="text-white text-2xl font-bold tracking-tight">$2.4M</div>
-            <div className="text-white/35 text-xs mt-0.5">saved for teams</div>
+        {/* Value props */}
+        <div className="flex gap-3 mb-8">
+          <div className="flex-1 bg-white/[0.04] border border-white/[0.08] rounded-lg px-3 py-3 text-center">
+            <div className="text-white text-[0.8125rem] font-medium">Zero modification</div>
+            <div className="text-white/35 text-[0.6875rem] mt-0.5">Requests pass through unchanged</div>
           </div>
-          <div>
-            <div className="text-white text-2xl font-bold tracking-tight">50M+</div>
-            <div className="text-white/35 text-xs mt-0.5">requests tracked</div>
+          <div className="flex-1 bg-white/[0.04] border border-white/[0.08] rounded-lg px-3 py-3 text-center">
+            <div className="text-white text-[0.8125rem] font-medium">&lt;50ms latency</div>
+            <div className="text-white/35 text-[0.6875rem] mt-0.5">Proxy overhead you won't notice</div>
           </div>
-          <div>
-            <div className="text-white text-2xl font-bold tracking-tight">500+</div>
-            <div className="text-white/35 text-xs mt-0.5">teams worldwide</div>
+          <div className="flex-1 bg-white/[0.04] border border-white/[0.08] rounded-lg px-3 py-3 text-center">
+            <div className="text-white text-[0.8125rem] font-medium">Free tier</div>
+            <div className="text-white/35 text-[0.6875rem] mt-0.5">10K requests/mo, no card required</div>
           </div>
+        </div>
+
+        {/* Founder note */}
+        <div className="mt-auto pt-6 border-t border-white/[0.09]">
+          <p className="text-white/40 text-[0.8125rem] leading-relaxed">
+            Built by{' '}
+            <span className="text-white/60 font-medium">Gaurav Dagade</span>
+            {' '}— I was tired of guessing where my OpenAI budget went. Preto is the tool I wished existed.
+          </p>
         </div>
       </div>
     </div>
