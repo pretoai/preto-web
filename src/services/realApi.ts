@@ -182,6 +182,11 @@ export async function getRequests(params: {
       latency: log.latency_ms,
       prompt: log.prompt,
       completion: log.completion,
+      model_requested: log.model_requested,
+      model_routed: log.model_routed,
+      routing_applied: log.routing_applied,
+      routing_reason: log.routing_reason,
+      routing_confidence: log.routing_confidence,
     })),
     total: response.total,
     page,
@@ -207,6 +212,11 @@ export async function getRequest(requestId: string): Promise<Request> {
     latency: log.latency_ms,
     prompt: log.prompt,
     completion: log.completion,
+    model_requested: log.model_requested,
+    model_routed: log.model_routed,
+    routing_applied: log.routing_applied,
+    routing_reason: log.routing_reason,
+    routing_confidence: log.routing_confidence,
   };
 }
 
@@ -742,6 +752,87 @@ export async function getInvoices(): Promise<any[]> {
 }
 
 // ============================================================================
+// BUDGET OPERATIONS
+// ============================================================================
+
+export interface BudgetStatus {
+  enforcement_mode: 'none' | 'soft' | 'hard';
+  monthly_spend_cap: number | null;
+  current_month_spend_usd: number;
+}
+
+export async function getBudgetSettings(): Promise<BudgetStatus> {
+  return http.get<BudgetStatus>('/settings/budget');
+}
+
+export async function updateBudgetSettings(data: {
+  enforcement_mode: string;
+  monthly_spend_cap: number | null;
+}): Promise<BudgetStatus> {
+  return http.put<BudgetStatus>('/settings/budget', data);
+}
+
+// ============================================================================
+// ROUTING OPERATIONS
+// ============================================================================
+
+export interface RoutingConfig {
+  enabled: boolean;
+  dry_run: boolean;
+  dry_run_override: boolean;
+  confidence_threshold: number;
+  mode: string;
+  paused_reason: string | null;
+  simulation_ready: boolean;
+}
+
+export interface RoutingRule {
+  id: number;
+  name: string;
+  priority: number;
+  max_tokens: number | null;
+  min_tokens: number | null;
+  target_model: string;
+  target_provider: string;
+  is_active: boolean;
+  is_builtin: boolean;
+  description: string | null;
+}
+
+export async function getRoutingConfig(): Promise<RoutingConfig> {
+  return http.get<RoutingConfig>('/routing/config');
+}
+
+export async function updateRoutingConfig(data: Partial<RoutingConfig>): Promise<RoutingConfig> {
+  return http.put<RoutingConfig>('/routing/config', data);
+}
+
+export async function enableLiveRouting(): Promise<RoutingConfig> {
+  return http.post<RoutingConfig>('/routing/config/enable-live');
+}
+
+export async function getRoutingRules(): Promise<RoutingRule[]> {
+  return http.get<RoutingRule[]>('/routing/rules');
+}
+
+export async function createRoutingRule(data: {
+  name: string;
+  max_tokens?: number | null;
+  target_model: string;
+  target_provider: string;
+}): Promise<RoutingRule> {
+  return http.post<RoutingRule>('/routing/rules', data);
+}
+
+export async function updateRoutingRule(id: number, data: Partial<RoutingRule>): Promise<RoutingRule> {
+  return http.put<RoutingRule>(`/routing/rules/${id}`, data);
+}
+
+export async function deleteRoutingRule(id: number): Promise<void> {
+  return http.delete<void>(`/routing/rules/${id}`);
+}
+
+// ============================================================================
 // SAVINGS (Phase 1)
 // ============================================================================
 
@@ -751,6 +842,7 @@ export interface DashboardSavings {
   routing_usd: number;
   caching_usd: number;
   recommendation_usd: number;
+  routed_requests_today: number;
   last_updated: string | null;
 }
 
@@ -761,6 +853,7 @@ export async function getDashboardSavings(): Promise<DashboardSavings> {
     routing_usd: 0,
     caching_usd: 0,
     recommendation_usd: 0,
+    routed_requests_today: 0,
     last_updated: null,
   }));
 }

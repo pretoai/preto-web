@@ -1,59 +1,32 @@
 import { useState, useEffect } from "react";
-
-interface RoutingConfig {
-  enabled: boolean;
-  dry_run: boolean;
-  dry_run_override: boolean;
-  confidence_threshold: number;
-  mode: string;
-  paused_reason: string | null;
-  simulation_ready: boolean;
-}
-
-interface RoutingRule {
-  id: number;
-  name: string;
-  priority: number;
-  max_tokens: number | null;
-  min_tokens: number | null;
-  target_model: string;
-  target_provider: string;
-  is_active: boolean;
-  is_builtin: boolean;
-  description: string | null;
-}
+import {
+  getRoutingConfig,
+  updateRoutingConfig,
+  enableLiveRouting,
+  getRoutingRules,
+  createRoutingRule,
+  updateRoutingRule,
+  deleteRoutingRule,
+} from "@/services/api";
+import type { RoutingConfig, RoutingRule } from "@/services/realApi";
 
 export default function SettingsRouting() {
   const [config, setConfig] = useState<RoutingConfig | null>(null);
   const [rules, setRules] = useState<RoutingRule[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [showNewRule, setShowNewRule] = useState(false);
-  const [newRule, setNewRule] = useState({ name: "", max_tokens: "", target_model: "", target_provider: "openai" });
+  const [showRuleForm, setShowRuleForm] = useState(false);
+  const [editingRuleId, setEditingRuleId] = useState<number | null>(null);
+  const [ruleForm, setRuleForm] = useState({ name: "", max_tokens: "", target_model: "", target_provider: "openai" });
 
   useEffect(() => {
     Promise.all([fetchConfig(), fetchRules()]).finally(() => setLoading(false));
   }, []);
 
-  async function apiCall(path: string, options?: RequestInit) {
-    const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:8000/api/v1";
-    const token = localStorage.getItem("access_token");
-    const workspaceId = localStorage.getItem("workspace_id");
-    return fetch(`${apiUrl}${path}`, {
-      ...options,
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-        "X-Workspace-ID": workspaceId || "",
-        ...options?.headers,
-      },
-    });
-  }
-
   async function fetchConfig() {
     try {
-      const res = await apiCall("/routing/config");
-      if (res.ok) setConfig(await res.json());
+      const data = await getRoutingConfig();
+      setConfig(data);
     } catch {
       setConfig({ enabled: false, dry_run: true, dry_run_override: true, confidence_threshold: 0.6, mode: "rule_based", paused_reason: null, simulation_ready: false });
     }
@@ -61,8 +34,8 @@ export default function SettingsRouting() {
 
   async function fetchRules() {
     try {
-      const res = await apiCall("/routing/rules");
-      if (res.ok) setRules(await res.json());
+      const data = await getRoutingRules();
+      setRules(data);
     } catch { /* ignore */ }
   }
 
@@ -70,47 +43,64 @@ export default function SettingsRouting() {
     if (!config) return;
     setSaving(true);
     try {
-      const res = await apiCall("/routing/config", {
-        method: "PUT",
-        body: JSON.stringify({ enabled: !config.enabled }),
-      });
-      if (res.ok) setConfig(await res.json());
+      const data = await updateRoutingConfig({ enabled: !config.enabled });
+      setConfig(data);
     } finally {
       setSaving(false);
     }
   }
 
-  async function enableLive() {
+  async function handleEnableLive() {
     setSaving(true);
     try {
-      await apiCall("/routing/config/enable-live", { method: "POST" });
-      await fetchConfig();
+      const data = await enableLiveRouting();
+      setConfig(data);
     } finally {
       setSaving(false);
     }
   }
 
-  async function createRule() {
-    if (!newRule.name || !newRule.target_model) return;
-    const res = await apiCall("/routing/rules", {
-      method: "POST",
-      body: JSON.stringify({
-        name: newRule.name,
-        max_tokens: newRule.max_tokens ? parseInt(newRule.max_tokens) : null,
-        target_model: newRule.target_model,
-        target_provider: newRule.target_provider,
-      }),
+  function startEditRule(rule: RoutingRule) {
+    setEditingRuleId(rule.id);
+    setRuleForm({
+      name: rule.name,
+      max_tokens: rule.max_tokens ? String(rule.max_tokens) : "",
+      target_model: rule.target_model,
+      target_provider: rule.target_provider,
     });
-    if (res.ok) {
-      await fetchRules();
-      setShowNewRule(false);
-      setNewRule({ name: "", max_tokens: "", target_model: "", target_provider: "openai" });
-    }
+    setShowRuleForm(true);
   }
 
-  async function deleteRule(id: number) {
+  function startNewRule() {
+    setEditingRuleId(null);
+    setRuleForm({ name: "", max_tokens: "", target_model: "", target_provider: "openai" });
+    setShowRuleForm(true);
+  }
+
+  async function submitRule() {
+    if (!ruleForm.name || !ruleForm.target_model) return;
+    const payload = {
+      name: ruleForm.name,
+      max_tokens: ruleForm.max_tokens ? parseInt(ruleForm.max_tokens) : null,
+      target_model: ruleForm.target_model,
+      target_provider: ruleForm.target_provider,
+    };
+    try {
+      if (editingRuleId) {
+        await updateRoutingRule(editingRuleId, payload);
+      } else {
+        await createRoutingRule(payload);
+      }
+      await fetchRules();
+      setShowRuleForm(false);
+      setEditingRuleId(null);
+      setRuleForm({ name: "", max_tokens: "", target_model: "", target_provider: "openai" });
+    } catch { /* ignore */ }
+  }
+
+  async function handleDeleteRule(id: number) {
     if (!confirm("Delete this routing rule?")) return;
-    await apiCall(`/routing/rules/${id}`, { method: "DELETE" });
+    await deleteRoutingRule(id);
     await fetchRules();
   }
 
@@ -150,7 +140,7 @@ export default function SettingsRouting() {
           </div>
           {config.simulation_ready && (
             <button
-              onClick={enableLive}
+              onClick={handleEnableLive}
               disabled={saving}
               className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium rounded-md"
             >
@@ -189,14 +179,14 @@ export default function SettingsRouting() {
           <div className="flex items-center justify-between">
             <label className="text-sm font-medium text-foreground">Routing Rules</label>
             <button
-              onClick={() => setShowNewRule(true)}
+              onClick={startNewRule}
               className="text-xs text-blue-400 hover:text-blue-300"
             >
               + Add Rule
             </button>
           </div>
 
-          {rules.length === 0 && !showNewRule && (
+          {rules.length === 0 && !showRuleForm && (
             <div className="text-center py-8 text-muted-foreground text-sm border border-dashed border-border rounded-lg">
               No routing rules yet. Add a rule to get started.
             </div>
@@ -216,24 +206,29 @@ export default function SettingsRouting() {
                   </div>
                 </div>
                 {!rule.is_builtin && (
-                  <button onClick={() => deleteRule(rule.id)} className="text-muted-foreground hover:text-red-400 text-xs">
-                    Delete
-                  </button>
+                  <div className="flex gap-2">
+                    <button onClick={() => startEditRule(rule)} className="text-muted-foreground hover:text-blue-400 text-xs">
+                      Edit
+                    </button>
+                    <button onClick={() => handleDeleteRule(rule.id)} className="text-muted-foreground hover:text-red-400 text-xs">
+                      Delete
+                    </button>
+                  </div>
                 )}
               </div>
             ))}
           </div>
 
-          {/* New Rule Form */}
-          {showNewRule && (
+          {/* Rule Form (Create / Edit) */}
+          {showRuleForm && (
             <div className="p-4 rounded-lg bg-muted border border-blue-500/30 space-y-3">
-              <p className="text-sm font-medium text-foreground">New Routing Rule</p>
+              <p className="text-sm font-medium text-foreground">{editingRuleId ? "Edit Routing Rule" : "New Routing Rule"}</p>
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="text-xs text-muted-foreground">Rule Name</label>
                   <input
-                    value={newRule.name}
-                    onChange={(e) => setNewRule({ ...newRule, name: e.target.value })}
+                    value={ruleForm.name}
+                    onChange={(e) => setRuleForm({ ...ruleForm, name: e.target.value })}
                     placeholder="e.g. Simple tasks"
                     className="w-full mt-1 bg-background border border-border rounded px-2 py-1.5 text-sm text-foreground"
                   />
@@ -242,8 +237,8 @@ export default function SettingsRouting() {
                   <label className="text-xs text-muted-foreground">Max Tokens (trigger)</label>
                   <input
                     type="number"
-                    value={newRule.max_tokens}
-                    onChange={(e) => setNewRule({ ...newRule, max_tokens: e.target.value })}
+                    value={ruleForm.max_tokens}
+                    onChange={(e) => setRuleForm({ ...ruleForm, max_tokens: e.target.value })}
                     placeholder="e.g. 500"
                     className="w-full mt-1 bg-background border border-border rounded px-2 py-1.5 text-sm text-foreground"
                   />
@@ -251,8 +246,8 @@ export default function SettingsRouting() {
                 <div>
                   <label className="text-xs text-muted-foreground">Target Model</label>
                   <input
-                    value={newRule.target_model}
-                    onChange={(e) => setNewRule({ ...newRule, target_model: e.target.value })}
+                    value={ruleForm.target_model}
+                    onChange={(e) => setRuleForm({ ...ruleForm, target_model: e.target.value })}
                     placeholder="e.g. gpt-4o-mini"
                     className="w-full mt-1 bg-background border border-border rounded px-2 py-1.5 text-sm text-foreground"
                   />
@@ -260,8 +255,8 @@ export default function SettingsRouting() {
                 <div>
                   <label className="text-xs text-muted-foreground">Provider</label>
                   <select
-                    value={newRule.target_provider}
-                    onChange={(e) => setNewRule({ ...newRule, target_provider: e.target.value })}
+                    value={ruleForm.target_provider}
+                    onChange={(e) => setRuleForm({ ...ruleForm, target_provider: e.target.value })}
                     className="w-full mt-1 bg-background border border-border rounded px-2 py-1.5 text-sm text-foreground"
                   >
                     <option value="openai">OpenAI</option>
@@ -271,11 +266,11 @@ export default function SettingsRouting() {
                 </div>
               </div>
               <div className="flex gap-2 pt-1">
-                <button onClick={() => setShowNewRule(false)} className="flex-1 py-1.5 border border-border text-muted-foreground text-xs rounded">
+                <button onClick={() => { setShowRuleForm(false); setEditingRuleId(null); }} className="flex-1 py-1.5 border border-border text-muted-foreground text-xs rounded">
                   Cancel
                 </button>
-                <button onClick={createRule} className="flex-1 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium rounded">
-                  Create Rule
+                <button onClick={submitRule} className="flex-1 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium rounded">
+                  {editingRuleId ? "Update Rule" : "Create Rule"}
                 </button>
               </div>
             </div>

@@ -2,6 +2,8 @@ import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { getBudgetSettings, updateBudgetSettings } from "@/services/api";
+import type { BudgetStatus } from "@/services/realApi";
 
 const budgetSchema = z.object({
   enforcement_mode: z.enum(["none", "soft", "hard"]),
@@ -9,12 +11,6 @@ const budgetSchema = z.object({
 });
 
 type BudgetFormValues = z.infer<typeof budgetSchema>;
-
-interface BudgetStatus {
-  enforcement_mode: "none" | "soft" | "hard";
-  monthly_spend_cap: number | null;
-  current_month_spend_usd: number;
-}
 
 export default function SettingsBudget() {
   const [status, setStatus] = useState<BudgetStatus | null>(null);
@@ -40,23 +36,11 @@ export default function SettingsBudget() {
 
   async function fetchBudgetStatus() {
     try {
-      const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:8000/api/v1";
-      const token = localStorage.getItem("access_token");
-      const workspaceId = localStorage.getItem("workspace_id");
-      const res = await fetch(`${apiUrl}/settings/budget`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "X-Workspace-ID": workspaceId || "",
-        },
-      });
-      if (res.ok) {
-        const data: BudgetStatus = await res.json();
-        setStatus(data);
-        setValue("enforcement_mode", data.enforcement_mode);
-        setValue("monthly_spend_cap", data.monthly_spend_cap);
-      }
+      const data = await getBudgetSettings();
+      setStatus(data);
+      setValue("enforcement_mode", data.enforcement_mode);
+      setValue("monthly_spend_cap", data.monthly_spend_cap);
     } catch (e) {
-      // mock data for development
       setStatus({ enforcement_mode: "none", monthly_spend_cap: null, current_month_spend_usd: 0 });
     } finally {
       setLoading(false);
@@ -83,18 +67,7 @@ export default function SettingsBudget() {
   async function onSubmit(data: BudgetFormValues) {
     setSaving(true);
     try {
-      const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:8000/api/v1";
-      const token = localStorage.getItem("access_token");
-      const workspaceId = localStorage.getItem("workspace_id");
-      await fetch(`${apiUrl}/settings/budget`, {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-          "X-Workspace-ID": workspaceId || "",
-        },
-        body: JSON.stringify(data),
-      });
+      await updateBudgetSettings(data);
       await fetchBudgetStatus();
     } finally {
       setSaving(false);

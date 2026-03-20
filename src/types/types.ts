@@ -65,6 +65,11 @@ export interface Request {
   latency?: number;
   prompt?: string;
   completion?: string;
+  model_requested?: string;
+  model_routed?: string;
+  routing_applied?: boolean;
+  routing_reason?: string;
+  routing_confidence?: number;
 }
 
 export type RecommendationType = 

@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Download, Search, Filter, AlertTriangle } from 'lucide-react';
+import { Download, Search, Filter, AlertTriangle, ArrowRight } from 'lucide-react';
 import { useLogs } from '@/hooks/useLogs';
 import { exportLogsCSV } from '@/services/api';
 import { useToast } from '@/hooks/use-toast';
@@ -298,11 +298,19 @@ export default function RequestLogs() {
                             </div>
                           </div>
 
-                          {req.feature && (
-                            <div className="mt-3">
-                              <Badge variant="secondary" className="bg-muted text-foreground">
-                                {req.feature}
-                              </Badge>
+                          {(req.feature || (req.model_routed && req.model_routed !== req.model)) && (
+                            <div className="mt-3 flex flex-wrap gap-2">
+                              {req.feature && (
+                                <Badge variant="secondary" className="bg-muted text-foreground">
+                                  {req.feature}
+                                </Badge>
+                              )}
+                              {req.model_routed && req.model_routed !== req.model && (
+                                <Badge variant="outline" className="border-blue-500/50 text-blue-500 text-xs">
+                                  <ArrowRight className="w-3 h-3 mr-1" />
+                                  {req.model_routed}
+                                </Badge>
+                              )}
                             </div>
                           )}
                         </CardContent>
@@ -316,6 +324,7 @@ export default function RequestLogs() {
                       <TableRow>
                         <TableHead>Timestamp</TableHead>
                         <TableHead>Model</TableHead>
+                        <TableHead>Routing</TableHead>
                         <TableHead className="text-right">Input Tokens</TableHead>
                         <TableHead className="text-right">Output Tokens</TableHead>
                         <TableHead className="text-right">Cost</TableHead>
@@ -335,6 +344,16 @@ export default function RequestLogs() {
                           </TableCell>
                           <TableCell>
                             <Badge variant="outline" className="border-border text-foreground">{req.model}</Badge>
+                          </TableCell>
+                          <TableCell>
+                            {req.model_routed && req.model_routed !== req.model ? (
+                              <Badge variant="outline" className="border-blue-500/50 text-blue-500 text-xs">
+                                <ArrowRight className="w-3 h-3 mr-1" />
+                                {req.model_routed}
+                              </Badge>
+                            ) : (
+                              <span className="text-muted-foreground text-sm">—</span>
+                            )}
                           </TableCell>
                           <TableCell className="text-right text-foreground">{req.input_tokens.toLocaleString()}</TableCell>
                           <TableCell className="text-right text-foreground">{req.output_tokens.toLocaleString()}</TableCell>
