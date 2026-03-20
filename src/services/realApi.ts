@@ -707,18 +707,30 @@ export async function getBillingInfo(): Promise<{
   limit: number;
   seats: number;
   seat_limit: number;
+  subscription?: {
+    subscription_id: string;
+    provider: string;
+    status: string;
+    current_period_end: string | null;
+    cancel_at_period_end: boolean;
+  } | null;
+  razorpay_customer_id?: string | null;
 }> {
   return http.get('/billing');
 }
 
-export async function createCheckoutSession(tier: string): Promise<{
+export async function createCheckoutSession(plan: string): Promise<{
   checkout_url: string;
 }> {
-  return http.post('/billing/checkout', { tier });
+  return http.post('/billing/checkout', { plan });
 }
 
-export async function downgradePlan(tier: string): Promise<void> {
-  return http.post('/billing/downgrade', { tier });
+export async function downgradePlan(plan: string): Promise<void> {
+  return http.post('/billing/downgrade', { plan });
+}
+
+export async function cancelScheduledDowngrade(): Promise<void> {
+  return http.post('/billing/downgrade/cancel', {});
 }
 
 export async function getCustomerPortal(): Promise<{ portal_url: string }> {
