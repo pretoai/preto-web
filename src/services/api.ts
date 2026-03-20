@@ -389,3 +389,86 @@ export const deleteRoutingRule = USE_MOCK
   ? async () => {}
   : RealAPI.deleteRoutingRule;
 
+// ============================================================================
+// GUARDRAILS OPERATIONS (WS11)
+// ============================================================================
+export const getGuardrailConfig = USE_MOCK
+  ? async () => ({ pii_masking_enabled: false, blocked_topics: null, custom_rules_json: null })
+  : RealAPI.getGuardrailConfig;
+
+export const updateGuardrailConfig = USE_MOCK
+  ? async (data: any) => ({ pii_masking_enabled: false, blocked_topics: null, custom_rules_json: null, ...data })
+  : RealAPI.updateGuardrailConfig;
+
+// ============================================================================
+// FORECASTING OPERATIONS (WS1)
+// ============================================================================
+export const getForecast = USE_MOCK
+  ? async (days: number = 30) => ({
+      forecast: { dates: [], point: [], lower: [], upper: [] },
+      training_days: 0,
+    })
+  : RealAPI.getForecast;
+
+export const getForecastAnomalies = USE_MOCK
+  ? async () => ({ anomalies: [] })
+  : RealAPI.getForecastAnomalies;
+
+export const getBudgetProjection = USE_MOCK
+  ? async () => ({ exhaustion_date: null, projected_monthly_spend: null, budget_usd: null, days_remaining: null })
+  : RealAPI.getBudgetProjection;
+
+// ============================================================================
+// COMPARISON OPERATIONS (WS2)
+// ============================================================================
+export const getProviderComparison = USE_MOCK
+  ? async () => ({ models: [], total_current_cost_cents: 0, best_savings_cents: 0 })
+  : RealAPI.getProviderComparison;
+
+export const getWhatIfAnalysis = USE_MOCK
+  ? async (_provider: string) => ({
+      target_provider: _provider,
+      current_cost_cents: 0,
+      projected_cost_cents: 0,
+      savings_cents: 0,
+      savings_percentage: 0,
+      model_mappings: [],
+    })
+  : RealAPI.getWhatIfAnalysis;
+
+// ============================================================================
+// CACHE CONFIGURATION OPERATIONS (WS7)
+// ============================================================================
+export const getCacheConfig = USE_MOCK
+  ? async () => ({
+      enabled: false,
+      ttl_seconds: 3600,
+      max_entry_size_bytes: 1048576,
+      excluded_models: [],
+      semantic_enabled: false,
+      similarity_threshold: 0.95,
+    })
+  : RealAPI.getCacheConfig;
+
+export const updateCacheConfig = USE_MOCK
+  ? async (data: any) => ({
+      enabled: false,
+      ttl_seconds: 3600,
+      max_entry_size_bytes: 1048576,
+      excluded_models: [],
+      semantic_enabled: false,
+      similarity_threshold: 0.95,
+      ...data,
+    })
+  : RealAPI.updateCacheConfig;
+
+export const getCacheStats = USE_MOCK
+  ? async () => ({
+      total_requests: 0,
+      cache_hits: 0,
+      cache_misses: 0,
+      hit_rate: 0,
+      estimated_savings_usd: 0,
+    })
+  : RealAPI.getCacheStats;
+

@@ -15,6 +15,9 @@ import RequestLogs from './pages/RequestLogs';
 import Alerts from './pages/Alerts';
 import IntegrationGuide from './pages/IntegrationGuide';
 import Settings from './pages/Settings';
+import CostAllocation from './pages/CostAllocation';
+import Forecasting from './pages/Forecasting';
+import Comparison from './pages/Comparison';
 import type { ReactNode } from 'react';
 
 interface RouteConfig {
@@ -99,6 +102,21 @@ const routes: RouteConfig[] = [
     element: <Alerts />,
   },
   {
+    name: 'Cost Allocation',
+    path: '/cost-allocation',
+    element: <CostAllocation />,
+  },
+  {
+    name: 'Forecasting',
+    path: '/forecasting',
+    element: <Forecasting />,
+  },
+  {
+    name: 'Comparison',
+    path: '/comparison',
+    element: <Comparison />,
+  },
+  {
     name: 'Integration Guide',
     path: '/integration-guide',
     element: <IntegrationGuide />,
@@ -149,6 +167,30 @@ const routes: RouteConfig[] = [
   {
     name: 'Settings - Routing',
     path: '/settings/routing',
+    element: <Settings />,
+    visible: false,
+  },
+  {
+    name: 'Settings - Guardrails',
+    path: '/settings/guardrails',
+    element: <Settings />,
+    visible: false,
+  },
+  {
+    name: 'Settings - Webhooks',
+    path: '/settings/webhooks',
+    element: <Settings />,
+    visible: false,
+  },
+  {
+    name: 'Settings - Integrations',
+    path: '/settings/integrations',
+    element: <Settings />,
+    visible: false,
+  },
+  {
+    name: 'Settings - Caching',
+    path: '/settings/caching',
     element: <Settings />,
     visible: false,
   },

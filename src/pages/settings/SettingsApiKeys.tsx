@@ -9,7 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Copy, Plus, Trash2, CheckCircle, XCircle, Lock, AlertTriangle } from 'lucide-react';
+import { Copy, Plus, Trash2, CheckCircle, XCircle, Lock, AlertTriangle, DollarSign, Gauge, Zap } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import {
@@ -46,6 +46,12 @@ export default function SettingsApiKeys() {
   const [newKeyValue, setNewKeyValue] = useState('');
   const [showNewKeyDialog, setShowNewKeyDialog] = useState(false);
   const [creatingKey, setCreatingKey] = useState(false);
+
+  // Enhanced key fields (WS9)
+  const [newKeyBudget, setNewKeyBudget] = useState('');
+  const [newKeyTPM, setNewKeyTPM] = useState('');
+  const [newKeyRPM, setNewKeyRPM] = useState('');
+  const [newKeyModels, setNewKeyModels] = useState('');
 
   // Provider Keys state
   const [providerKeys, setProviderKeys] = useState<ProviderKey[]>([]);
@@ -101,10 +107,27 @@ export default function SettingsApiKeys() {
     if (!newKeyName) return;
     setCreatingKey(true);
     try {
-      const result = await createApiKey(newKeyName);
+      const options: {
+        monthly_budget_usd?: number;
+        tpm_limit?: number;
+        rpm_limit?: number;
+        allowed_models?: string[];
+      } = {};
+      if (newKeyBudget) options.monthly_budget_usd = parseFloat(newKeyBudget);
+      if (newKeyTPM) options.tpm_limit = parseInt(newKeyTPM, 10);
+      if (newKeyRPM) options.rpm_limit = parseInt(newKeyRPM, 10);
+      if (newKeyModels.trim()) {
+        options.allowed_models = newKeyModels.split(',').map(m => m.trim()).filter(Boolean);
+      }
+
+      const result = await createApiKey(newKeyName, Object.keys(options).length > 0 ? options : undefined);
       ph?.capture(Events.API_KEY_CREATED, { key_name: newKeyName });
       setNewKeyValue(result.api_key);
       setNewKeyName('');
+      setNewKeyBudget('');
+      setNewKeyTPM('');
+      setNewKeyRPM('');
+      setNewKeyModels('');
       await fetchApiKeys();
       toast({
         title: 'API key created',
@@ -301,6 +324,62 @@ export default function SettingsApiKeys() {
                         onChange={(e) => setNewKeyName(e.target.value)}
                       />
                     </div>
+
+                    {/* Enhanced Key Settings (WS9) */}
+                    <div className="border-t pt-4 space-y-3">
+                      <p className="text-sm font-medium text-muted-foreground">Optional Limits</p>
+                      <div className="grid grid-cols-2 gap-3">
+                        <div className="space-y-1">
+                          <Label htmlFor="key-budget" className="text-xs flex items-center gap-1">
+                            <DollarSign className="w-3 h-3" /> Monthly Budget (USD)
+                          </Label>
+                          <Input
+                            id="key-budget"
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            placeholder="e.g., 100.00"
+                            value={newKeyBudget}
+                            onChange={(e) => setNewKeyBudget(e.target.value)}
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label htmlFor="key-tpm" className="text-xs flex items-center gap-1">
+                            <Zap className="w-3 h-3" /> TPM Limit
+                          </Label>
+                          <Input
+                            id="key-tpm"
+                            type="number"
+                            min="0"
+                            placeholder="e.g., 100000"
+                            value={newKeyTPM}
+                            onChange={(e) => setNewKeyTPM(e.target.value)}
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label htmlFor="key-rpm" className="text-xs flex items-center gap-1">
+                            <Gauge className="w-3 h-3" /> RPM Limit
+                          </Label>
+                          <Input
+                            id="key-rpm"
+                            type="number"
+                            min="0"
+                            placeholder="e.g., 60"
+                            value={newKeyRPM}
+                            onChange={(e) => setNewKeyRPM(e.target.value)}
+                          />
+                        </div>
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="key-models" className="text-xs">Allowed Models (comma-separated)</Label>
+                        <Input
+                          id="key-models"
+                          placeholder="e.g., gpt-4o, gpt-4o-mini, claude-3-5-sonnet-20241022"
+                          value={newKeyModels}
+                          onChange={(e) => setNewKeyModels(e.target.value)}
+                        />
+                      </div>
+                    </div>
                   </div>
                 )}
                 <DialogFooter>
@@ -337,6 +416,7 @@ export default function SettingsApiKeys() {
                 <TableRow>
                   <TableHead>Name</TableHead>
                   <TableHead>Key</TableHead>
+                  <TableHead>Limits</TableHead>
                   <TableHead>Created</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
@@ -348,6 +428,33 @@ export default function SettingsApiKeys() {
                     <TableCell className="font-medium">{key.name}</TableCell>
                     <TableCell>
                       <code className="text-sm">{key.key_prefix}...{key.hint}</code>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex flex-wrap gap-1">
+                        {key.monthly_budget_usd != null && (
+                          <Badge variant="outline" className="text-xs">
+                            <DollarSign className="w-3 h-3 mr-0.5" />${key.monthly_budget_usd}/mo
+                          </Badge>
+                        )}
+                        {key.tpm_limit != null && (
+                          <Badge variant="outline" className="text-xs">
+                            <Zap className="w-3 h-3 mr-0.5" />{(key.tpm_limit / 1000).toFixed(0)}k TPM
+                          </Badge>
+                        )}
+                        {key.rpm_limit != null && (
+                          <Badge variant="outline" className="text-xs">
+                            <Gauge className="w-3 h-3 mr-0.5" />{key.rpm_limit} RPM
+                          </Badge>
+                        )}
+                        {key.allowed_models && key.allowed_models.length > 0 && (
+                          <Badge variant="outline" className="text-xs">
+                            {key.allowed_models.length} model{key.allowed_models.length > 1 ? 's' : ''}
+                          </Badge>
+                        )}
+                        {!key.monthly_budget_usd && !key.tpm_limit && !key.rpm_limit && (!key.allowed_models || key.allowed_models.length === 0) && (
+                          <span className="text-xs text-muted-foreground">No limits</span>
+                        )}
+                      </div>
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">
                       {new Date(key.created_at).toLocaleDateString()}
