@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { TrendingUp, TrendingDown, DollarSign, Activity, Zap, Lightbulb, Clock, Tag, Wrench, X, AlertTriangle, PiggyBank } from 'lucide-react';
+import { TrendingUp, TrendingDown, DollarSign, Activity, Zap, Lightbulb, Clock, Tag, Wrench, X, AlertTriangle, PiggyBank, Shuffle } from 'lucide-react';
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis, Cell, Pie, PieChart, Bar, BarChart } from 'recharts';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
 import { useDashboard } from '@/hooks/useDashboard';
@@ -72,7 +72,7 @@ export default function Dashboard() {
   const [dailySpend, setDailySpend] = useState<any[]>([]);
   const [generatingRecs, setGeneratingRecs] = useState(false);
   const [billingInfo, setBillingInfo] = useState<{ usage: number; limit: number; plan: string } | null>(null);
-  const [savings, setSavings] = useState<{ total_usd: number; this_month_usd: number; routing_usd: number; caching_usd: number; recommendation_usd: number } | null>(null);
+  const [savings, setSavings] = useState<{ total_usd: number; this_month_usd: number; routing_usd: number; caching_usd: number; recommendation_usd: number; routed_requests_today: number } | null>(null);
 
   const { onboardingComplete } = useAuth();
   const navigate = useNavigate();
@@ -289,6 +289,36 @@ export default function Dashboard() {
             </div>
           </CardContent>
         </Card>
+
+        {/* Routing Activity Card */}
+        {savings && (savings.routed_requests_today > 0 || savings.routing_usd > 0) && (
+          <Card className="border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/20">
+            <CardContent className="pt-6">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="p-2 bg-blue-100 dark:bg-blue-900/40 rounded-lg">
+                    <Shuffle className="w-6 h-6 text-blue-600 dark:text-blue-400" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-blue-700 dark:text-blue-400">Routing Activity</p>
+                    <p className="text-2xl font-bold text-blue-800 dark:text-blue-300">
+                      {savings.routed_requests_today.toLocaleString()} <span className="text-sm font-normal">requests routed today</span>
+                    </p>
+                  </div>
+                </div>
+                <div className="text-right text-sm space-y-1">
+                  <div className="flex gap-4">
+                    <span className="text-muted-foreground">Routing savings:</span>
+                    <span className="font-semibold text-blue-700 dark:text-blue-400">{formatCurrency(savings.routing_usd)}</span>
+                  </div>
+                  <Button variant="link" className="text-blue-600 dark:text-blue-400 p-0 h-auto text-xs" onClick={() => navigate('/settings/routing')}>
+                    Configure routing
+                  </Button>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
         {/* KPI Cards */}
         {loading && <DashboardKPISkeleton />}

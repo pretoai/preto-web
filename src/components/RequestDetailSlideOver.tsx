@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Copy } from 'lucide-react';
+import { Copy, ArrowRight } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import type { Request } from '@/types';
 
@@ -129,6 +129,38 @@ export default function RequestDetailSlideOver({
                   )}
                 </div>
               </div>
+
+              {/* Routing */}
+              {request.model_routed && request.model_routed !== request.model && (
+                <div>
+                  <h3 className="text-sm font-semibold text-foreground mb-3">Routing</h3>
+                  <div className="p-4 rounded-lg bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800">
+                    <div className="flex items-center gap-2 mb-3">
+                      <Badge variant="outline" className="border-border text-foreground">
+                        {request.model_requested || request.model}
+                      </Badge>
+                      <ArrowRight className="w-4 h-4 text-blue-500" />
+                      <Badge variant="outline" className="border-blue-500 text-blue-500">
+                        {request.model_routed}
+                      </Badge>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3 text-sm">
+                      {request.routing_reason && (
+                        <div>
+                          <p className="text-xs text-muted-foreground">Reason</p>
+                          <p className="text-foreground mt-0.5">{request.routing_reason}</p>
+                        </div>
+                      )}
+                      {request.routing_confidence != null && (
+                        <div>
+                          <p className="text-xs text-muted-foreground">Confidence</p>
+                          <p className="text-foreground mt-0.5">{(request.routing_confidence * 100).toFixed(0)}%</p>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {/* Tags */}
               {(request.feature || request.user_id || request.environment) && (

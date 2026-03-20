@@ -113,7 +113,7 @@ export const getKPIData = USE_MOCK
   : RealAPI.getKPIData;
 
 export const getDashboardSavings = USE_MOCK
-  ? async () => ({ total_usd: 0, this_month_usd: 0, routing_usd: 0, caching_usd: 0, recommendation_usd: 0, last_updated: null })
+  ? async () => ({ total_usd: 0, this_month_usd: 0, routing_usd: 0, caching_usd: 0, recommendation_usd: 0, routed_requests_today: 0, last_updated: null })
   : RealAPI.getDashboardSavings;
 
 // ============================================================================
@@ -346,4 +346,46 @@ export const getCustomerPortal = USE_MOCK
 export const getInvoices = USE_MOCK
   ? async () => []
   : RealAPI.getInvoices;
+
+// ============================================================================
+// BUDGET OPERATIONS
+// ============================================================================
+export const getBudgetSettings = USE_MOCK
+  ? async () => ({ enforcement_mode: 'none' as const, monthly_spend_cap: null, current_month_spend_usd: 0 })
+  : RealAPI.getBudgetSettings;
+
+export const updateBudgetSettings = USE_MOCK
+  ? async () => ({ enforcement_mode: 'none' as const, monthly_spend_cap: null, current_month_spend_usd: 0 })
+  : RealAPI.updateBudgetSettings;
+
+// ============================================================================
+// ROUTING OPERATIONS
+// ============================================================================
+export const getRoutingConfig = USE_MOCK
+  ? async () => ({ enabled: false, dry_run: true, dry_run_override: true, confidence_threshold: 0.6, mode: 'rule_based', paused_reason: null, simulation_ready: false })
+  : RealAPI.getRoutingConfig;
+
+export const updateRoutingConfig = USE_MOCK
+  ? async (data: any) => ({ enabled: false, dry_run: true, dry_run_override: true, confidence_threshold: 0.6, mode: 'rule_based', paused_reason: null, simulation_ready: false, ...data })
+  : RealAPI.updateRoutingConfig;
+
+export const enableLiveRouting = USE_MOCK
+  ? async () => ({ enabled: true, dry_run: false, dry_run_override: false, confidence_threshold: 0.6, mode: 'rule_based', paused_reason: null, simulation_ready: false })
+  : RealAPI.enableLiveRouting;
+
+export const getRoutingRules = USE_MOCK
+  ? async () => []
+  : RealAPI.getRoutingRules;
+
+export const createRoutingRule = USE_MOCK
+  ? async (data: any) => ({ id: 1, priority: 100, min_tokens: null, is_active: true, is_builtin: false, description: null, ...data })
+  : RealAPI.createRoutingRule;
+
+export const updateRoutingRule = USE_MOCK
+  ? async (_id: number, data: any) => ({ id: _id, priority: 100, min_tokens: null, is_active: true, is_builtin: false, description: null, ...data })
+  : RealAPI.updateRoutingRule;
+
+export const deleteRoutingRule = USE_MOCK
+  ? async () => {}
+  : RealAPI.deleteRoutingRule;
 
