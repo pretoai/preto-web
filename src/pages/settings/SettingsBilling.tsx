@@ -4,6 +4,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Events } from '@/lib/analytics/events';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import {
   Dialog,
   DialogContent,
@@ -19,7 +22,8 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import LoadingSpinner from '@/components/common/LoadingSpinner';
 import ErrorMessage from '@/components/common/ErrorMessage';
-import { getBillingInfo, createCheckoutSession, downgradePlan, cancelScheduledDowngrade, getCustomerPortal, getInvoices } from '@/services/api';
+import { getBillingInfo, getPlans, createCheckoutSession, downgradePlan, cancelScheduledDowngrade, getCustomerPortal, getInvoices, submitContactRequest } from '@/services/api';
+import type { PlanInfo, PlansResponse } from '@/services/realApi';
 
 type PlanTier = 'free' | 'pro' | 'business' | 'scale';
 
@@ -60,83 +64,117 @@ interface Invoice {
   invoice_url: string;
 }
 
-const PLAN_FEATURES = {
-  free: {
-    name: 'Free',
-    price: 0,
-    requests: '10K',
-    seats: 1,
-    retention: '30 days',
-    features: [
-      '10,000 requests/month',
-      '1 team member',
-      '30-day retention',
-      'Email alerts only',
-      'Basic recommendations',
-    ],
-  },
-  pro: {
-    name: 'Pro',
-    price: 49,
-    requests: '250K',
-    seats: 5,
-    retention: '90 days',
-    features: [
-      '250,000 requests/month',
-      '5 team members',
-      '90-day retention',
-      'Email & Slack alerts',
-      'Advanced recommendations',
-      'Priority support',
-    ],
-  },
-  business: {
-    name: 'Business',
-    price: 199,
-    requests: '2M',
-    seats: 'Unlimited',
-    retention: '365 days',
-    features: [
-      '2,000,000 requests/month',
-      'Unlimited team members',
-      '365-day retention',
-      'Email, Slack & Webhook alerts',
-      'Custom recommendations',
-      'SSO support',
-      'CSV export',
-      'Dedicated support',
-    ],
-  },
-  scale: {
-    name: 'Scale',
-    price: 999,
-    requests: '10M',
-    seats: 'Unlimited',
-    retention: '2 years',
-    features: [
-      '10,000,000 requests/month',
-      'Unlimited team members',
-      '2-year data retention',
-      'SSO/SAML',
-      'All webhook types',
-      'Auto-routing',
-      'Hard budget enforcement',
-      'Chargeback reports (CSV + PDF)',
-      'Priority email + Slack support (<4h)',
-      '1-hour onboarding call',
-    ],
-  },
+// Feature lists per tier (static — only pricing comes from API)
+const TIER_FEATURES: Record<string, string[]> = {
+  free: [
+    'Email alerts only',
+    'Basic recommendations',
+  ],
+  pro: [
+    'Email & Slack alerts',
+    'Advanced recommendations',
+    'Priority support',
+  ],
+  business: [
+    'Email, Slack & Webhook alerts',
+    'Custom recommendations',
+    'SSO support',
+    'CSV export',
+    'Dedicated support',
+  ],
+  scale: [
+    'SSO/SAML',
+    'All webhook types',
+    'Auto-routing',
+    'Hard budget enforcement',
+    'Chargeback reports (CSV + PDF)',
+    'Priority email + Slack support (<4h)',
+    '1-hour onboarding call',
+  ],
 };
+
+function formatRequests(n: number): string {
+  if (n >= 10_000_000) return `${n / 1_000_000}M`;
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(n % 1_000_000 === 0 ? 0 : 1)}M`;
+  if (n >= 1_000) return `${n / 1_000}K`;
+  return String(n);
+}
+
+function formatRetention(days: number): string {
+  if (days >= 730) return `${Math.round(days / 365)} years`;
+  if (days >= 365) return `${Math.round(days / 365)} year${days >= 730 ? 's' : ''}`;
+  return `${days} days`;
+}
+
+const CURRENCY_SYMBOLS: Record<string, string> = {
+  USD: '$',
+  INR: '₹',
+  EUR: '€',
+  GBP: '£',
+};
+
+function formatPrice(price: number, currency: string): string {
+  const symbol = CURRENCY_SYMBOLS[currency] || currency + ' ';
+  return `${symbol}${price.toLocaleString()}`;
+}
+
+function buildPlanFeatures(plans: PlanInfo[]): Record<string, {
+  name: string;
+  price: number;
+  requests: string;
+  seats: number | string;
+  retention: string;
+  features: string[];
+}> {
+  const result: Record<string, any> = {};
+  for (const p of plans) {
+    const reqStr = formatRequests(p.max_requests);
+    const seats = p.max_members === -1 ? 'Unlimited' : p.max_members;
+    const retention = formatRetention(p.data_retention_days);
+    result[p.tier] = {
+      name: p.name,
+      price: p.price,
+      requests: reqStr,
+      seats,
+      retention,
+      features: [
+        `${p.max_requests.toLocaleString()} requests/month`,
+        `${seats === 'Unlimited' ? 'Unlimited' : seats} team member${seats === 1 ? '' : 's'}`,
+        `${retention} retention`,
+        ...(TIER_FEATURES[p.tier] || []),
+      ],
+    };
+  }
+  return result;
+}
+
+/** Detect country from browser timezone. */
+function detectCountry(): string {
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    // Asia/Kolkata and Asia/Calcutta are the Indian timezones
+    if (tz === 'Asia/Kolkata' || tz === 'Asia/Calcutta') return 'IN';
+  } catch {
+    // Fallback — can't detect
+  }
+  return '';
+}
 
 export default function SettingsBilling() {
   const [billingInfo, setBillingInfo] = useState<BillingInfo | null>(null);
+  const [billingCurrency, setBillingCurrency] = useState<string>('USD');
+  const [checkoutEnabled, setCheckoutEnabled] = useState(true);
+  const [planFeatures, setPlanFeatures] = useState<Record<string, { name: string; price: number; requests: string; seats: number | string; retention: string; features: string[] }>>({});
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
   const [showDowngradeModal, setShowDowngradeModal] = useState(false);
+  const [showContactModal, setShowContactModal] = useState(false);
   const [selectedPlan, setSelectedPlan] = useState<PlanTier | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [isCancellingDowngrade, setIsCancellingDowngrade] = useState(false);
+  const [contactSubmitted, setContactSubmitted] = useState(false);
+  const [contactForm, setContactForm] = useState({ name: '', email: '', company: '', message: '' });
   const { profile } = useAuth();
   const ph = usePostHog();
   const { toast } = useToast();
@@ -152,9 +190,17 @@ export default function SettingsBilling() {
       setLoading(true);
       setError(null);
 
-      // Fetch real billing info from API
-      const billingData = await getBillingInfo();
-      const invoicesData = await getInvoices();
+      const country = detectCountry();
+
+      const [plansResponse, billingData, invoicesData] = await Promise.all([
+        getPlans(country),
+        getBillingInfo(),
+        getInvoices(),
+      ]);
+
+      setBillingCurrency(plansResponse.currency);
+      setCheckoutEnabled(plansResponse.checkout_enabled);
+      setPlanFeatures(buildPlanFeatures(plansResponse.plans));
 
       const mappedBillingInfo: BillingInfo = {
         current_plan: billingData.plan as PlanTier,
@@ -192,6 +238,14 @@ export default function SettingsBilling() {
       return;
     }
 
+    if (!checkoutEnabled) {
+      // Non-India users: show contact form
+      setSelectedPlan(plan);
+      setContactSubmitted(false);
+      setShowContactModal(true);
+      return;
+    }
+
     try {
       setIsProcessing(true);
 
@@ -200,7 +254,6 @@ export default function SettingsBilling() {
         description: 'You will be redirected to the payment page',
       });
 
-      // Call backend to create Stripe checkout session
       ph?.capture(Events.BILLING_PLAN_CHECKOUT_STARTED, { plan_tier: plan });
       const { checkout_url } = await createCheckoutSession(plan);
       window.location.href = checkout_url;
@@ -208,6 +261,35 @@ export default function SettingsBilling() {
       toast({
         title: 'Upgrade failed',
         description: err instanceof Error ? err.message : 'Failed to create checkout session',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const handleContactSubmit = async () => {
+    if (!selectedPlan || !contactForm.name || !contactForm.email) return;
+
+    try {
+      setIsProcessing(true);
+      await submitContactRequest({
+        name: contactForm.name,
+        email: contactForm.email,
+        company: contactForm.company,
+        plan: selectedPlan,
+        message: contactForm.message,
+      });
+      ph?.capture(Events.BILLING_PLAN_CHECKOUT_STARTED, { plan_tier: selectedPlan, type: 'contact' });
+      setContactSubmitted(true);
+      toast({
+        title: 'Request submitted',
+        description: "We'll reach out to you shortly.",
+      });
+    } catch (err) {
+      toast({
+        title: 'Failed to submit',
+        description: err instanceof Error ? err.message : 'Please try again or email us directly',
         variant: 'destructive',
       });
     } finally {
@@ -235,13 +317,12 @@ export default function SettingsBilling() {
     try {
       setIsProcessing(true);
 
-      // Call backend to schedule downgrade
       await downgradePlan(selectedPlan);
       ph?.capture(Events.BILLING_PLAN_DOWNGRADED, { plan_tier: selectedPlan });
 
       toast({
         title: 'Downgrade scheduled',
-        description: `Your plan will change to ${PLAN_FEATURES[selectedPlan].name} at the end of your billing period`,
+        description: `Your plan will change to ${planFeatures[selectedPlan].name} at the end of your billing period`,
       });
 
       setShowDowngradeModal(false);
@@ -295,7 +376,6 @@ export default function SettingsBilling() {
         description: 'Opening billing portal...',
       });
 
-      // Call backend to get Customer Portal URL
       ph?.capture(Events.BILLING_PORTAL_OPENED);
       const { portal_url } = await getCustomerPortal();
       if (portal_url) {
@@ -318,6 +398,10 @@ export default function SettingsBilling() {
     }
   };
 
+  /** Render the upgrade/contact button label. */
+  const upgradeButtonLabel = (planName: string) =>
+    checkoutEnabled ? `Upgrade to ${planName}` : `Get ${planName} Pricing`;
+
   if (loading) {
     return (
       <div className="py-12">
@@ -330,11 +414,11 @@ export default function SettingsBilling() {
     return <ErrorMessage message={error.message} onRetry={fetchBillingData} />;
   }
 
-  if (!billingInfo) {
+  if (!billingInfo || Object.keys(planFeatures).length === 0) {
     return <ErrorMessage message="Failed to load billing information" onRetry={fetchBillingData} />;
   }
 
-  const currentPlanInfo = PLAN_FEATURES[billingInfo.current_plan];
+  const currentPlanInfo = planFeatures[billingInfo.current_plan];
   const usagePercentage = (billingInfo.usage.requests_this_month / billingInfo.usage.requests_limit) * 100;
 
   return (
@@ -355,7 +439,7 @@ export default function SettingsBilling() {
           <AlertTriangle className="h-4 w-4" />
           <AlertDescription className="flex items-center justify-between gap-4">
             <span>
-              Your plan will change to {PLAN_FEATURES[billingInfo.downgrade_scheduled.to_plan].name} on{' '}
+              Your plan will change to {planFeatures[billingInfo.downgrade_scheduled.to_plan].name} on{' '}
               {billingInfo.downgrade_scheduled.effective_date
                 ? new Date(billingInfo.downgrade_scheduled.effective_date).toLocaleDateString()
                 : 'end of billing period'}
@@ -443,7 +527,7 @@ export default function SettingsBilling() {
       {/* Plan Comparison */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         {(['free', 'pro', 'business'] as PlanTier[]).map((plan) => {
-          const planInfo = PLAN_FEATURES[plan];
+          const planInfo = planFeatures[plan];
           const isCurrent = billingInfo.current_plan === plan;
 
           return (
@@ -454,7 +538,7 @@ export default function SettingsBilling() {
                   {isCurrent && <Badge>Current</Badge>}
                 </div>
                 <div className="mb-4">
-                  <span className="text-4xl font-bold">${planInfo.price}</span>
+                  <span className="text-4xl font-bold">{formatPrice(planInfo.price, billingCurrency)}</span>
                   <span className="text-muted-foreground">/month</span>
                 </div>
               </CardHeader>
@@ -490,7 +574,7 @@ export default function SettingsBilling() {
                       const targetIdx = planOrder.indexOf(plan);
                       return targetIdx < currentIdx
                         ? `Downgrade to ${planInfo.name}`
-                        : `Upgrade to ${planInfo.name}`;
+                        : upgradeButtonLabel(planInfo.name);
                     })()}
                   </Button>
                 )}
@@ -502,7 +586,7 @@ export default function SettingsBilling() {
 
       {/* Scale Tier Card */}
       {(() => {
-        const scaleInfo = PLAN_FEATURES['scale'];
+        const scaleInfo = planFeatures['scale'];
         const isCurrent = billingInfo.current_plan === 'scale';
         return (
           <Card className={`border-violet-500/40 bg-gradient-to-br from-violet-950/20 to-gray-900 ${isCurrent ? 'ring-2 ring-violet-500' : ''}`}>
@@ -515,7 +599,7 @@ export default function SettingsBilling() {
                 {isCurrent && <Badge>Current</Badge>}
               </div>
               <div className="mb-1">
-                <span className="text-4xl font-bold">${scaleInfo.price}</span>
+                <span className="text-4xl font-bold">{formatPrice(scaleInfo.price, billingCurrency)}</span>
                 <span className="text-muted-foreground">/month</span>
               </div>
               <p className="text-sm text-muted-foreground">
@@ -536,12 +620,10 @@ export default function SettingsBilling() {
                 <div className="pt-2">
                   <Button
                     className="w-full sm:w-auto bg-violet-600 hover:bg-violet-700 text-white border-0"
-                    onClick={() => {
-                      window.open('mailto:sales@preto.ai?subject=Scale%20Plan%20Inquiry', '_blank');
-                    }}
+                    onClick={() => handleUpgrade('scale')}
                     disabled={!isOwner || isProcessing}
                   >
-                    Contact Sales
+                    {checkoutEnabled ? 'Upgrade to Scale' : 'Get Scale Pricing'}
                   </Button>
                   <p className="text-xs text-muted-foreground mt-2">
                     Reach out to discuss volume pricing, custom contracts, and onboarding.
@@ -633,7 +715,7 @@ export default function SettingsBilling() {
                   {invoices.map((invoice) => (
                     <TableRow key={invoice.id}>
                       <TableCell>{new Date(invoice.date).toLocaleDateString()}</TableCell>
-                      <TableCell>${invoice.amount.toFixed(2)}</TableCell>
+                      <TableCell>{formatPrice(invoice.amount, billingCurrency)}</TableCell>
                       <TableCell>
                         <Badge variant={invoice.status === 'paid' ? 'default' : invoice.status === 'pending' ? 'secondary' : 'destructive'}>
                           {invoice.status}
@@ -671,7 +753,7 @@ export default function SettingsBilling() {
               Confirm Downgrade
             </DialogTitle>
             <DialogDescription>
-              Are you sure you want to downgrade to {selectedPlan && PLAN_FEATURES[selectedPlan].name}?
+              Are you sure you want to downgrade to {selectedPlan && planFeatures[selectedPlan].name}?
             </DialogDescription>
           </DialogHeader>
           <div className="py-4">
@@ -720,6 +802,85 @@ export default function SettingsBilling() {
               {isProcessing ? 'Processing...' : 'Confirm Downgrade'}
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Contact / Pricing Inquiry Modal (non-India users) */}
+      <Dialog open={showContactModal} onOpenChange={setShowContactModal}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {contactSubmitted ? 'Request Submitted' : `Get ${selectedPlan && planFeatures[selectedPlan]?.name} Pricing`}
+            </DialogTitle>
+            <DialogDescription>
+              {contactSubmitted
+                ? "Thank you for your interest. We'll reach out to you shortly."
+                : 'Fill in your details and our team will get back to you with pricing and setup details.'
+              }
+            </DialogDescription>
+          </DialogHeader>
+
+          {!contactSubmitted ? (
+            <>
+              <div className="space-y-4 py-2">
+                <div className="space-y-2">
+                  <Label htmlFor="contact-name">Name *</Label>
+                  <Input
+                    id="contact-name"
+                    placeholder="Your name"
+                    value={contactForm.name}
+                    onChange={(e) => setContactForm(prev => ({ ...prev, name: e.target.value }))}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="contact-email">Email *</Label>
+                  <Input
+                    id="contact-email"
+                    type="email"
+                    placeholder="you@company.com"
+                    value={contactForm.email}
+                    onChange={(e) => setContactForm(prev => ({ ...prev, email: e.target.value }))}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="contact-company">Company</Label>
+                  <Input
+                    id="contact-company"
+                    placeholder="Company name"
+                    value={contactForm.company}
+                    onChange={(e) => setContactForm(prev => ({ ...prev, company: e.target.value }))}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="contact-message">Message</Label>
+                  <Textarea
+                    id="contact-message"
+                    placeholder="Tell us about your use case, expected volume, or any questions..."
+                    rows={3}
+                    value={contactForm.message}
+                    onChange={(e) => setContactForm(prev => ({ ...prev, message: e.target.value }))}
+                  />
+                </div>
+              </div>
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setShowContactModal(false)} disabled={isProcessing}>
+                  Cancel
+                </Button>
+                <Button
+                  onClick={handleContactSubmit}
+                  disabled={isProcessing || !contactForm.name || !contactForm.email}
+                >
+                  {isProcessing ? 'Submitting...' : 'Submit Request'}
+                </Button>
+              </DialogFooter>
+            </>
+          ) : (
+            <DialogFooter>
+              <Button onClick={() => setShowContactModal(false)}>
+                Close
+              </Button>
+            </DialogFooter>
+          )}
         </DialogContent>
       </Dialog>
     </div>

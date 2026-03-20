@@ -309,6 +309,23 @@ export const requestDataExport = USE_MOCK
 // ============================================================================
 // BILLING OPERATIONS
 // ============================================================================
+export const getPlans = USE_MOCK
+  ? async (_country?: string): Promise<RealAPI.PlansResponse> => ({
+      currency: 'INR',
+      checkout_enabled: true,
+      plans: [
+        { tier: 'free', name: 'Free', price: 0, max_requests: 10000, max_members: 1, data_retention_days: 30, support_level: 'community' },
+        { tier: 'pro', name: 'Pro', price: 3999, max_requests: 250000, max_members: 5, data_retention_days: 90, support_level: 'email' },
+        { tier: 'business', name: 'Business', price: 15999, max_requests: 2000000, max_members: -1, data_retention_days: 365, support_level: 'priority' },
+        { tier: 'scale', name: 'Scale', price: 79999, max_requests: 10000000, max_members: -1, data_retention_days: 730, support_level: 'priority' },
+      ],
+    })
+  : RealAPI.getPlans;
+
+export const submitContactRequest = USE_MOCK
+  ? async (_data: RealAPI.ContactRequest) => ({ status: 'sent', message: "We'll reach out to you shortly." })
+  : RealAPI.submitContactRequest;
+
 export const getBillingInfo = USE_MOCK
   ? async () => ({
       plan: 'free' as string,

@@ -711,6 +711,39 @@ export async function requestDataExport(): Promise<{ message: string }> {
 // BILLING OPERATIONS
 // ============================================================================
 
+export interface PlanInfo {
+  tier: string;
+  name: string;
+  price: number;
+  max_requests: number;
+  max_members: number;
+  data_retention_days: number;
+  support_level: string;
+}
+
+export interface PlansResponse {
+  currency: string;
+  checkout_enabled: boolean;
+  plans: PlanInfo[];
+}
+
+export async function getPlans(country: string = ''): Promise<PlansResponse> {
+  const params = country ? `?country=${country}` : '';
+  return http.get(`/billing/plans${params}`);
+}
+
+export interface ContactRequest {
+  name: string;
+  email: string;
+  company: string;
+  plan: string;
+  message: string;
+}
+
+export async function submitContactRequest(data: ContactRequest): Promise<{ status: string; message: string }> {
+  return http.post('/billing/contact', data);
+}
+
 export async function getBillingInfo(): Promise<{
   plan: string;
   usage: number;
