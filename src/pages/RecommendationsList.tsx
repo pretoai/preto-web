@@ -13,6 +13,7 @@ import { Lightbulb, TrendingDown, ArrowRight, CheckCircle, Loader2, RefreshCw } 
 import { useToast } from '@/hooks/use-toast';
 import LoadingSpinner from '@/components/common/LoadingSpinner';
 import ErrorMessage from '@/components/common/ErrorMessage';
+import RecommendationInsights from '@/components/RecommendationInsights';
 import { getRecommendations, getRecommendationsSummary, generateRecommendations } from '@/services/api';
 import { Recommendation } from '@/types/types';
 
@@ -107,6 +108,24 @@ export default function RecommendationsList() {
         return '🔤';
       case 'prompt_optimization':
         return '✂️';
+      case 'retry_storm':
+        return '🔄';
+      case 'token_waste':
+        return '📊';
+      case 'off_peak_batch':
+        return '🕐';
+      case 'model_version_lag':
+        return '⬆️';
+      case 'context_window_waste':
+        return '📏';
+      case 'streaming_waste':
+        return '🚿';
+      case 'cross_provider_savings':
+        return '🔀';
+      case 'prompt_template_dedup':
+        return '📝';
+      case 'embedding_dimension_reduction':
+        return '📐';
       default:
         return '💡';
     }
@@ -155,6 +174,9 @@ export default function RecommendationsList() {
             )}
           </Button>
         </div>
+
+        {/* Insights Dashboard */}
+        <RecommendationInsights recommendations={recommendations} />
 
         {/* Summary Card */}
         <Card className="border-success bg-success-light">

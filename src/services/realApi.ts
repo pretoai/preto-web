@@ -83,6 +83,10 @@ function mapPretoKey(r: any): ApiKey {
     is_active: r.is_active,
     created_at: r.created_at,
     last_used_at: r.last_used_at,
+    monthly_budget_usd: r.monthly_budget_usd ?? null,
+    tpm_limit: r.tpm_limit ?? null,
+    rpm_limit: r.rpm_limit ?? null,
+    allowed_models: r.allowed_models ?? null,
   };
 }
 
@@ -91,8 +95,16 @@ export async function getApiKeys(): Promise<ApiKey[]> {
   return keys.map(mapPretoKey);
 }
 
-export async function createApiKey(name: string): Promise<ApiKey & { api_key: string }> {
-  const r = await http.post<any>('/keys/preto', { name });
+export async function createApiKey(
+  name: string,
+  options?: {
+    monthly_budget_usd?: number;
+    tpm_limit?: number;
+    rpm_limit?: number;
+    allowed_models?: string[];
+  }
+): Promise<ApiKey & { api_key: string }> {
+  const r = await http.post<any>('/keys/preto', { name, ...options });
   return { ...mapPretoKey(r), api_key: r.api_key };
 }
 
@@ -889,4 +901,121 @@ export async function getDashboardSavings(): Promise<DashboardSavings> {
     routed_requests_today: 0,
     last_updated: null,
   }));
+}
+
+// ============================================================================
+// GUARDRAILS OPERATIONS (WS11)
+// ============================================================================
+
+export interface GuardrailConfig {
+  pii_masking_enabled: boolean;
+  blocked_topics: string[] | null;
+  custom_rules_json: Record<string, unknown> | null;
+}
+
+export async function getGuardrailConfig(): Promise<GuardrailConfig> {
+  return http.get<GuardrailConfig>('/guardrails/config');
+}
+
+export async function updateGuardrailConfig(data: Partial<GuardrailConfig>): Promise<GuardrailConfig> {
+  return http.put<GuardrailConfig>('/guardrails/config', data);
+}
+
+// ============================================================================
+// FORECASTING OPERATIONS (WS1)
+// ============================================================================
+
+export async function getForecast(days: number = 30): Promise<{
+  forecast: { dates: string[]; point: number[]; lower: number[]; upper: number[] };
+  training_days: number;
+}> {
+  return http.get(`/forecast?days=${days}`);
+}
+
+export async function getForecastAnomalies(): Promise<{
+  anomalies: Array<{ date: string; cost: number; expected: number; deviation: number; type: string }>;
+}> {
+  return http.get('/forecast/anomalies');
+}
+
+export async function getBudgetProjection(): Promise<{
+  exhaustion_date: string | null;
+  projected_monthly_spend: number | null;
+  budget_usd: number | null;
+  days_remaining: number | null;
+}> {
+  return http.get('/forecast/budget-projection');
+}
+
+// ============================================================================
+// COMPARISON OPERATIONS (WS2)
+// ============================================================================
+
+export async function getProviderComparison(): Promise<{
+  models: Array<{
+    current_model: string;
+    current_provider: string;
+    current_cost_cents: number;
+    request_count: number;
+    alternatives: Array<{
+      provider: string;
+      model: string;
+      hypothetical_cost_cents: number;
+      savings_cents: number;
+      savings_percentage: number;
+    }>;
+  }>;
+  total_current_cost_cents: number;
+  best_savings_cents: number;
+}> {
+  return http.get('/comparison/providers');
+}
+
+export async function getWhatIfAnalysis(targetProvider: string): Promise<{
+  target_provider: string;
+  current_cost_cents: number;
+  projected_cost_cents: number;
+  savings_cents: number;
+  savings_percentage: number;
+  model_mappings: Array<{
+    from_model: string;
+    to_model: string;
+    request_count: number;
+    cost_delta_cents: number;
+  }>;
+}> {
+  return http.get(`/comparison/what-if?target_provider=${encodeURIComponent(targetProvider)}`);
+}
+
+// ============================================================================
+// CACHE CONFIGURATION OPERATIONS (WS7)
+// ============================================================================
+
+export interface CacheConfig {
+  enabled: boolean;
+  ttl_seconds: number;
+  max_entry_size_bytes: number;
+  excluded_models: string[];
+  semantic_enabled: boolean;
+  similarity_threshold: number;
+}
+
+export interface CacheStats {
+  total_requests: number;
+  cache_hits: number;
+  cache_misses: number;
+  hit_rate: number;
+  estimated_savings_usd: number;
+}
+
+export async function getCacheConfig(): Promise<CacheConfig> {
+  return http.get<CacheConfig>('/settings/cache');
+}
+
+export async function updateCacheConfig(data: Partial<CacheConfig>): Promise<CacheConfig> {
+  return http.put<CacheConfig>('/settings/cache', data);
+}
+
+export async function getCacheStats(): Promise<CacheStats> {
+  return http.get<CacheStats>('/settings/cache/stats');
 }

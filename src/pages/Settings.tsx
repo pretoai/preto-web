@@ -9,6 +9,10 @@ import SettingsBilling from './settings/SettingsBilling';
 import SettingsPrivacy from './settings/SettingsPrivacy';
 import SettingsBudget from './settings/SettingsBudget';
 import SettingsRouting from './settings/SettingsRouting';
+import SettingsGuardrails from './settings/SettingsGuardrails';
+import SettingsWebhooks from './settings/SettingsWebhooks';
+import SettingsIntegrations from './settings/SettingsIntegrations';
+import SettingsCache from './settings/SettingsCache';
 
 export default function Settings() {
   const navigate = useNavigate();
@@ -37,6 +41,10 @@ export default function Settings() {
               <TabsTrigger value="privacy" className="whitespace-nowrap">Privacy</TabsTrigger>
               <TabsTrigger value="budget" className="whitespace-nowrap">Budget</TabsTrigger>
               <TabsTrigger value="routing" className="whitespace-nowrap">Auto-Routing</TabsTrigger>
+              <TabsTrigger value="guardrails" className="whitespace-nowrap">Guardrails</TabsTrigger>
+              <TabsTrigger value="webhooks" className="whitespace-nowrap">Webhooks</TabsTrigger>
+              <TabsTrigger value="integrations" className="whitespace-nowrap">Integrations</TabsTrigger>
+              <TabsTrigger value="caching" className="whitespace-nowrap">Caching</TabsTrigger>
             </TabsList>
           </div>
 
@@ -66,6 +74,22 @@ export default function Settings() {
 
           <TabsContent value="routing">
             <SettingsRouting />
+          </TabsContent>
+
+          <TabsContent value="guardrails">
+            <SettingsGuardrails />
+          </TabsContent>
+
+          <TabsContent value="webhooks">
+            <SettingsWebhooks />
+          </TabsContent>
+
+          <TabsContent value="integrations">
+            <SettingsIntegrations />
+          </TabsContent>
+
+          <TabsContent value="caching">
+            <SettingsCache />
           </TabsContent>
         </Tabs>
       </div>

@@ -15,6 +15,9 @@ import {
   ChevronUp,
   Building2,
   Check,
+  DollarSign,
+  TrendingUp,
+  GitCompare,
 } from 'lucide-react';
 import { getRecommendationsSummary, getBillingInfo } from '@/services/api';
 import { Button } from '@/components/ui/button';
@@ -41,6 +44,9 @@ const navigation = [
   { name: 'Recommendations', href: '/recommendations', icon: Lightbulb },
   { name: 'Request Logs', href: '/logs', icon: FileText },
   { name: 'Alerts', href: '/alerts', icon: Bell },
+  { name: 'Forecasting', href: '/forecasting', icon: TrendingUp },
+  { name: 'Comparison', href: '/comparison', icon: GitCompare },
+  { name: 'Cost Allocation', href: '/cost-allocation', icon: DollarSign },
   { name: 'Settings', href: '/settings/general', icon: Settings },
 ];
 
@@ -126,7 +132,7 @@ function Sidebar() {
 
       {/* Navigation */}
       <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
-        {navigation.slice(0, 5).map((item) => {
+        {navigation.slice(0, 8).map((item) => {
           const isActive = location.pathname === item.href || location.pathname.startsWith(item.href + '/');
 
           // Determine badge count for this item
@@ -167,7 +173,7 @@ function Sidebar() {
         <div className="h-px bg-sidebar-border my-2" />
 
         {/* Secondary nav */}
-        {navigation.slice(5).map((item) => {
+        {navigation.slice(8).map((item) => {
           const activeBase = item.name === 'Settings' ? '/settings' : item.href;
           const isActive = location.pathname === item.href || location.pathname.startsWith(activeBase + '/');
           return (

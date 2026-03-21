@@ -37,6 +37,10 @@ export interface ApiKey {
   is_active: boolean;
   created_at: string;
   last_used_at?: string;
+  monthly_budget_usd?: number | null;
+  tpm_limit?: number | null;
+  rpm_limit?: number | null;
+  allowed_models?: string[] | null;
 }
 
 export interface ProviderKey {
@@ -72,12 +76,21 @@ export interface Request {
   routing_confidence?: number;
 }
 
-export type RecommendationType = 
+export type RecommendationType =
   | 'model_downgrade'
   | 'duplicate_caching'
   | 'rate_limit_waste'
   | 'cheaper_embeddings'
-  | 'prompt_optimization';
+  | 'prompt_optimization'
+  | 'retry_storm'
+  | 'token_waste'
+  | 'off_peak_batch'
+  | 'model_version_lag'
+  | 'context_window_waste'
+  | 'streaming_waste'
+  | 'cross_provider_savings'
+  | 'prompt_template_dedup'
+  | 'embedding_dimension_reduction';
 
 export type RecommendationSeverity = 'high' | 'medium' | 'low';
 export type RecommendationStatus = 'active' | 'implemented' | 'dismissed' | 'snoozed';

@@ -1,0 +1,540 @@
+import { useState, useEffect, useCallback } from 'react';
+import AppLayout from '@/components/layouts/AppLayout';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Badge } from '@/components/ui/badge';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Plus, Download, Trash2, DollarSign, PieChart } from 'lucide-react';
+import { useToast } from '@/hooks/use-toast';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import LoadingSpinner from '@/components/common/LoadingSpinner';
+import ErrorMessage from '@/components/common/ErrorMessage';
+import { http } from '@/lib/http/client';
+
+interface CostCenterMapping {
+  match_type: string;
+  match_value: string;
+}
+
+interface CostCenter {
+  id: number;
+  name: string;
+  description: string | null;
+  owner_email: string | null;
+  mappings: CostCenterMapping[];
+  created_at: string | null;
+}
+
+interface Allocation {
+  cost_center_id: number | null;
+  cost_center_name: string;
+  owner_email: string | null;
+  total_cost_cents: number;
+  request_count: number;
+  percentage: number;
+}
+
+interface AllocationReport {
+  period: string;
+  total_cost_cents: number;
+  allocations: Allocation[];
+}
+
+const MATCH_TYPES = [
+  { value: 'feature', label: 'Feature' },
+  { value: 'user', label: 'User' },
+  { value: 'environment', label: 'Environment' },
+  { value: 'model', label: 'Model' },
+];
+
+function generatePeriodOptions(): { value: string; label: string }[] {
+  const options = [];
+  const now = new Date();
+  for (let i = 0; i < 12; i++) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    const label = d.toLocaleDateString('en-US', { year: 'numeric', month: 'long' });
+    options.push({ value, label });
+  }
+  return options;
+}
+
+export default function CostAllocation() {
+  const { toast } = useToast();
+  const [costCenters, setCostCenters] = useState<CostCenter[]>([]);
+  const [report, setReport] = useState<AllocationReport | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [reportLoading, setReportLoading] = useState(false);
+  const [error, setError] = useState<Error | null>(null);
+
+  const periodOptions = generatePeriodOptions();
+  const [selectedPeriod, setSelectedPeriod] = useState(periodOptions[0].value);
+
+  // Create dialog
+  const [showCreateDialog, setShowCreateDialog] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [newDescription, setNewDescription] = useState('');
+  const [newOwnerEmail, setNewOwnerEmail] = useState('');
+  const [newMappings, setNewMappings] = useState<CostCenterMapping[]>([
+    { match_type: 'feature', match_value: '' },
+  ]);
+  const [creating, setCreating] = useState(false);
+
+  // Delete dialog
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<CostCenter | null>(null);
+
+  const fetchCostCenters = useCallback(async () => {
+    try {
+      setLoading(true);
+      const data = await http.get<{ cost_centers: CostCenter[] }>('/cost-centers');
+      setCostCenters(data.cost_centers);
+    } catch (err) {
+      setError(err as Error);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const fetchReport = useCallback(async () => {
+    try {
+      setReportLoading(true);
+      const data = await http.get<AllocationReport>(`/cost-centers/report?period=${selectedPeriod}`);
+      setReport(data);
+    } catch (err) {
+      console.error('Failed to fetch report:', err);
+    } finally {
+      setReportLoading(false);
+    }
+  }, [selectedPeriod]);
+
+  useEffect(() => {
+    fetchCostCenters();
+  }, [fetchCostCenters]);
+
+  useEffect(() => {
+    fetchReport();
+  }, [fetchReport]);
+
+  const handleCreate = async () => {
+    if (!newName.trim()) return;
+    setCreating(true);
+    try {
+      const validMappings = newMappings.filter((m) => m.match_value.trim());
+      await http.post('/cost-centers', {
+        name: newName,
+        description: newDescription || null,
+        owner_email: newOwnerEmail || null,
+        mappings: validMappings.length > 0 ? validMappings : null,
+      });
+      toast({ title: 'Cost center created', description: `"${newName}" has been created.` });
+      setShowCreateDialog(false);
+      setNewName('');
+      setNewDescription('');
+      setNewOwnerEmail('');
+      setNewMappings([{ match_type: 'feature', match_value: '' }]);
+      fetchCostCenters();
+      fetchReport();
+    } catch (err) {
+      toast({ title: 'Error', description: 'Failed to create cost center.', variant: 'destructive' });
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
+    try {
+      await http.delete(`/cost-centers/${deleteTarget.id}`);
+      toast({ title: 'Deleted', description: `"${deleteTarget.name}" has been deleted.` });
+      setShowDeleteDialog(false);
+      setDeleteTarget(null);
+      fetchCostCenters();
+      fetchReport();
+    } catch (err) {
+      toast({ title: 'Error', description: 'Failed to delete cost center.', variant: 'destructive' });
+    }
+  };
+
+  const handleExportCSV = () => {
+    window.open(
+      `${import.meta.env.VITE_API_URL || '/api/v1'}/cost-centers/chargeback/export?period=${selectedPeriod}&format=csv`,
+      '_blank'
+    );
+  };
+
+  const handleExportPDF = () => {
+    window.open(
+      `${import.meta.env.VITE_API_URL || '/api/v1'}/cost-centers/chargeback/export?period=${selectedPeriod}&format=pdf`,
+      '_blank'
+    );
+  };
+
+  const addMapping = () => {
+    setNewMappings([...newMappings, { match_type: 'feature', match_value: '' }]);
+  };
+
+  const removeMapping = (index: number) => {
+    setNewMappings(newMappings.filter((_, i) => i !== index));
+  };
+
+  const updateMapping = (index: number, field: keyof CostCenterMapping, value: string) => {
+    const updated = [...newMappings];
+    updated[index] = { ...updated[index], [field]: value };
+    setNewMappings(updated);
+  };
+
+  const formatCost = (cents: number) => `$${(cents / 100).toFixed(2)}`;
+
+  if (loading) {
+    return (
+      <AppLayout>
+        <LoadingSpinner />
+      </AppLayout>
+    );
+  }
+
+  if (error) {
+    return (
+      <AppLayout>
+        <ErrorMessage error={error} onRetry={fetchCostCenters} />
+      </AppLayout>
+    );
+  }
+
+  return (
+    <AppLayout>
+      <div className="space-y-6 p-6">
+        {/* Header */}
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight">Cost Allocation</h1>
+            <p className="text-muted-foreground">
+              Allocate LLM costs to cost centers and generate chargeback reports.
+            </p>
+          </div>
+          <Button onClick={() => setShowCreateDialog(true)}>
+            <Plus className="mr-2 h-4 w-4" />
+            New Cost Center
+          </Button>
+        </div>
+
+        {/* Period Selector and Export */}
+        <div className="flex items-center gap-4">
+          <div className="w-64">
+            <Select value={selectedPeriod} onValueChange={setSelectedPeriod}>
+              <SelectTrigger>
+                <SelectValue placeholder="Select period" />
+              </SelectTrigger>
+              <SelectContent>
+                {periodOptions.map((opt) => (
+                  <SelectItem key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <Button variant="outline" onClick={handleExportCSV}>
+            <Download className="mr-2 h-4 w-4" />
+            Export CSV
+          </Button>
+          <Button variant="outline" onClick={handleExportPDF}>
+            <Download className="mr-2 h-4 w-4" />
+            Export PDF
+          </Button>
+        </div>
+
+        {/* Allocation Report */}
+        {report && (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Total Cost</CardTitle>
+                <DollarSign className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">{formatCost(report.total_cost_cents)}</div>
+                <p className="text-xs text-muted-foreground">{report.period}</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Cost Centers</CardTitle>
+                <PieChart className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">{costCenters.length}</div>
+                <p className="text-xs text-muted-foreground">Configured</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Unassigned</CardTitle>
+                <DollarSign className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                {(() => {
+                  const unassigned = report.allocations.find((a) => a.cost_center_name === 'Unassigned');
+                  return (
+                    <>
+                      <div className="text-2xl font-bold">
+                        {formatCost(unassigned?.total_cost_cents ?? 0)}
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        {unassigned?.percentage ?? 0}% of total
+                      </p>
+                    </>
+                  );
+                })()}
+              </CardContent>
+            </Card>
+          </div>
+        )}
+
+        {/* Allocation Table */}
+        {report && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Allocation Breakdown</CardTitle>
+              <CardDescription>Cost allocation for {report.period}</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {reportLoading ? (
+                <LoadingSpinner />
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Cost Center</TableHead>
+                      <TableHead>Owner</TableHead>
+                      <TableHead className="text-right">Cost</TableHead>
+                      <TableHead className="text-right">Requests</TableHead>
+                      <TableHead className="text-right">Percentage</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {report.allocations.map((alloc, idx) => (
+                      <TableRow key={idx}>
+                        <TableCell className="font-medium">
+                          {alloc.cost_center_name}
+                          {alloc.cost_center_name === 'Unassigned' && (
+                            <Badge variant="secondary" className="ml-2">
+                              Unassigned
+                            </Badge>
+                          )}
+                        </TableCell>
+                        <TableCell>{alloc.owner_email || '—'}</TableCell>
+                        <TableCell className="text-right">{formatCost(alloc.total_cost_cents)}</TableCell>
+                        <TableCell className="text-right">{alloc.request_count}</TableCell>
+                        <TableCell className="text-right">{alloc.percentage}%</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Cost Centers List */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Cost Centers</CardTitle>
+            <CardDescription>Manage your cost centers and mapping rules.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {costCenters.length === 0 ? (
+              <div className="text-center py-8 text-muted-foreground">
+                No cost centers configured yet. Create one to start allocating costs.
+              </div>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Name</TableHead>
+                    <TableHead>Owner</TableHead>
+                    <TableHead>Mappings</TableHead>
+                    <TableHead>Created</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {costCenters.map((center) => (
+                    <TableRow key={center.id}>
+                      <TableCell>
+                        <div>
+                          <div className="font-medium">{center.name}</div>
+                          {center.description && (
+                            <div className="text-xs text-muted-foreground">{center.description}</div>
+                          )}
+                        </div>
+                      </TableCell>
+                      <TableCell>{center.owner_email || '—'}</TableCell>
+                      <TableCell>
+                        <div className="flex flex-wrap gap-1">
+                          {center.mappings.map((m, i) => (
+                            <Badge key={i} variant="outline" className="text-xs">
+                              {m.match_type}: {m.match_value}
+                            </Badge>
+                          ))}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        {center.created_at
+                          ? new Date(center.created_at).toLocaleDateString()
+                          : '—'}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => {
+                            setDeleteTarget(center);
+                            setShowDeleteDialog(true);
+                          }}
+                        >
+                          <Trash2 className="h-4 w-4 text-destructive" />
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Create Dialog */}
+        <Dialog open={showCreateDialog} onOpenChange={setShowCreateDialog}>
+          <DialogContent className="sm:max-w-[525px]">
+            <DialogHeader>
+              <DialogTitle>Create Cost Center</DialogTitle>
+              <DialogDescription>
+                Define a cost center and mapping rules for cost allocation.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 py-4">
+              <div className="space-y-2">
+                <Label htmlFor="name">Name</Label>
+                <Input
+                  id="name"
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                  placeholder="e.g., Engineering"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="description">Description</Label>
+                <Input
+                  id="description"
+                  value={newDescription}
+                  onChange={(e) => setNewDescription(e.target.value)}
+                  placeholder="Optional description"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="ownerEmail">Owner Email</Label>
+                <Input
+                  id="ownerEmail"
+                  type="email"
+                  value={newOwnerEmail}
+                  onChange={(e) => setNewOwnerEmail(e.target.value)}
+                  placeholder="owner@example.com"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Mapping Rules</Label>
+                {newMappings.map((mapping, index) => (
+                  <div key={index} className="flex items-center gap-2">
+                    <Select
+                      value={mapping.match_type}
+                      onValueChange={(val) => updateMapping(index, 'match_type', val)}
+                    >
+                      <SelectTrigger className="w-[140px]">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {MATCH_TYPES.map((t) => (
+                          <SelectItem key={t.value} value={t.value}>
+                            {t.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <Input
+                      value={mapping.match_value}
+                      onChange={(e) => updateMapping(index, 'match_value', e.target.value)}
+                      placeholder="Match value"
+                      className="flex-1"
+                    />
+                    {newMappings.length > 1 && (
+                      <Button variant="ghost" size="sm" onClick={() => removeMapping(index)}>
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    )}
+                  </div>
+                ))}
+                <Button variant="outline" size="sm" onClick={addMapping}>
+                  <Plus className="mr-1 h-3 w-3" />
+                  Add Rule
+                </Button>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setShowCreateDialog(false)}>
+                Cancel
+              </Button>
+              <Button onClick={handleCreate} disabled={creating || !newName.trim()}>
+                {creating ? 'Creating...' : 'Create'}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Delete Confirmation */}
+        <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Delete Cost Center</AlertDialogTitle>
+              <AlertDialogDescription>
+                Are you sure you want to delete "{deleteTarget?.name}"? This action cannot be undone.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction onClick={handleDelete}>Delete</AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </div>
+    </AppLayout>
+  );
+}
