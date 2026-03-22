@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Download, Search, Filter, AlertTriangle, ArrowRight } from 'lucide-react';
+import { Download, Search, Filter, AlertTriangle, ArrowRight, X } from 'lucide-react';
 import { useLogs } from '@/hooks/useLogs';
 import { exportLogsCSV } from '@/services/api';
 import { useToast } from '@/hooks/use-toast';
@@ -182,6 +182,27 @@ export default function RequestLogs() {
     }).format(amount);
   };
 
+  const formatShortTimestamp = (timestamp: string) => {
+    const d = new Date(timestamp);
+    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) +
+      ', ' + d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  };
+
+  // Detect which optional columns have data in current result set
+  const hasRoutingData = requests.some(r => r.model_routed && r.model_routed !== r.model);
+  const hasContextData = requests.some(r => r.context_utilization_pct != null);
+  const hasCostData = requests.some(r => r.cost > 0);
+
+  // Active filter count for badge
+  const activeFilterCount = [
+    advancedFilters.costMin,
+    advancedFilters.costMax,
+    advancedFilters.feature,
+    advancedFilters.userId,
+    advancedFilters.environment && advancedFilters.environment !== 'all' ? advancedFilters.environment : '',
+    advancedFilters.status && advancedFilters.status !== 'all' ? advancedFilters.status : '',
+  ].filter(Boolean).length;
+
   return (
     <AppLayout>
       <div className="p-6 space-y-6">
@@ -214,35 +235,77 @@ export default function RequestLogs() {
         </div>
 
         {/* Search and Filters */}
-        <Card className="border-border">
-          <CardContent className="pt-6">
-            <div className="flex flex-wrap gap-4">
-              <div className="flex-1 min-w-[200px] relative">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                <Input
-                  placeholder="Search by prompt content, request ID, user ID..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="pl-10"
-                />
-              </div>
-              <Select value={modelFilter} onValueChange={setModelFilter}>
-                <SelectTrigger className="w-[180px]">
-                  <SelectValue placeholder="Model" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Models</SelectItem>
-                  <SelectItem value="gpt-4">GPT-4</SelectItem>
-                  <SelectItem value="gpt-3.5-turbo">GPT-3.5 Turbo</SelectItem>
-                </SelectContent>
-              </Select>
-              <Button variant="outline" onClick={() => setShowMoreFilters(true)}>
-                <Filter className="w-4 h-4 mr-2" />
-                More Filters
-              </Button>
+        <div className="space-y-3">
+          <div className="flex flex-wrap gap-3">
+            <div className="flex-1 min-w-[200px] relative">
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+              <Input
+                placeholder="Search by prompt content, request ID, user ID..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="pl-10"
+              />
             </div>
-          </CardContent>
-        </Card>
+            <Select value={modelFilter} onValueChange={setModelFilter}>
+              <SelectTrigger className="w-[180px]">
+                <SelectValue placeholder="Model" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Models</SelectItem>
+                <SelectItem value="gpt-4">GPT-4</SelectItem>
+                <SelectItem value="gpt-3.5-turbo">GPT-3.5 Turbo</SelectItem>
+              </SelectContent>
+            </Select>
+            <Button variant="outline" onClick={() => setShowMoreFilters(true)} className="relative">
+              <Filter className="w-4 h-4 mr-2" />
+              More Filters
+              {activeFilterCount > 0 && (
+                <Badge className="absolute -top-2 -right-2 h-5 w-5 p-0 flex items-center justify-center text-xs bg-brand-primary text-white">
+                  {activeFilterCount}
+                </Badge>
+              )}
+            </Button>
+          </div>
+
+          {/* Active filter pills */}
+          {(advancedFilters.feature || advancedFilters.userId || modelFilter !== 'all') && (
+            <div className="flex flex-wrap gap-2">
+              {modelFilter !== 'all' && (
+                <Badge variant="secondary" className="bg-muted text-foreground gap-1 pr-1">
+                  Model: {modelFilter}
+                  <button onClick={() => setModelFilter('all')} className="ml-1 hover:bg-foreground/10 rounded p-0.5">
+                    <X className="w-3 h-3" />
+                  </button>
+                </Badge>
+              )}
+              {advancedFilters.feature && (
+                <Badge variant="secondary" className="bg-muted text-foreground gap-1 pr-1">
+                  Feature: {advancedFilters.feature}
+                  <button onClick={() => setAdvancedFilters({ ...advancedFilters, feature: '' })} className="ml-1 hover:bg-foreground/10 rounded p-0.5">
+                    <X className="w-3 h-3" />
+                  </button>
+                </Badge>
+              )}
+              {advancedFilters.userId && (
+                <Badge variant="secondary" className="bg-muted text-foreground gap-1 pr-1">
+                  User: {advancedFilters.userId}
+                  <button onClick={() => setAdvancedFilters({ ...advancedFilters, userId: '' })} className="ml-1 hover:bg-foreground/10 rounded p-0.5">
+                    <X className="w-3 h-3" />
+                  </button>
+                </Badge>
+              )}
+            </div>
+          )}
+
+          {/* Results summary */}
+          {!loading && !error && requests.length > 0 && (
+            <p className="text-sm text-muted-foreground">
+              <span className="text-foreground font-medium">{data.total.toLocaleString()}</span> requests
+              {' · '}{dateRange === '7d' ? 'last 7 days' : dateRange === '30d' ? 'last 30 days' : 'last 90 days'}
+              {modelFilter !== 'all' && <> · filtered by <span className="text-foreground">{modelFilter}</span></>}
+            </p>
+          )}
+        </div>
 
         {/* Logs Table */}
         <Card className="border-border">
@@ -293,24 +356,26 @@ export default function RequestLogs() {
                       >
                         <CardContent className="p-4">
                           <div className="flex items-start justify-between mb-3">
-                            <div className="flex items-center gap-2">
-                              <Badge variant="outline" className="border-border text-foreground">
+                            <div className="flex items-center gap-2 min-w-0 flex-1">
+                              <span className="text-sm text-foreground truncate" title={req.model}>
                                 {req.model}
-                              </Badge>
+                              </span>
                               <Badge
                                 variant={req.status === 200 ? 'default' : 'destructive'}
-                                className={req.status === 200 ? 'bg-success text-white' : 'bg-danger text-white'}
+                                className={`shrink-0 ${req.status === 200 ? 'bg-success text-white' : 'bg-danger text-white'}`}
                               >
                                 {req.status}
                               </Badge>
                             </div>
-                            <span className="text-sm font-mono text-foreground font-semibold">
-                              {formatCurrency(req.cost)}
-                            </span>
+                            {req.cost > 0 && (
+                              <span className="text-sm font-mono text-foreground font-semibold tabular-nums ml-2 shrink-0">
+                                {formatCurrency(req.cost)}
+                              </span>
+                            )}
                           </div>
 
                           <div className="text-xs text-muted-foreground mb-3">
-                            {new Date(req.timestamp).toLocaleString()}
+                            {formatShortTimestamp(req.timestamp)}
                           </div>
 
                           <div className="grid grid-cols-2 gap-2 text-sm">
@@ -366,11 +431,11 @@ export default function RequestLogs() {
                       <TableRow>
                         <TableHead>Timestamp</TableHead>
                         <TableHead>Model</TableHead>
-                        <TableHead>Routing</TableHead>
+                        {hasRoutingData && <TableHead>Routing</TableHead>}
                         <TableHead className="text-right">Input</TableHead>
-                        <TableHead className="text-right">Output Tokens</TableHead>
-                        <TableHead className="text-right">Cost</TableHead>
-                        <TableHead className="text-right">Context %</TableHead>
+                        <TableHead className="text-right">Output</TableHead>
+                        {hasCostData && <TableHead className="text-right">Cost</TableHead>}
+                        {hasContextData && <TableHead className="text-right">Context %</TableHead>}
                         <TableHead>Feature</TableHead>
                         <TableHead>Status</TableHead>
                       </TableRow>
@@ -382,44 +447,54 @@ export default function RequestLogs() {
                           className="cursor-pointer hover:bg-accent/5 transition-colors"
                           onClick={() => handleRowClick(req)}
                         >
-                          <TableCell className="font-mono text-sm text-foreground">
-                            {new Date(req.timestamp).toLocaleString()}
+                          <TableCell className="text-sm text-foreground whitespace-nowrap">
+                            {formatShortTimestamp(req.timestamp)}
                           </TableCell>
                           <TableCell>
-                            <Badge variant="outline" className="border-border text-foreground">{req.model}</Badge>
+                            <span className="text-sm text-foreground truncate block max-w-[240px]" title={req.model}>
+                              {req.model}
+                            </span>
                           </TableCell>
-                          <TableCell>
-                            {req.model_routed && req.model_routed !== req.model ? (
-                              <Badge variant="outline" className="border-blue-500/50 text-blue-500 text-xs">
-                                <ArrowRight className="w-3 h-3 mr-1" />
-                                {req.model_routed}
-                              </Badge>
-                            ) : (
-                              <span className="text-muted-foreground text-sm">—</span>
-                            )}
-                          </TableCell>
-                          <TableCell className="text-right text-foreground">
+                          {hasRoutingData && (
+                            <TableCell>
+                              {req.model_routed && req.model_routed !== req.model ? (
+                                <Badge variant="outline" className="border-blue-500/50 text-blue-500 text-xs">
+                                  <ArrowRight className="w-3 h-3 mr-1" />
+                                  {req.model_routed}
+                                </Badge>
+                              ) : (
+                                <span className="text-muted-foreground text-sm">—</span>
+                              )}
+                            </TableCell>
+                          )}
+                          <TableCell className="text-right text-foreground tabular-nums">
                             {req.input_characters && req.input_characters > 0
                               ? `${req.input_characters.toLocaleString()} chars`
                               : req.input_tokens.toLocaleString()}
                           </TableCell>
-                          <TableCell className="text-right text-foreground">{req.output_tokens.toLocaleString()}</TableCell>
-                          <TableCell className="text-right font-mono text-foreground">{formatCurrency(req.cost)}</TableCell>
-                          <TableCell className="text-right">
-                            {req.context_utilization_pct != null ? (
-                              <span className={
-                                req.context_utilization_pct > 80
-                                  ? 'text-red-500 font-medium'
-                                  : req.context_utilization_pct > 50
-                                  ? 'text-yellow-500 font-medium'
-                                  : 'text-green-500'
-                              }>
-                                {Math.round(req.context_utilization_pct)}%
-                              </span>
-                            ) : (
-                              <span className="text-muted-foreground text-sm">—</span>
-                            )}
-                          </TableCell>
+                          <TableCell className="text-right text-foreground tabular-nums">{req.output_tokens.toLocaleString()}</TableCell>
+                          {hasCostData && (
+                            <TableCell className="text-right font-mono text-foreground tabular-nums">
+                              {req.cost > 0 ? formatCurrency(req.cost) : <span className="text-muted-foreground">—</span>}
+                            </TableCell>
+                          )}
+                          {hasContextData && (
+                            <TableCell className="text-right">
+                              {req.context_utilization_pct != null ? (
+                                <span className={
+                                  req.context_utilization_pct > 80
+                                    ? 'text-red-500 font-medium'
+                                    : req.context_utilization_pct > 50
+                                    ? 'text-yellow-500 font-medium'
+                                    : 'text-green-500'
+                                }>
+                                  {Math.round(req.context_utilization_pct)}%
+                                </span>
+                              ) : (
+                                <span className="text-muted-foreground text-sm">—</span>
+                              )}
+                            </TableCell>
+                          )}
                           <TableCell>
                             {req.feature ? (
                               <Badge variant="secondary" className="bg-muted text-foreground">{req.feature}</Badge>

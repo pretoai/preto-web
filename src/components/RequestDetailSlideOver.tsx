@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -20,7 +19,6 @@ export default function RequestDetailSlideOver({
   onClose,
   onFilterByTag,
 }: RequestDetailSlideOverProps) {
-  const [showHeaders, setShowHeaders] = useState(false);
   const { toast } = useToast();
 
   const copyToClipboard = (text: string) => {
@@ -106,9 +104,13 @@ export default function RequestDetailSlideOver({
                   </div>
                   <div>
                     <p className="text-xs text-muted-foreground">Cost</p>
-                    <p className="text-sm font-semibold text-foreground mt-1">
-                      ${request.cost.toFixed(4)}
-                    </p>
+                    {request.cost > 0 ? (
+                      <p className="text-sm font-semibold text-foreground mt-1 tabular-nums">
+                        ${request.cost.toFixed(4)}
+                      </p>
+                    ) : (
+                      <p className="text-sm text-muted-foreground mt-1">—</p>
+                    )}
                   </div>
                   <div>
                     <p className="text-xs text-muted-foreground">
@@ -281,43 +283,19 @@ export default function RequestDetailSlideOver({
                 </div>
               )}
 
-              {/* Raw Headers Toggle */}
-              <div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setShowHeaders(!showHeaders)}
-                  className="w-full"
-                >
-                  {showHeaders ? 'Hide' : 'Show'} Raw Headers
-                </Button>
-                {showHeaders && (
-                  <div className="mt-3 bg-muted rounded-lg p-4 max-h-64 overflow-y-auto">
-                    <pre className="text-xs text-foreground whitespace-pre-wrap font-mono">
-                      {JSON.stringify(
-                        {
-                          request_headers: {},
-                          response_headers: {},
-                        },
-                        null,
-                        2
-                      )}
-                    </pre>
-                  </div>
-                )}
-              </div>
             </div>
 
             {/* Footer */}
             <div className="border-t pt-4 flex justify-between">
               <Button
                 variant="outline"
+                size="sm"
                 onClick={() => copyToClipboard(request.id)}
               >
                 <Copy className="w-4 h-4 mr-2" />
                 Copy Request ID
               </Button>
-              <Button onClick={onClose}>Close</Button>
+              <Button size="sm" onClick={onClose}>Close</Button>
             </div>
           </>
         )}
