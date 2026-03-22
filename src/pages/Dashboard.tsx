@@ -144,7 +144,7 @@ export default function Dashboard() {
   };
 
   const handleFeatureClick = (featureName: string) => {
-    navigate(`/usage?view=feature&feature=${featureName}`);
+    navigate(`/logs?feature=${featureName}`);
   };
 
   const handleRecommendationClick = (recId: string) => {

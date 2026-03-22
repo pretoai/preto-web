@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { usePostHog } from 'posthog-js/react';
 import AppLayout from '@/components/layouts/AppLayout';
 import { Events } from '@/lib/analytics/events';
@@ -22,6 +23,7 @@ import EmptyState from '@/components/common/EmptyState';
 import RequestDetailSlideOver from '@/components/RequestDetailSlideOver';
 
 export default function RequestLogs() {
+  const [searchParams] = useSearchParams();
   const isMobile = useMediaQuery('(max-width: 768px)');
   const [searchTerm, setSearchTerm] = useState('');
   const debouncedSearch = useDebounce(searchTerm, 500);
@@ -32,7 +34,7 @@ export default function RequestLogs() {
   const [advancedFilters, setAdvancedFilters] = useState({
     costMin: '',
     costMax: '',
-    feature: '',
+    feature: searchParams.get('feature') || '',
     userId: '',
     environment: '',
     status: '',

@@ -3,7 +3,6 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import {
   LayoutDashboard,
-  BarChart3,
   Lightbulb,
   FileText,
   Bell,
@@ -53,7 +52,6 @@ const navGroups: NavGroup[] = [
     label: 'CORE',
     items: [
       { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
-      { name: 'Usage Explorer', href: '/usage', icon: BarChart3 },
       { name: 'Request Logs', href: '/logs', icon: FileText },
     ],
   },

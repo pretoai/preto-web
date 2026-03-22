@@ -9,7 +9,6 @@ import OnboardingConnect from './pages/OnboardingConnect';
 import OnboardingVerify from './pages/OnboardingVerify';
 import OnboardingTags from './pages/OnboardingTags';
 import Dashboard from './pages/Dashboard';
-import UsageExplorer from './pages/UsageExplorer';
 import RecommendationsList from './pages/RecommendationsList';
 import RecommendationDetail from './pages/RecommendationDetail';
 import RequestLogs from './pages/RequestLogs';
@@ -75,9 +74,10 @@ const routes: RouteConfig[] = [
     element: <Dashboard />,
   },
   {
-    name: 'Usage Explorer',
+    name: 'Usage Explorer Redirect',
     path: '/usage',
-    element: <UsageExplorer />,
+    element: <Navigate to="/logs" replace />,
+    visible: false,
   },
   {
     name: 'Recommendations',
