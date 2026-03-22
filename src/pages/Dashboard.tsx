@@ -293,9 +293,8 @@ export default function Dashboard() {
                     <PiggyBank className="w-8 h-8 text-green-600 dark:text-green-400" />
                   </div>
                   <div>
-                    <p className="text-sm font-medium text-green-700 dark:text-green-400">Money Saved</p>
-                    <p className="text-4xl font-bold text-green-800 dark:text-green-300">$0</p>
-                    <p className="text-sm text-green-600 dark:text-green-500">Start saving by implementing a recommendation or enabling auto-routing</p>
+                    <p className="text-sm font-medium text-green-700 dark:text-green-400">Start Saving</p>
+                    <p className="text-lg font-semibold text-green-800 dark:text-green-300">Implement recommendations or enable auto-routing to reduce costs</p>
                   </div>
                 </div>
                 <div className="flex gap-3">
@@ -375,9 +374,12 @@ export default function Dashboard() {
         {kpiData && !loading && !error && kpiData.total_requests > 0 && <KPICards data={kpiData} />}
 
         {/* All charts & widgets hidden when zero requests */}
-        {(!kpiData || kpiData.total_requests > 0) && <>
+        {(!kpiData || kpiData.total_requests > 0) && (() => {
+          const hasPricingData = kpiData ? (kpiData.total_spend > 0 || kpiData.avg_cost_per_request > 0) : true;
+          return <>
 
-        {/* Spend Over Time - Full Width */}
+        {/* Spend Over Time - Only show when pricing data is available */}
+        {hasPricingData && (
         <Card className="border-border">
           <CardHeader>
             <CardTitle>Spend Over Time</CardTitle>
@@ -429,6 +431,7 @@ export default function Dashboard() {
             )}
           </CardContent>
         </Card>
+        )}
 
         {/* Charts Row - Cost by Model and Cost by Feature */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -495,39 +498,48 @@ export default function Dashboard() {
           {/* Cost by Feature */}
           <Card className="border-border">
             <CardHeader>
-              <CardTitle>Cost by Feature</CardTitle>
-              <CardDescription>Spend breakdown by feature tag</CardDescription>
+              <CardTitle>{hasPricingData ? 'Cost by Feature' : 'Requests by Feature'}</CardTitle>
+              <CardDescription>{hasPricingData ? 'Spend breakdown by feature tag' : 'Request distribution by feature tag'}</CardDescription>
             </CardHeader>
             <CardContent>
-              {featureBreakdown.length > 0 ? (
-                <ChartContainer
-                  config={{
-                    cost: {
-                      label: 'Cost',
-                      color: 'hsl(var(--chart-2))',
-                    },
-                  }}
-                  className="h-[300px]"
-                >
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={featureBreakdown} layout="vertical">
-                      <XAxis type="number" tickFormatter={(value) => `$${value.toFixed(2)}`} stroke="hsl(var(--gray-400))" fontSize={12} />
-                      <YAxis type="category" dataKey="name" stroke="hsl(var(--gray-400))" fontSize={12} width={100} />
-                      <ChartTooltip content={<ChartTooltipContent />} />
-                      <Bar
-                        dataKey="cost"
-                        fill="hsl(var(--chart-2))"
-                        radius={[0, 4, 4, 0]}
-                        onClick={(data) => handleFeatureClick(data.name)}
-                        className="cursor-pointer"
-                      />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </ChartContainer>
-              ) : (
+              {featureBreakdown.length > 0 ? (() => {
+                const allFeatureCostsZero = featureBreakdown.every(f => f.cost === 0);
+                const barDataKey = allFeatureCostsZero ? 'requests' : 'cost';
+                return (
+                  <div>
+                    <ChartContainer
+                      config={{
+                        [barDataKey]: {
+                          label: allFeatureCostsZero ? 'Requests' : 'Cost',
+                          color: 'hsl(var(--chart-2))',
+                        },
+                      }}
+                      className="h-[300px]"
+                    >
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={featureBreakdown} layout="vertical">
+                          <XAxis type="number" tickFormatter={allFeatureCostsZero ? (value) => `${value.toLocaleString()}` : (value) => `$${value.toFixed(2)}`} stroke="hsl(var(--gray-400))" fontSize={12} />
+                          <YAxis type="category" dataKey="name" stroke="hsl(var(--gray-400))" fontSize={12} width={100} />
+                          <ChartTooltip content={<ChartTooltipContent />} />
+                          <Bar
+                            dataKey={barDataKey}
+                            fill="hsl(var(--chart-2))"
+                            radius={[0, 4, 4, 0]}
+                            onClick={(data) => handleFeatureClick(data.name)}
+                            className="cursor-pointer"
+                          />
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </ChartContainer>
+                    {allFeatureCostsZero && (
+                      <p className="text-xs text-muted-foreground mt-1">Showing request distribution (cost data unavailable)</p>
+                    )}
+                  </div>
+                );
+              })() : (
                 <div className="h-[300px] flex flex-col items-center justify-center text-center px-4">
                   <Tag className="w-12 h-12 text-muted-foreground/40 mb-4" />
-                  <h3 className="text-lg font-semibold text-foreground mb-2">Tag your requests to see cost by feature</h3>
+                  <h3 className="text-lg font-semibold text-foreground mb-2">Tag your requests to see {hasPricingData ? 'cost' : 'usage'} by feature</h3>
                   <p className="text-sm text-muted-foreground">Add the X-Preto-Feature header to your API requests</p>
                 </div>
               )}
@@ -631,7 +643,9 @@ export default function Dashboard() {
                         </div>
                       </div>
                       <div className="text-right">
-                        <p className="text-sm font-semibold text-foreground">{formatCurrency(req.cost)}</p>
+                        <p className={`text-sm font-semibold tabular-nums ${req.cost > 0 ? 'text-foreground' : 'text-muted-foreground'}`}>
+                          {req.cost > 0 ? formatCurrency(req.cost) : '—'}
+                        </p>
                         {req.feature && (
                           <Badge variant="secondary" className="text-xs mt-1">
                             {req.feature}
@@ -653,8 +667,8 @@ export default function Dashboard() {
           </Card>
         </div>
 
-        {/* Top Cost Drivers */}
-        {modelBreakdown.length > 0 && (
+        {/* Top Cost Drivers — only show when pricing data exists (otherwise duplicates Cost by Model with $0) */}
+        {modelBreakdown.length > 0 && hasPricingData && (
           <Card className="border-border">
             <CardHeader>
               <CardTitle>Top Cost Drivers</CardTitle>
@@ -671,7 +685,7 @@ export default function Dashboard() {
                     <PieChart>
                       <Pie
                         data={modelBreakdown.slice(0, 5)}
-                        dataKey={modelBreakdown.every(m => m.cost === 0) ? 'requests' : 'cost'}
+                        dataKey="cost"
                         nameKey="name"
                         cx="50%"
                         cy="50%"
@@ -683,7 +697,7 @@ export default function Dashboard() {
                           <Cell key={`driver-${index}`} fill={CHART_COLORS[index % CHART_COLORS.length]} className="cursor-pointer hover:opacity-80" />
                         ))}
                       </Pie>
-                      <Tooltip formatter={(value: number) => modelBreakdown.every(m => m.cost === 0) ? `${value.toLocaleString()} reqs` : formatCurrency(value)} />
+                      <Tooltip formatter={(value: number) => formatCurrency(value)} />
                     </PieChart>
                   </ResponsiveContainer>
                 </ChartContainer>
@@ -703,7 +717,7 @@ export default function Dashboard() {
                           <span className="text-sm font-medium text-foreground">{model.name}</span>
                         </div>
                         <div className="text-right">
-                          <span className="text-sm font-semibold text-foreground">{formatCurrency(model.cost)}</span>
+                          <span className="text-sm font-semibold text-foreground tabular-nums">{formatCurrency(model.cost)}</span>
                           <span className="text-xs text-muted-foreground ml-2">{pct}%</span>
                         </div>
                       </div>
@@ -715,7 +729,8 @@ export default function Dashboard() {
           </Card>
         )}
 
-        </>}
+        </>;
+        })()}
       </div>
     </AppLayout>
   );

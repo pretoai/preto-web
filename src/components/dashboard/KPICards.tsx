@@ -10,6 +10,8 @@ interface KPICardsProps {
 }
 
 const KPICards = memo(function KPICards({ data }: KPICardsProps) {
+  const hasPricingData = data.total_spend > 0 || data.avg_cost_per_request > 0;
+
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
@@ -31,29 +33,35 @@ const KPICards = memo(function KPICards({ data }: KPICardsProps) {
 
   const cards = [
     {
-      title: 'Total Spend',
-      value: formatCurrency(data.total_spend),
-      change: data.spend_change,
-      icon: DollarSign,
-      isIncreaseBad: true,
-    },
-    {
       title: 'Total Requests',
       value: formatNumber(data.total_requests),
       change: data.requests_change,
       icon: Activity,
       isIncreaseBad: false,
+      highlight: !hasPricingData,
+    },
+    {
+      title: 'Total Spend',
+      value: hasPricingData ? formatCurrency(data.total_spend) : 'Pending',
+      subtitle: !hasPricingData ? 'Pricing data coming soon' : undefined,
+      change: data.spend_change,
+      icon: DollarSign,
+      isIncreaseBad: true,
+      hideChange: !hasPricingData,
     },
     {
       title: 'Avg Cost/Request',
-      value: formatCurrency(data.avg_cost_per_request),
+      value: hasPricingData ? formatCurrency(data.avg_cost_per_request) : 'Pending',
+      subtitle: !hasPricingData ? 'Requires pricing data' : undefined,
       change: data.avg_cost_change,
       icon: Zap,
       isIncreaseBad: true,
+      hideChange: !hasPricingData,
     },
     {
       title: 'Available Savings',
-      value: formatCurrency(data.available_savings),
+      value: hasPricingData ? formatCurrency(data.available_savings) : '—',
+      subtitle: !hasPricingData ? 'Implement recommendations to save' : undefined,
       change: 0,
       icon: Lightbulb,
       isIncreaseBad: false,
@@ -74,17 +82,20 @@ const KPICards = memo(function KPICards({ data }: KPICardsProps) {
 
         return (
           <motion.div key={card.title} variants={staggerItemVariants}>
-            <Card className="border-border h-full">
+            <Card className={`h-full ${card.highlight ? 'border-brand-primary/50 bg-brand-primary/5' : 'border-border'}`}>
             <CardHeader className="flex flex-row items-center justify-between pb-2">
               <CardTitle className="text-sm font-medium text-muted-foreground">
                 {card.title}
               </CardTitle>
-              <div className="w-8 h-8 rounded-full bg-muted flex items-center justify-center">
-                <Icon className="w-4 h-4 text-muted-foreground" />
+              <div className={`w-8 h-8 rounded-full flex items-center justify-center ${card.highlight ? 'bg-brand-primary/10' : 'bg-muted'}`}>
+                <Icon className={`w-4 h-4 ${card.highlight ? 'text-brand-primary' : 'text-muted-foreground'}`} />
               </div>
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-foreground">{card.value}</div>
+              <div className={`text-2xl font-bold tabular-nums ${card.value === 'Pending' || card.value === '—' ? 'text-muted-foreground' : 'text-foreground'}`}>{card.value}</div>
+              {card.subtitle && (
+                <p className="text-xs text-muted-foreground mt-1">{card.subtitle}</p>
+              )}
               {!card.hideChange && (
                 <div className="flex items-center mt-1 text-xs">
                   {card.change >= 0 ? (
