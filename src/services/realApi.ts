@@ -452,13 +452,24 @@ export async function getRecommendation(id: string): Promise<Recommendation> {
 
 export async function updateRecommendationStatus(
   id: string,
-  status: string,
+  newStatus: string,
   data?: any
 ): Promise<Recommendation> {
-  return http.patch<Recommendation>(`/recommendations/${id}`, {
-    status,
-    ...data,
-  });
+  switch (newStatus) {
+    case 'implemented':
+      return http.post<Recommendation>(`/recommendations/${id}/implement`);
+    case 'dismissed':
+      return http.post<Recommendation>(`/recommendations/${id}/dismiss`, {
+        reason: data?.dismissed_reason || data?.reason || null,
+      });
+    case 'snoozed':
+      // Snooze not yet implemented on backend — dismiss with snooze reason
+      return http.post<Recommendation>(`/recommendations/${id}/dismiss`, {
+        reason: `Snoozed until ${data?.remind_at || 'later'}`,
+      });
+    default:
+      return http.post<Recommendation>(`/recommendations/${id}/implement`);
+  }
 }
 
 export async function generateRecommendations(): Promise<{ message: string; count: number }> {
