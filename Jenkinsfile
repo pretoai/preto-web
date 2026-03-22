@@ -117,6 +117,8 @@ pipeline {
     success {
       slackSend(
         channel: env.SLACK_CHANNEL,
+        tokenCredentialId: 'slack-jenkins',
+        botUser: true,
         color: 'good',
         message: ":white_check_mark: *Build Succeeded* — `${SERVICE_NAME}` #${BUILD_NUMBER}\n" +
                  ">*Triggered by:* ${currentBuild.getBuildCauses()[0].shortDescription}\n" +
@@ -129,6 +131,8 @@ pipeline {
     failure {
       slackSend(
         channel: env.SLACK_CHANNEL,
+        tokenCredentialId: 'slack-jenkins',
+        botUser: true,
         color: 'danger',
         message: ":x: *Build Failed* — `${SERVICE_NAME}` #${BUILD_NUMBER}\n" +
                  ">*Triggered by:* ${currentBuild.getBuildCauses()[0].shortDescription}\n" +
