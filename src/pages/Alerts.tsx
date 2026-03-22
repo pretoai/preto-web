@@ -11,7 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { Alert as AlertComponent, AlertDescription } from '@/components/ui/alert';
-import { Bell, Plus, AlertCircle, CheckCircle, Trash2, Edit, Info, Crown, DollarSign } from 'lucide-react';
+import { Bell, Plus, AlertCircle, CheckCircle, Trash2, Edit, Info, Crown, DollarSign, TrendingUp, BellRing, Clock, ArrowRight } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import {
@@ -34,6 +34,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import LoadingSpinner from '@/components/common/LoadingSpinner';
 import ErrorMessage from '@/components/common/ErrorMessage';
+import { useNavigate } from 'react-router-dom';
 import type { Alert, AlertHistory, NotificationChannel, AlertType, AlertSeverity } from '@/types';
 import {
   getAlerts,
@@ -62,6 +63,7 @@ const CHANNEL_TIERS = {
 export default function Alerts() {
   const { toast } = useToast();
   const { profile } = useAuth();
+  const navigate = useNavigate();
   const ph = usePostHog();
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [history, setHistory] = useState<AlertHistory[]>([]);
@@ -98,6 +100,21 @@ export default function Alerts() {
 
   // Simulated user plan (in real app, this would come from workspace/profile)
   const userPlan = 'free'; // 'free' | 'pro' | 'business'
+
+  // Form validation state
+  const [formTouched, setFormTouched] = useState<Record<string, boolean>>({});
+  const formErrors = {
+    name: formTouched.name && !formData.name.trim() ? 'Alert name is required' : '',
+    threshold: formTouched.threshold && (!formData.threshold || Number(formData.threshold) <= 0) ? 'Enter a positive threshold value' : '',
+  };
+
+  // Alert preview text
+  const getAlertPreview = () => {
+    const typeLabel = ALERT_TYPES.find(t => t.value === formData.type)?.label || formData.type;
+    const channels = formData.notification_channels.map(c => c.type).join(' and ');
+    if (!formData.threshold) return null;
+    return `This alert will notify you via ${channels} when ${typeLabel.toLowerCase()} exceeds $${Number(formData.threshold).toLocaleString()}.`;
+  };
 
   useEffect(() => {
     fetchAlerts();
@@ -288,6 +305,7 @@ export default function Alerts() {
       notification_channels: [{ type: 'email', value: profile?.email || '' }],
     });
     setEditingAlert(null);
+    setFormTouched({});
   };
 
   const handleAddChannel = (type: 'email' | 'slack' | 'webhook') => {
@@ -297,10 +315,22 @@ export default function Alerts() {
       (requiredPlan === 'pro' && userPlan === 'free') ||
       (requiredPlan === 'business' && (userPlan === 'free' || userPlan === 'pro'))
     ) {
+      const planName = requiredPlan === 'pro' ? 'Pro' : 'Business';
       toast({
-        title: 'Upgrade required',
-        description: `${type.charAt(0).toUpperCase() + type.slice(1)} notifications require ${requiredPlan === 'pro' ? 'Pro' : 'Business'} plan.`,
-        variant: 'destructive',
+        title: `${planName} plan required`,
+        description: `${type.charAt(0).toUpperCase() + type.slice(1)} notifications are available on the ${planName} plan.`,
+        action: (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setShowCreateDialog(false);
+              navigate('/settings/billing');
+            }}
+          >
+            Upgrade
+          </Button>
+        ),
       });
       return;
     }
@@ -387,7 +417,7 @@ export default function Alerts() {
             }}
           >
             <Plus className="w-4 h-4 mr-2" />
-            Create Alert Rule
+            Custom Alert Rule
           </Button>
         </div>
 
@@ -461,35 +491,54 @@ export default function Alerts() {
               ))
             ) : (
               <div className="space-y-4">
-                <p className="text-sm text-muted-foreground">Get started with a template:</p>
+                {/* Empty state message */}
+                <div className="bg-muted/50 border border-border rounded-lg p-4 flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-full bg-brand-primary/10 flex items-center justify-center shrink-0">
+                    <BellRing className="w-5 h-5 text-brand-primary" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-foreground">No alert rules configured yet</p>
+                    <p className="text-sm text-muted-foreground">Get started with a template below, or create a custom rule.</p>
+                  </div>
+                </div>
+
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {[
-                    { type: 'budget_threshold' as AlertType, name: 'Budget Alert', description: 'Get notified when your monthly spend exceeds a threshold', severity: 'warning' as AlertSeverity, threshold: '1000', icon: DollarSign },
-                    { type: 'spend_spike' as AlertType, name: 'Spend Spike', description: 'Detect unusual spending spikes that deviate from normal patterns', severity: 'critical' as AlertSeverity, threshold: '200', icon: AlertCircle },
-                    { type: 'error_rate' as AlertType, name: 'Error Rate', description: 'Monitor API error rates and get alerted when they increase', severity: 'warning' as AlertSeverity, threshold: '5', icon: AlertCircle },
-                    { type: 'new_savings' as AlertType, name: 'Savings Found', description: 'Get notified when new cost optimization opportunities are discovered', severity: 'info' as AlertSeverity, threshold: '50', icon: Bell },
+                    { type: 'budget_threshold' as AlertType, name: 'Budget Alert', description: 'Get notified when your monthly spend exceeds a threshold', severity: 'warning' as AlertSeverity, threshold: '1000', icon: DollarSign, color: 'text-green-500', bg: 'bg-green-500/10', recommended: true },
+                    { type: 'spend_spike' as AlertType, name: 'Spend Spike', description: 'Detect unusual spending spikes that deviate from normal patterns', severity: 'critical' as AlertSeverity, threshold: '200', icon: TrendingUp, color: 'text-orange-500', bg: 'bg-orange-500/10', recommended: false },
+                    { type: 'error_rate' as AlertType, name: 'Error Rate', description: 'Monitor API error rates and get alerted when they increase', severity: 'warning' as AlertSeverity, threshold: '5', icon: AlertCircle, color: 'text-red-500', bg: 'bg-red-500/10', recommended: false },
+                    { type: 'new_savings' as AlertType, name: 'Savings Found', description: 'Get notified when new cost optimization opportunities are discovered', severity: 'info' as AlertSeverity, threshold: '50', icon: Bell, color: 'text-blue-500', bg: 'bg-blue-500/10', recommended: false },
                   ].map((template) => (
-                    <Card key={template.type} className="border-border hover:border-brand-primary transition-colors cursor-pointer" onClick={() => {
-                      setFormData({
-                        name: template.name,
-                        type: template.type,
-                        threshold: template.threshold,
-                        severity: template.severity,
-                        notification_channels: [{ type: 'email', value: profile?.email || '' }],
-                      });
-                      setShowCreateDialog(true);
-                    }}>
+                    <Card
+                      key={template.type}
+                      className={`border-border hover:border-brand-primary hover:shadow-md transition-all cursor-pointer relative ${template.recommended ? 'ring-1 ring-brand-primary/30' : ''}`}
+                      onClick={() => {
+                        setFormData({
+                          name: template.name,
+                          type: template.type,
+                          threshold: template.threshold,
+                          severity: template.severity,
+                          notification_channels: [{ type: 'email', value: profile?.email || '' }],
+                        });
+                        setShowCreateDialog(true);
+                      }}
+                    >
+                      {template.recommended && (
+                        <div className="absolute -top-2.5 right-4">
+                          <Badge className="bg-brand-primary text-white text-xs">Most Popular</Badge>
+                        </div>
+                      )}
                       <CardContent className="pt-6">
                         <div className="flex items-start gap-3">
-                          <div className="w-10 h-10 rounded-full bg-muted flex items-center justify-center flex-shrink-0">
-                            <template.icon className="w-5 h-5 text-muted-foreground" />
+                          <div className={`w-10 h-10 rounded-full ${template.bg} flex items-center justify-center flex-shrink-0`}>
+                            <template.icon className={`w-5 h-5 ${template.color}`} />
                           </div>
                           <div className="flex-1">
                             <h4 className="font-medium text-foreground">{template.name}</h4>
                             <p className="text-sm text-muted-foreground mt-1">{template.description}</p>
-                            <Button variant="link" className="p-0 h-auto text-xs mt-2">
-                              Use Template
-                            </Button>
+                            <span className="inline-flex items-center gap-1 text-xs font-medium text-brand-primary mt-2">
+                              Use Template <ArrowRight className="w-3 h-3" />
+                            </span>
                           </div>
                         </div>
                       </CardContent>
@@ -578,8 +627,30 @@ export default function Alerts() {
                     )}
                   </div>
                 ) : (
-                  <div className="text-center py-12">
-                    <p className="text-muted-foreground">No alert history</p>
+                  <div className="text-center py-12 space-y-3">
+                    <div className="w-14 h-14 rounded-full bg-muted flex items-center justify-center mx-auto">
+                      <Clock className="w-7 h-7 text-muted-foreground" />
+                    </div>
+                    <div>
+                      <p className="font-medium text-foreground">No alert history yet</p>
+                      <p className="text-sm text-muted-foreground mt-1 max-w-sm mx-auto">
+                        Alert triggers will appear here once your rules detect cost anomalies or threshold breaches.
+                      </p>
+                    </div>
+                    {alerts.length === 0 && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          resetForm();
+                          setShowCreateDialog(true);
+                        }}
+                        className="mt-2"
+                      >
+                        <Plus className="w-4 h-4 mr-2" />
+                        Create your first alert rule
+                      </Button>
+                    )}
                   </div>
                 )}
               </CardContent>
@@ -609,7 +680,15 @@ export default function Alerts() {
                   placeholder="e.g., Monthly Budget Alert"
                   value={formData.name}
                   onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  onBlur={() => setFormTouched({ ...formTouched, name: true })}
+                  className={formErrors.name ? 'border-destructive' : ''}
                 />
+                {formErrors.name && (
+                  <p className="text-xs text-destructive flex items-center gap-1">
+                    <AlertCircle className="w-3 h-3" />
+                    {formErrors.name}
+                  </p>
+                )}
               </div>
 
               <div className="space-y-2">
@@ -624,11 +703,14 @@ export default function Alerts() {
                   <SelectContent>
                     {ALERT_TYPES.map((type) => (
                       <SelectItem key={type.value} value={type.value}>
-                        {type.label} - {type.description}
+                        {type.label}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
+                <p className="text-xs text-muted-foreground">
+                  {ALERT_TYPES.find(t => t.value === formData.type)?.description}
+                </p>
               </div>
 
               <div className="space-y-2">
@@ -641,7 +723,21 @@ export default function Alerts() {
                   placeholder="1000"
                   value={formData.threshold}
                   onChange={(e) => setFormData({ ...formData, threshold: e.target.value })}
+                  onBlur={() => setFormTouched({ ...formTouched, threshold: true })}
+                  className={formErrors.threshold ? 'border-destructive' : ''}
                 />
+                {formErrors.threshold ? (
+                  <p className="text-xs text-destructive flex items-center gap-1">
+                    <AlertCircle className="w-3 h-3" />
+                    {formErrors.threshold}
+                  </p>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    {formData.type === 'error_rate'
+                      ? 'Error rate percentage threshold (e.g., 5 for 5%)'
+                      : 'Dollar amount that triggers this alert'}
+                  </p>
+                )}
               </div>
 
               <div className="space-y-2">
@@ -731,6 +827,16 @@ export default function Alerts() {
                 </AlertComponent>
               </div>
             </div>
+            {/* Alert Preview */}
+            {getAlertPreview() && formData.name && (
+              <div className="bg-brand-primary/5 border border-brand-primary/20 rounded-lg p-3 flex items-start gap-2">
+                <CheckCircle className="w-4 h-4 text-brand-primary mt-0.5 shrink-0" />
+                <p className="text-sm text-foreground">
+                  {getAlertPreview()}
+                </p>
+              </div>
+            )}
+
             <DialogFooter>
               <Button
                 variant="outline"
@@ -741,7 +847,10 @@ export default function Alerts() {
               >
                 Cancel
               </Button>
-              <Button onClick={editingAlert ? handleUpdateAlert : handleCreateAlert}>
+              <Button
+                onClick={editingAlert ? handleUpdateAlert : handleCreateAlert}
+                disabled={!formData.name.trim() || !formData.threshold || Number(formData.threshold) <= 0}
+              >
                 {editingAlert ? 'Update' : 'Create'} Alert Rule
               </Button>
             </DialogFooter>
