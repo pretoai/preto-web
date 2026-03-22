@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { TrendingUp, TrendingDown, DollarSign, Activity, Zap, Lightbulb, Clock, Tag, Wrench, X, AlertTriangle, PiggyBank, Shuffle } from 'lucide-react';
+import { TrendingUp, TrendingDown, DollarSign, Activity, Zap, Lightbulb, Clock, Tag, Wrench, X, AlertTriangle, PiggyBank, Shuffle, Copy, CheckCircle, ArrowRight, Rocket } from 'lucide-react';
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis, Cell, Pie, PieChart, Bar, BarChart } from 'recharts';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
 import { useDashboard } from '@/hooks/useDashboard';
@@ -249,81 +249,133 @@ export default function Dashboard() {
           </Select>
         </div>
 
-        {/* Money Saved Hero Card */}
-        <Card className="border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-950/20">
-          <CardContent className="pt-6">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="p-2 bg-green-100 dark:bg-green-900/40 rounded-lg">
-                  <PiggyBank className="w-6 h-6 text-green-600 dark:text-green-400" />
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-green-700 dark:text-green-400">Money Saved</p>
-                  {savings && savings.total_usd > 0 ? (
-                    <p className="text-3xl font-bold text-green-800 dark:text-green-300">{formatCurrency(savings.total_usd)}</p>
-                  ) : (
-                    <p className="text-sm text-green-600 dark:text-green-500 mt-1">Implement a recommendation to start tracking savings</p>
-                  )}
-                </div>
-              </div>
-              {savings && savings.total_usd > 0 && (
-                <div className="text-right text-sm text-green-700 dark:text-green-400 space-y-1">
-                  <div className="flex gap-4">
-                    <span className="text-muted-foreground">This month:</span>
-                    <span className="font-semibold">{formatCurrency(savings.this_month_usd)}</span>
-                  </div>
-                  <div className="flex gap-4">
-                    <span className="text-muted-foreground">Routing:</span>
-                    <span>{formatCurrency(savings.routing_usd)}</span>
-                  </div>
-                  <div className="flex gap-4">
-                    <span className="text-muted-foreground">Caching:</span>
-                    <span>{formatCurrency(savings.caching_usd)}</span>
-                  </div>
-                  <div className="flex gap-4">
-                    <span className="text-muted-foreground">Recommendations:</span>
-                    <span>{formatCurrency(savings.recommendation_usd)}</span>
-                  </div>
-                </div>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Routing Activity Card */}
-        {savings && (savings.routed_requests_today > 0 || savings.routing_usd > 0) && (
-          <Card className="border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/20">
-            <CardContent className="pt-6">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="p-2 bg-blue-100 dark:bg-blue-900/40 rounded-lg">
-                    <Shuffle className="w-6 h-6 text-blue-600 dark:text-blue-400" />
+        {/* Hero Savings Banner */}
+        <Card className="border-green-200 dark:border-green-800 bg-gradient-to-r from-green-50 to-emerald-50 dark:from-green-950/20 dark:to-emerald-950/20">
+          <CardContent className="pt-6 pb-6">
+            {savings && savings.total_usd > 0 ? (
+              <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+                {/* Left: Total savings */}
+                <div className="flex items-center gap-4">
+                  <div className="p-3 bg-green-100 dark:bg-green-900/40 rounded-xl">
+                    <PiggyBank className="w-8 h-8 text-green-600 dark:text-green-400" />
                   </div>
                   <div>
-                    <p className="text-sm font-medium text-blue-700 dark:text-blue-400">Routing Activity</p>
-                    <p className="text-2xl font-bold text-blue-800 dark:text-blue-300">
-                      {savings.routed_requests_today.toLocaleString()} <span className="text-sm font-normal">requests routed today</span>
+                    <p className="text-sm font-medium text-green-700 dark:text-green-400">Money Saved</p>
+                    <p className="text-4xl font-bold text-green-800 dark:text-green-300">{formatCurrency(savings.total_usd)}</p>
+                    <p className="text-sm text-green-600 dark:text-green-500">
+                      {formatCurrency(savings.this_month_usd)} this month
                     </p>
                   </div>
                 </div>
-                <div className="text-right text-sm space-y-1">
-                  <div className="flex gap-4">
-                    <span className="text-muted-foreground">Routing savings:</span>
-                    <span className="font-semibold text-blue-700 dark:text-blue-400">{formatCurrency(savings.routing_usd)}</span>
+                {/* Right: Breakdown grid */}
+                <div className="grid grid-cols-3 gap-4">
+                  <div className="text-center p-3 bg-white/60 dark:bg-white/5 rounded-lg">
+                    <Shuffle className="w-5 h-5 text-green-600 dark:text-green-400 mx-auto mb-1" />
+                    <p className="text-lg font-bold text-green-800 dark:text-green-300">{formatCurrency(savings.routing_usd)}</p>
+                    <p className="text-xs text-green-600 dark:text-green-500">Routing</p>
                   </div>
-                  <Button variant="link" className="text-blue-600 dark:text-blue-400 p-0 h-auto text-xs" onClick={() => navigate('/settings/routing')}>
-                    Configure routing
+                  <div className="text-center p-3 bg-white/60 dark:bg-white/5 rounded-lg">
+                    <Zap className="w-5 h-5 text-green-600 dark:text-green-400 mx-auto mb-1" />
+                    <p className="text-lg font-bold text-green-800 dark:text-green-300">{formatCurrency(savings.caching_usd)}</p>
+                    <p className="text-xs text-green-600 dark:text-green-500">Caching</p>
+                  </div>
+                  <div className="text-center p-3 bg-white/60 dark:bg-white/5 rounded-lg">
+                    <Lightbulb className="w-5 h-5 text-green-600 dark:text-green-400 mx-auto mb-1" />
+                    <p className="text-lg font-bold text-green-800 dark:text-green-300">{formatCurrency(savings.recommendation_usd)}</p>
+                    <p className="text-xs text-green-600 dark:text-green-500">Recommendations</p>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+                <div className="flex items-center gap-4">
+                  <div className="p-3 bg-green-100 dark:bg-green-900/40 rounded-xl">
+                    <PiggyBank className="w-8 h-8 text-green-600 dark:text-green-400" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-green-700 dark:text-green-400">Money Saved</p>
+                    <p className="text-4xl font-bold text-green-800 dark:text-green-300">$0</p>
+                    <p className="text-sm text-green-600 dark:text-green-500">Start saving by implementing a recommendation or enabling auto-routing</p>
+                  </div>
+                </div>
+                <div className="flex gap-3">
+                  <Button variant="outline" className="border-green-300 text-green-700 hover:bg-green-100 dark:border-green-700 dark:text-green-400" onClick={() => navigate('/recommendations')}>
+                    View Recommendations
+                    <ArrowRight className="w-4 h-4 ml-2" />
+                  </Button>
+                  <Button variant="outline" className="border-green-300 text-green-700 hover:bg-green-100 dark:border-green-700 dark:text-green-400" onClick={() => navigate('/settings/routing')}>
+                    Enable Auto-Routing
+                    <ArrowRight className="w-4 h-4 ml-2" />
                   </Button>
                 </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* KPI Cards */}
+        {loading && <DashboardKPISkeleton />}
+        {error && <ErrorMessage message={error.message} onRetry={refetch} />}
+
+        {/* Zero State — show setup guide when no requests */}
+        {kpiData && !loading && !error && kpiData.total_requests === 0 && (
+          <Card className="border-border">
+            <CardContent className="pt-8 pb-8">
+              <div className="max-w-lg mx-auto text-center space-y-6">
+                <div className="w-16 h-16 rounded-full bg-brand-primary/10 flex items-center justify-center mx-auto">
+                  <Rocket className="w-8 h-8 text-brand-primary" />
+                </div>
+                <div>
+                  <h2 className="text-2xl font-bold text-foreground">Start tracking your AI costs</h2>
+                  <p className="text-muted-foreground mt-2">Connect your app to the Preto proxy in 3 steps to begin monitoring costs and discovering savings.</p>
+                </div>
+
+                <div className="text-left space-y-4">
+                  <div className="flex items-start gap-4 p-4 rounded-lg border border-border bg-muted/30">
+                    <div className="w-8 h-8 rounded-full bg-brand-primary text-white flex items-center justify-center flex-shrink-0 text-sm font-bold">1</div>
+                    <div className="flex-1">
+                      <p className="font-medium text-foreground">Change your base URL</p>
+                      <p className="text-sm text-muted-foreground mt-1">Point your OpenAI/Anthropic SDK to the Preto proxy:</p>
+                      <code className="block mt-2 text-xs bg-background p-2 rounded border border-border font-mono break-all">
+                        https://proxy.preto.ai/v1
+                      </code>
+                    </div>
+                  </div>
+
+                  <div className="flex items-start gap-4 p-4 rounded-lg border border-border bg-muted/30">
+                    <div className="w-8 h-8 rounded-full bg-brand-primary text-white flex items-center justify-center flex-shrink-0 text-sm font-bold">2</div>
+                    <div className="flex-1">
+                      <p className="font-medium text-foreground">Add your Preto API key</p>
+                      <p className="text-sm text-muted-foreground mt-1">Include the X-Preto-Key header in your requests:</p>
+                      <code className="block mt-2 text-xs bg-background p-2 rounded border border-border font-mono break-all">
+                        X-Preto-Key: your-api-key-here
+                      </code>
+                    </div>
+                  </div>
+
+                  <div className="flex items-start gap-4 p-4 rounded-lg border border-border bg-muted/30">
+                    <div className="w-8 h-8 rounded-full bg-brand-primary text-white flex items-center justify-center flex-shrink-0 text-sm font-bold">3</div>
+                    <div className="flex-1">
+                      <p className="font-medium text-foreground">Send a test request</p>
+                      <p className="text-sm text-muted-foreground mt-1">Make any API call through the proxy. Your dashboard will light up within seconds.</p>
+                    </div>
+                  </div>
+                </div>
+
+                <Button variant="outline" onClick={() => navigate('/integration-guide')}>
+                  View Full Integration Guide
+                  <ArrowRight className="w-4 h-4 ml-2" />
+                </Button>
               </div>
             </CardContent>
           </Card>
         )}
 
-        {/* KPI Cards */}
-        {loading && <DashboardKPISkeleton />}
-        {error && <ErrorMessage message={error.message} onRetry={refetch} />}
-        {kpiData && !loading && !error && <KPICards data={kpiData} />}
+        {/* Dashboard body — only show when there are requests */}
+        {kpiData && !loading && !error && kpiData.total_requests > 0 && <KPICards data={kpiData} />}
+
+        {/* All charts & widgets hidden when zero requests */}
+        {(!kpiData || kpiData.total_requests > 0) && <>
 
         {/* Spend Over Time - Full Width */}
         <Card className="border-border">
@@ -488,14 +540,26 @@ export default function Dashboard() {
           {/* Top Recommendations */}
           <Card className="border-border">
             <CardHeader>
-              <CardTitle>Top Recommendations</CardTitle>
-              <CardDescription>High-impact cost optimization opportunities</CardDescription>
+              <div className="flex items-center justify-between">
+                <div>
+                  <CardTitle>Top Recommendations</CardTitle>
+                  <CardDescription>High-impact cost optimization opportunities</CardDescription>
+                </div>
+                {recommendations.length > 0 && (() => {
+                  const totalAvailableSavings = [...recommendations].sort((a, b) => b.monthly_savings - a.monthly_savings).slice(0, 3).reduce((sum, r) => sum + r.monthly_savings, 0);
+                  return totalAvailableSavings > 0 ? (
+                    <Badge className="bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-400 text-sm px-3 py-1">
+                      {formatCurrency(totalAvailableSavings)}/mo available
+                    </Badge>
+                  ) : null;
+                })()}
+              </div>
             </CardHeader>
             <CardContent>
               {recommendations.length > 0 ? (
                 <div className="space-y-4">
-                  {recommendations.map((rec) => (
-                    <div key={rec.id} className="p-4 rounded-lg border border-border hover:border-brand-primary transition-colors">
+                  {[...recommendations].sort((a, b) => b.monthly_savings - a.monthly_savings).slice(0, 3).map((rec) => (
+                    <div key={rec.id} className="p-4 rounded-lg border border-border hover:border-brand-primary transition-colors cursor-pointer" onClick={() => handleRecommendationClick(rec.id)}>
                       <div className="flex items-start justify-between mb-2">
                         <div className="flex-1">
                           <div className="flex items-center space-x-2 mb-1">
@@ -515,10 +579,9 @@ export default function Dashboard() {
                         </div>
                         <div className="text-right ml-4">
                           {rec.monthly_savings > 0 ? (
-                            <>
-                              <p className="text-lg font-bold text-success">{formatCurrency(rec.monthly_savings)}</p>
-                              <p className="text-xs text-muted-foreground">per month</p>
-                            </>
+                            <Badge className="bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-400">
+                              {formatCurrency(rec.monthly_savings)}/mo
+                            </Badge>
                           ) : (
                             <p className="text-xs text-muted-foreground italic">Cost data N/A</p>
                           )}
@@ -589,6 +652,70 @@ export default function Dashboard() {
             </CardContent>
           </Card>
         </div>
+
+        {/* Top Cost Drivers */}
+        {modelBreakdown.length > 0 && (
+          <Card className="border-border">
+            <CardHeader>
+              <CardTitle>Top Cost Drivers</CardTitle>
+              <CardDescription>Models consuming the most budget</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                {/* Donut Chart */}
+                <ChartContainer
+                  config={{ cost: { label: 'Cost', color: 'hsl(var(--chart-1))' } }}
+                  className="h-[200px] w-full"
+                >
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={modelBreakdown.slice(0, 5)}
+                        dataKey={modelBreakdown.every(m => m.cost === 0) ? 'requests' : 'cost'}
+                        nameKey="name"
+                        cx="50%"
+                        cy="50%"
+                        innerRadius={50}
+                        outerRadius={80}
+                        onClick={(data) => handleModelClick(data.name)}
+                      >
+                        {modelBreakdown.slice(0, 5).map((_, index) => (
+                          <Cell key={`driver-${index}`} fill={CHART_COLORS[index % CHART_COLORS.length]} className="cursor-pointer hover:opacity-80" />
+                        ))}
+                      </Pie>
+                      <Tooltip formatter={(value: number) => modelBreakdown.every(m => m.cost === 0) ? `${value.toLocaleString()} reqs` : formatCurrency(value)} />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </ChartContainer>
+                {/* Ranked list */}
+                <div className="space-y-3">
+                  {modelBreakdown.slice(0, 5).map((model, index) => {
+                    const totalCost = modelBreakdown.reduce((s, m) => s + m.cost, 0);
+                    const pct = totalCost > 0 ? ((model.cost / totalCost) * 100).toFixed(1) : '0.0';
+                    return (
+                      <div
+                        key={model.name}
+                        className="flex items-center justify-between cursor-pointer hover:bg-accent/50 p-2 rounded-md transition-colors"
+                        onClick={() => handleModelClick(model.name)}
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className="w-3 h-3 rounded-full" style={{ backgroundColor: CHART_COLORS[index % CHART_COLORS.length] }} />
+                          <span className="text-sm font-medium text-foreground">{model.name}</span>
+                        </div>
+                        <div className="text-right">
+                          <span className="text-sm font-semibold text-foreground">{formatCurrency(model.cost)}</span>
+                          <span className="text-xs text-muted-foreground ml-2">{pct}%</span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        </>}
       </div>
     </AppLayout>
   );

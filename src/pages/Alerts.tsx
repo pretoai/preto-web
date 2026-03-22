@@ -11,7 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { Alert as AlertComponent, AlertDescription } from '@/components/ui/alert';
-import { Bell, Plus, AlertCircle, CheckCircle, Trash2, Edit, Info, Crown } from 'lucide-react';
+import { Bell, Plus, AlertCircle, CheckCircle, Trash2, Edit, Info, Crown, DollarSign } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import {
@@ -405,7 +405,7 @@ export default function Alerts() {
           {/* Rules Tab */}
           <TabsContent value="rules" className="space-y-4 mt-6">
             {alerts.length > 0 ? (
-              alerts.map((alert) => (
+              alerts.map((alert: Alert) => (
                 <Card key={alert.id} className="border-border">
                   <CardContent className="pt-6">
                     <div className="flex items-start justify-between">
@@ -460,21 +460,43 @@ export default function Alerts() {
                 </Card>
               ))
             ) : (
-              <Card className="border-border">
-                <CardContent className="py-12">
-                  <div className="text-center">
-                    <Bell className="w-12 h-12 mx-auto mb-4 text-muted-foreground/60" />
-                    <h3 className="text-lg font-semibold text-foreground mb-2">No Alert Rules</h3>
-                    <p className="text-muted-foreground mb-4">
-                      Create your first alert to monitor spending and errors
-                    </p>
-                    <Button onClick={() => setShowCreateDialog(true)}>
-                      <Plus className="w-4 h-4 mr-2" />
-                      Create Alert Rule
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
+              <div className="space-y-4">
+                <p className="text-sm text-muted-foreground">Get started with a template:</p>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {[
+                    { type: 'budget_threshold' as AlertType, name: 'Budget Alert', description: 'Get notified when your monthly spend exceeds a threshold', severity: 'warning' as AlertSeverity, threshold: '1000', icon: DollarSign },
+                    { type: 'spend_spike' as AlertType, name: 'Spend Spike', description: 'Detect unusual spending spikes that deviate from normal patterns', severity: 'critical' as AlertSeverity, threshold: '200', icon: AlertCircle },
+                    { type: 'error_rate' as AlertType, name: 'Error Rate', description: 'Monitor API error rates and get alerted when they increase', severity: 'warning' as AlertSeverity, threshold: '5', icon: AlertCircle },
+                    { type: 'new_savings' as AlertType, name: 'Savings Found', description: 'Get notified when new cost optimization opportunities are discovered', severity: 'info' as AlertSeverity, threshold: '50', icon: Bell },
+                  ].map((template) => (
+                    <Card key={template.type} className="border-border hover:border-brand-primary transition-colors cursor-pointer" onClick={() => {
+                      setFormData({
+                        name: template.name,
+                        type: template.type,
+                        threshold: template.threshold,
+                        severity: template.severity,
+                        notification_channels: [{ type: 'email', value: profile?.email || '' }],
+                      });
+                      setShowCreateDialog(true);
+                    }}>
+                      <CardContent className="pt-6">
+                        <div className="flex items-start gap-3">
+                          <div className="w-10 h-10 rounded-full bg-muted flex items-center justify-center flex-shrink-0">
+                            <template.icon className="w-5 h-5 text-muted-foreground" />
+                          </div>
+                          <div className="flex-1">
+                            <h4 className="font-medium text-foreground">{template.name}</h4>
+                            <p className="text-sm text-muted-foreground mt-1">{template.description}</p>
+                            <Button variant="link" className="p-0 h-auto text-xs mt-2">
+                              Use Template
+                            </Button>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              </div>
             )}
           </TabsContent>
 

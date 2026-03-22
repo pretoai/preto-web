@@ -9,12 +9,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
-import { Lightbulb, TrendingDown, ArrowRight, CheckCircle, Loader2, RefreshCw } from 'lucide-react';
+import { Lightbulb, TrendingDown, ArrowRight, CheckCircle, Loader2, RefreshCw, BarChart3, Zap, Search, FileText, AlertTriangle } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import LoadingSpinner from '@/components/common/LoadingSpinner';
 import ErrorMessage from '@/components/common/ErrorMessage';
 import RecommendationInsights from '@/components/RecommendationInsights';
-import { getRecommendations, getRecommendationsSummary, generateRecommendations } from '@/services/api';
+import { getRecommendations, getRecommendationsSummary, generateRecommendations, getKPIData } from '@/services/api';
 import { Recommendation } from '@/types/types';
 
 export default function RecommendationsList() {
@@ -30,10 +30,16 @@ export default function RecommendationsList() {
 
   const [recommendations, setRecommendations] = useState<Recommendation[]>([]);
   const [summary, setSummary] = useState<{ active_count: number; total_savings: number } | null>(null);
+  const [totalRequests, setTotalRequests] = useState<number | null>(null);
 
   useEffect(() => {
     fetchData();
   }, [activeTab]);
+
+  // Fetch total request count for insufficient-data check
+  useEffect(() => {
+    getKPIData({}).then((kpi) => setTotalRequests(kpi.total_requests)).catch(() => {});
+  }, []);
 
   const fetchData = async () => {
     try {
@@ -327,30 +333,81 @@ export default function RecommendationsList() {
                 ))}
               </div>
             ) : recommendations.length === 0 && activeTab === 'active' ? (
-              <Card className="border-border">
-                <CardContent className="py-12">
-                  <div className="text-center max-w-md mx-auto">
-                    <CheckCircle className="w-16 h-16 mx-auto mb-4 text-success" />
-                    <h3 className="text-xl font-semibold text-foreground mb-2">No active recommendations</h3>
-                    <p className="text-muted-foreground mb-6">
-                      Your usage looks efficient! Generate new recommendations to discover optimization opportunities.
-                    </p>
-                    <Button onClick={handleGenerateRecommendations} disabled={generating}>
-                      {generating ? (
-                        <>
-                          <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                          Generating...
-                        </>
-                      ) : (
-                        <>
-                          <RefreshCw className="w-4 h-4 mr-2" />
-                          Generate Recommendations
-                        </>
-                      )}
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
+              totalRequests !== null && totalRequests < 100 ? (
+                // Insufficient data — show progress card
+                <Card className="border-blue-200 bg-blue-50 dark:border-blue-800 dark:bg-blue-950/20">
+                  <CardContent className="py-8">
+                    <div className="text-center max-w-md mx-auto space-y-6">
+                      <div className="w-16 h-16 rounded-full bg-blue-100 dark:bg-blue-900/40 flex items-center justify-center mx-auto">
+                        <BarChart3 className="w-8 h-8 text-blue-600 dark:text-blue-400" />
+                      </div>
+                      <div>
+                        <h3 className="text-xl font-semibold text-foreground mb-2">Collecting usage data</h3>
+                        <p className="text-muted-foreground">
+                          We need at least 100 requests to generate meaningful recommendations.
+                        </p>
+                      </div>
+
+                      {/* Progress bar */}
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between text-sm">
+                          <span className="text-muted-foreground">Progress</span>
+                          <span className="font-medium text-foreground">{totalRequests} / 100 requests</span>
+                        </div>
+                        <Progress value={Math.min((totalRequests / 100) * 100, 100)} className="h-3" />
+                      </div>
+
+                      {/* What we'll look for */}
+                      <div className="text-left bg-background rounded-lg p-4 border border-border">
+                        <p className="text-sm font-medium text-foreground mb-3">What we'll look for:</p>
+                        <ul className="space-y-2 text-sm text-muted-foreground">
+                          <li className="flex items-center gap-2">
+                            <TrendingDown className="w-4 h-4 text-blue-500 flex-shrink-0" />
+                            Model downgrades for simpler tasks
+                          </li>
+                          <li className="flex items-center gap-2">
+                            <Zap className="w-4 h-4 text-blue-500 flex-shrink-0" />
+                            Caching opportunities for duplicate prompts
+                          </li>
+                          <li className="flex items-center gap-2">
+                            <Search className="w-4 h-4 text-blue-500 flex-shrink-0" />
+                            Max token optimization
+                          </li>
+                          <li className="flex items-center gap-2">
+                            <AlertTriangle className="w-4 h-4 text-blue-500 flex-shrink-0" />
+                            Error and retry patterns
+                          </li>
+                        </ul>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              ) : (
+                <Card className="border-border">
+                  <CardContent className="py-12">
+                    <div className="text-center max-w-md mx-auto">
+                      <CheckCircle className="w-16 h-16 mx-auto mb-4 text-success" />
+                      <h3 className="text-xl font-semibold text-foreground mb-2">No active recommendations</h3>
+                      <p className="text-muted-foreground mb-6">
+                        Your usage looks efficient! Generate new recommendations to discover optimization opportunities.
+                      </p>
+                      <Button onClick={handleGenerateRecommendations} disabled={generating}>
+                        {generating ? (
+                          <>
+                            <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                            Generating...
+                          </>
+                        ) : (
+                          <>
+                            <RefreshCw className="w-4 h-4 mr-2" />
+                            Generate Recommendations
+                          </>
+                        )}
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              )
             ) : filteredRecs.length === 0 && recommendations.length > 0 ? (
               <Card className="border-border">
                 <CardContent className="py-12">

@@ -15,9 +15,7 @@ import {
   ChevronUp,
   Building2,
   Check,
-  DollarSign,
-  TrendingUp,
-  GitCompare,
+  Telescope,
 } from 'lucide-react';
 import { getRecommendationsSummary, getBillingInfo } from '@/services/api';
 import { Button } from '@/components/ui/button';
@@ -38,15 +36,38 @@ interface AppLayoutProps {
   children: ReactNode;
 }
 
-const navigation = [
-  { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
-  { name: 'Usage Explorer', href: '/usage', icon: BarChart3 },
-  { name: 'Recommendations', href: '/recommendations', icon: Lightbulb },
-  { name: 'Request Logs', href: '/logs', icon: FileText },
-  { name: 'Alerts', href: '/alerts', icon: Bell },
-  { name: 'Forecasting', href: '/forecasting', icon: TrendingUp },
-  { name: 'Comparison', href: '/comparison', icon: GitCompare },
-  { name: 'Cost Allocation', href: '/cost-allocation', icon: DollarSign },
+interface NavItem {
+  name: string;
+  href: string;
+  icon: typeof LayoutDashboard;
+  badge?: string;
+}
+
+interface NavGroup {
+  label: string;
+  items: NavItem[];
+}
+
+const navGroups: NavGroup[] = [
+  {
+    label: 'CORE',
+    items: [
+      { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
+      { name: 'Usage Explorer', href: '/usage', icon: BarChart3 },
+      { name: 'Request Logs', href: '/logs', icon: FileText },
+    ],
+  },
+  {
+    label: 'INTELLIGENCE',
+    items: [
+      { name: 'Recommendations', href: '/recommendations', icon: Lightbulb },
+      { name: 'Cost Insights', href: '/cost-insights', icon: Telescope, badge: 'Beta' },
+      { name: 'Alerts', href: '/alerts', icon: Bell },
+    ],
+  },
+];
+
+const bottomNav: NavItem[] = [
   { name: 'Settings', href: '/settings/general', icon: Settings },
 ];
 
@@ -131,76 +152,88 @@ function Sidebar() {
       </div>
 
       {/* Navigation */}
-      <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
-        {navigation.slice(0, 8).map((item) => {
-          const isActive = location.pathname === item.href || location.pathname.startsWith(item.href + '/');
+      <nav className="flex-1 p-4 space-y-4 overflow-y-auto">
+        {navGroups.map((group) => (
+          <div key={group.label}>
+            <p className="text-xs font-semibold text-muted-foreground tracking-wider px-3 mb-2">{group.label}</p>
+            <div className="space-y-1">
+              {group.items.map((item) => {
+                const isActive = location.pathname === item.href || location.pathname.startsWith(item.href + '/');
 
-          // Determine badge count for this item
-          let badgeCount = 0;
-          let badgeVariant: 'destructive' | 'default' = 'default';
+                let badgeCount = 0;
+                let badgeVariant: 'destructive' | 'default' = 'default';
+                if (item.name === 'Alerts' && unreadCount > 0) {
+                  badgeCount = unreadCount;
+                  badgeVariant = 'destructive';
+                } else if (item.name === 'Recommendations' && activeRecommendationsCount > 0) {
+                  badgeCount = activeRecommendationsCount;
+                  badgeVariant = 'default';
+                }
 
-          if (item.name === 'Alerts' && unreadCount > 0) {
-            badgeCount = unreadCount;
-            badgeVariant = 'destructive';
-          } else if (item.name === 'Recommendations' && activeRecommendationsCount > 0) {
-            badgeCount = activeRecommendationsCount;
-            badgeVariant = 'default';
-          }
+                return (
+                  <Link
+                    key={item.name}
+                    to={item.href}
+                    className={`flex items-center space-x-3 px-3 py-2 rounded-md text-sm transition-colors relative ${
+                      isActive
+                        ? 'bg-sidebar-accent text-sidebar-primary font-medium'
+                        : 'text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground'
+                    }`}
+                  >
+                    {isActive && <div className="absolute left-0 top-0 bottom-0 w-1 bg-sidebar-primary rounded-r" />}
+                    <item.icon className="w-5 h-5" />
+                    <span className="flex-1">{item.name}</span>
+                    {item.badge && (
+                      <Badge variant="secondary" className="ml-auto text-xs h-5 px-2 bg-brand-primary/10 text-brand-primary">
+                        {item.badge}
+                      </Badge>
+                    )}
+                    {badgeCount > 0 && (
+                      <Badge variant={badgeVariant} className="ml-auto text-xs h-5 px-2">
+                        {badgeCount > 9 ? '9+' : badgeCount}
+                      </Badge>
+                    )}
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        ))}
 
-          return (
-            <Link
-              key={item.name}
-              to={item.href}
-              className={`flex items-center space-x-3 px-3 py-2 rounded-md text-sm transition-colors relative ${
-                isActive
-                  ? 'bg-sidebar-accent text-sidebar-primary font-medium'
-                  : 'text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground'
-              }`}
-            >
-              {isActive && <div className="absolute left-0 top-0 bottom-0 w-1 bg-sidebar-primary rounded-r" />}
-              <item.icon className="w-5 h-5" />
-              <span className="flex-1">{item.name}</span>
-              {badgeCount > 0 && (
-                <Badge variant={badgeVariant} className="ml-auto text-xs h-5 px-2">
-                  {badgeCount > 9 ? '9+' : badgeCount}
-                </Badge>
-              )}
-            </Link>
-          );
-        })}
-        
         {/* Divider */}
-        <div className="h-px bg-sidebar-border my-2" />
+        <div className="h-px bg-sidebar-border" />
 
-        {/* Secondary nav */}
-        {navigation.slice(8).map((item) => {
-          const activeBase = item.name === 'Settings' ? '/settings' : item.href;
-          const isActive = location.pathname === item.href || location.pathname.startsWith(activeBase + '/');
-          return (
-            <Link
-              key={item.name}
-              to={item.href}
-              className={`flex items-center space-x-3 px-3 py-2 rounded-md text-sm transition-colors relative ${
-                isActive
-                  ? 'bg-sidebar-accent text-sidebar-primary font-medium'
-                  : 'text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground'
-              }`}
-            >
-              {isActive && <div className="absolute left-0 top-0 bottom-0 w-1 bg-sidebar-primary rounded-r" />}
-              <item.icon className="w-5 h-5" />
-              <span>{item.name}</span>
-            </Link>
-          );
-        })}
-        <a
-          href="https://docs.preto.ai"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="flex items-center space-x-3 px-3 py-2 rounded-md text-sm text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground transition-colors"
-        >
-          <ExternalLink className="w-5 h-5" />
-          <span>Docs</span>
-        </a>
+        {/* Bottom nav */}
+        <div className="space-y-1">
+          {bottomNav.map((item) => {
+            const activeBase = item.name === 'Settings' ? '/settings' : item.href;
+            const isActive = location.pathname === item.href || location.pathname.startsWith(activeBase + '/');
+            return (
+              <Link
+                key={item.name}
+                to={item.href}
+                className={`flex items-center space-x-3 px-3 py-2 rounded-md text-sm transition-colors relative ${
+                  isActive
+                    ? 'bg-sidebar-accent text-sidebar-primary font-medium'
+                    : 'text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground'
+                }`}
+              >
+                {isActive && <div className="absolute left-0 top-0 bottom-0 w-1 bg-sidebar-primary rounded-r" />}
+                <item.icon className="w-5 h-5" />
+                <span>{item.name}</span>
+              </Link>
+            );
+          })}
+          <a
+            href="https://docs.preto.ai"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center space-x-3 px-3 py-2 rounded-md text-sm text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground transition-colors"
+          >
+            <ExternalLink className="w-5 h-5" />
+            <span>Docs</span>
+          </a>
+        </div>
       </nav>
 
       {/* Usage Widget */}

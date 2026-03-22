@@ -1,3 +1,4 @@
+import { Navigate } from 'react-router-dom';
 import SignUp from './pages/SignUp';
 import LogIn from './pages/LogIn';
 import ForgotPassword from './pages/ForgotPassword';
@@ -15,9 +16,7 @@ import RequestLogs from './pages/RequestLogs';
 import Alerts from './pages/Alerts';
 import IntegrationGuide from './pages/IntegrationGuide';
 import Settings from './pages/Settings';
-import CostAllocation from './pages/CostAllocation';
-import Forecasting from './pages/Forecasting';
-import Comparison from './pages/Comparison';
+import CostInsights from './pages/CostInsights';
 import type { ReactNode } from 'react';
 
 interface RouteConfig {
@@ -101,20 +100,36 @@ const routes: RouteConfig[] = [
     path: '/alerts',
     element: <Alerts />,
   },
+  // Cost Insights (consolidated page)
   {
-    name: 'Cost Allocation',
-    path: '/cost-allocation',
-    element: <CostAllocation />,
+    name: 'Cost Insights',
+    path: '/cost-insights',
+    element: <CostInsights />,
   },
   {
-    name: 'Forecasting',
+    name: 'Cost Insights - Tab',
+    path: '/cost-insights/:tab',
+    element: <CostInsights />,
+    visible: false,
+  },
+  // Redirects from old routes
+  {
+    name: 'Forecasting Redirect',
     path: '/forecasting',
-    element: <Forecasting />,
+    element: <Navigate to="/cost-insights/forecasting" replace />,
+    visible: false,
   },
   {
-    name: 'Comparison',
+    name: 'Comparison Redirect',
     path: '/comparison',
-    element: <Comparison />,
+    element: <Navigate to="/cost-insights/comparison" replace />,
+    visible: false,
+  },
+  {
+    name: 'Cost Allocation Redirect',
+    path: '/cost-allocation',
+    element: <Navigate to="/cost-insights/allocation" replace />,
+    visible: false,
   },
   {
     name: 'Integration Guide',
@@ -170,28 +185,29 @@ const routes: RouteConfig[] = [
     element: <Settings />,
     visible: false,
   },
+  // Hidden settings tabs redirect to general
   {
-    name: 'Settings - Guardrails',
+    name: 'Settings - Guardrails Redirect',
     path: '/settings/guardrails',
-    element: <Settings />,
+    element: <Navigate to="/settings/general" replace />,
     visible: false,
   },
   {
-    name: 'Settings - Webhooks',
+    name: 'Settings - Webhooks Redirect',
     path: '/settings/webhooks',
-    element: <Settings />,
+    element: <Navigate to="/settings/general" replace />,
     visible: false,
   },
   {
-    name: 'Settings - Integrations',
+    name: 'Settings - Integrations Redirect',
     path: '/settings/integrations',
-    element: <Settings />,
+    element: <Navigate to="/settings/general" replace />,
     visible: false,
   },
   {
-    name: 'Settings - Caching',
+    name: 'Settings - Caching Redirect',
     path: '/settings/caching',
-    element: <Settings />,
+    element: <Navigate to="/settings/general" replace />,
     visible: false,
   },
   {

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import AppLayout from '@/components/layouts/AppLayout';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -9,15 +9,21 @@ import SettingsBilling from './settings/SettingsBilling';
 import SettingsPrivacy from './settings/SettingsPrivacy';
 import SettingsBudget from './settings/SettingsBudget';
 import SettingsRouting from './settings/SettingsRouting';
-import SettingsGuardrails from './settings/SettingsGuardrails';
-import SettingsWebhooks from './settings/SettingsWebhooks';
-import SettingsIntegrations from './settings/SettingsIntegrations';
-import SettingsCache from './settings/SettingsCache';
+
+const HIDDEN_TABS = ['guardrails', 'webhooks', 'integrations', 'caching'];
+const VALID_TABS = ['general', 'api-keys', 'team', 'billing', 'privacy', 'budget', 'routing'];
 
 export default function Settings() {
   const navigate = useNavigate();
   const location = useLocation();
   const currentTab = location.pathname.split('/').pop() || 'general';
+
+  // Redirect hidden tabs to general
+  useEffect(() => {
+    if (HIDDEN_TABS.includes(currentTab) || !VALID_TABS.includes(currentTab)) {
+      navigate('/settings/general', { replace: true });
+    }
+  }, [currentTab, navigate]);
 
   const handleTabChange = (value: string) => {
     navigate(`/settings/${value}`);
@@ -31,7 +37,7 @@ export default function Settings() {
           <p className="text-muted-foreground mt-1">Manage your workspace and preferences</p>
         </div>
 
-        <Tabs value={currentTab} onValueChange={handleTabChange} className="w-full">
+        <Tabs value={VALID_TABS.includes(currentTab) ? currentTab : 'general'} onValueChange={handleTabChange} className="w-full">
           <div className="overflow-x-auto pb-2">
             <TabsList className="inline-flex w-auto">
               <TabsTrigger value="general" className="whitespace-nowrap">General</TabsTrigger>
@@ -41,10 +47,6 @@ export default function Settings() {
               <TabsTrigger value="privacy" className="whitespace-nowrap">Privacy</TabsTrigger>
               <TabsTrigger value="budget" className="whitespace-nowrap">Budget</TabsTrigger>
               <TabsTrigger value="routing" className="whitespace-nowrap">Auto-Routing</TabsTrigger>
-              <TabsTrigger value="guardrails" className="whitespace-nowrap">Guardrails</TabsTrigger>
-              <TabsTrigger value="webhooks" className="whitespace-nowrap">Webhooks</TabsTrigger>
-              <TabsTrigger value="integrations" className="whitespace-nowrap">Integrations</TabsTrigger>
-              <TabsTrigger value="caching" className="whitespace-nowrap">Caching</TabsTrigger>
             </TabsList>
           </div>
 
@@ -74,22 +76,6 @@ export default function Settings() {
 
           <TabsContent value="routing">
             <SettingsRouting />
-          </TabsContent>
-
-          <TabsContent value="guardrails">
-            <SettingsGuardrails />
-          </TabsContent>
-
-          <TabsContent value="webhooks">
-            <SettingsWebhooks />
-          </TabsContent>
-
-          <TabsContent value="integrations">
-            <SettingsIntegrations />
-          </TabsContent>
-
-          <TabsContent value="caching">
-            <SettingsCache />
           </TabsContent>
         </Tabs>
       </div>

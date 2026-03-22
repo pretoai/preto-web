@@ -367,6 +367,37 @@ export default function UsageExplorer() {
           </div>
         </div>
 
+        {/* Summary KPIs */}
+        {!loading && !error && data && Array.isArray(data) && data.length > 0 && (activeTab === 'model' || activeTab === 'feature' || activeTab === 'user') && (() => {
+          const items = data as UsageBreakdown[];
+          const totalCost = items.reduce((s, i) => s + i.cost, 0);
+          const totalReqs = items.reduce((s, i) => s + i.requests, 0);
+          const totalTokens = items.reduce((s, i) => s + i.tokens, 0);
+          const avgTokensPerReq = totalReqs > 0 ? Math.round(totalTokens / totalReqs) : 0;
+          return (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <Card className="border-border">
+                <CardContent className="pt-6">
+                  <p className="text-xs text-muted-foreground">Total Cost</p>
+                  <p className="text-2xl font-bold text-foreground">{formatCurrency(totalCost)}</p>
+                </CardContent>
+              </Card>
+              <Card className="border-border">
+                <CardContent className="pt-6">
+                  <p className="text-xs text-muted-foreground">Total Requests</p>
+                  <p className="text-2xl font-bold text-foreground">{formatNumber(totalReqs)}</p>
+                </CardContent>
+              </Card>
+              <Card className="border-border">
+                <CardContent className="pt-6">
+                  <p className="text-xs text-muted-foreground">Avg Tokens/Request</p>
+                  <p className="text-2xl font-bold text-foreground">{formatNumber(avgTokensPerReq)}</p>
+                </CardContent>
+              </Card>
+            </div>
+          );
+        })()}
+
         {/* Analysis Tabs */}
         <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as ViewType)}>
           <TabsList className="inline-flex w-auto bg-muted">

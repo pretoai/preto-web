@@ -250,10 +250,34 @@ export default function RequestLogs() {
                 <LoadingSpinner />
               </div>
             ) : error ? (
-              <ErrorMessage
-                message={error.message}
-                onRetry={refresh}
-              />
+              // Detect network errors (ClickHouse down, no response, etc.)
+              (!error.message || error.message === 'Network Error' || error.message.includes('ERR_CONNECTION') || !navigator.onLine) ? (
+                <div className="py-12">
+                  <div className="text-center max-w-md mx-auto space-y-4">
+                    <div className="w-14 h-14 rounded-full bg-amber-100 dark:bg-amber-900/40 flex items-center justify-center mx-auto">
+                      <AlertTriangle className="w-7 h-7 text-amber-600 dark:text-amber-400" />
+                    </div>
+                    <h3 className="text-lg font-semibold text-foreground">Log data is temporarily unavailable</h3>
+                    <p className="text-sm text-muted-foreground">
+                      Your proxy is still forwarding requests normally. Log data will appear once the connection is restored.
+                    </p>
+                    <div className="flex flex-col items-center gap-2">
+                      <Button variant="outline" onClick={refresh}>
+                        <Search className="w-4 h-4 mr-2" />
+                        Retry
+                      </Button>
+                      <p className="text-xs text-muted-foreground">
+                        If this persists, check your ClickHouse connection
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <ErrorMessage
+                  message={error.message}
+                  onRetry={refresh}
+                />
+              )
             ) : requests.length > 0 ? (
               <>
                 {/* Mobile Card View */}
