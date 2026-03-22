@@ -5,6 +5,8 @@ pipeline {
     AWS_REGION   = 'us-east-1'
     S3_BUCKET    = "preto-web-prod-943418192494"
     IMAGE_TAG    = "${BUILD_NUMBER}"
+    SERVICE_NAME = 'preto-web'
+    SLACK_CHANNEL = '#jenkins-build'
   }
 
   options {
@@ -15,6 +17,20 @@ pipeline {
   }
 
   stages {
+    stage('Notify Start') {
+      steps {
+        slackSend(
+          channel: env.SLACK_CHANNEL,
+          color: '#439FE0',
+          message: ":rocket: *Build Started* — `${SERVICE_NAME}` #${BUILD_NUMBER}\n" +
+                   ">*Triggered by:* ${currentBuild.getBuildCauses()[0].shortDescription}\n" +
+                   ">*Branch:* ${env.GIT_BRANCH ?: 'N/A'}\n" +
+                   ">*When:* ${new Date().format('yyyy-MM-dd HH:mm:ss z')}\n" +
+                   ">*Build:* <${BUILD_URL}|View in Jenkins>"
+        )
+      }
+    }
+
     stage('Install') {
 
       steps {
@@ -97,10 +113,29 @@ pipeline {
 
   post {
     success {
-      echo "preto-web build #${BUILD_NUMBER} deployed to https://app.preto.ai"
+      slackSend(
+        channel: env.SLACK_CHANNEL,
+        color: 'good',
+        message: ":white_check_mark: *Build Succeeded* — `${SERVICE_NAME}` #${BUILD_NUMBER}\n" +
+                 ">*Triggered by:* ${currentBuild.getBuildCauses()[0].shortDescription}\n" +
+                 ">*Branch:* ${env.GIT_BRANCH ?: 'N/A'}\n" +
+                 ">*Duration:* ${currentBuild.durationString.replace(' and counting', '')}\n" +
+                 ">*When:* ${new Date().format('yyyy-MM-dd HH:mm:ss z')}\n" +
+                 ">*Build:* <${BUILD_URL}|View in Jenkins>"
+      )
     }
     failure {
-      echo "Build #${BUILD_NUMBER} failed. Check logs: ${BUILD_URL}console"
+      slackSend(
+        channel: env.SLACK_CHANNEL,
+        color: 'danger',
+        message: ":x: *Build Failed* — `${SERVICE_NAME}` #${BUILD_NUMBER}\n" +
+                 ">*Triggered by:* ${currentBuild.getBuildCauses()[0].shortDescription}\n" +
+                 ">*Failed stage:* ${env.STAGE_NAME}\n" +
+                 ">*Branch:* ${env.GIT_BRANCH ?: 'N/A'}\n" +
+                 ">*Duration:* ${currentBuild.durationString.replace(' and counting', '')}\n" +
+                 ">*When:* ${new Date().format('yyyy-MM-dd HH:mm:ss z')}\n" +
+                 ">*Build:* <${BUILD_URL}console|View Console Log>"
+      )
     }
     cleanup {
       sh 'rm -rf preto-web/dist preto-web/node_modules/.cache || true'
