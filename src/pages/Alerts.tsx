@@ -11,7 +11,13 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { Alert as AlertComponent, AlertDescription } from '@/components/ui/alert';
-import { Bell, Plus, AlertCircle, CheckCircle, Trash2, Edit, Info, Crown, DollarSign, TrendingUp, BellRing, Clock, ArrowRight } from 'lucide-react';
+import { Bell, Plus, AlertCircle, CheckCircle, Trash2, Edit, Info, Crown, DollarSign, TrendingUp, BellRing, Clock, ArrowRight, ChevronDown, ChevronUp } from 'lucide-react';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import {
@@ -52,6 +58,22 @@ const ALERT_TYPES: { value: AlertType; label: string; description: string }[] = 
   { value: 'error_rate', label: 'Error Rate', description: 'Monitor API error rates' },
   { value: 'new_savings', label: 'New Savings', description: 'New cost optimization found' },
 ];
+
+const ALERT_TEMPLATES = [
+  { type: 'budget_threshold' as AlertType, name: 'Budget Alert', description: 'Get notified when your monthly spend exceeds a threshold', severity: 'warning' as AlertSeverity, threshold: '1000', icon: DollarSign, color: 'text-green-500', bg: 'bg-green-500/10', recommended: true },
+  { type: 'spend_spike' as AlertType, name: 'Spend Spike', description: 'Detect unusual spending spikes that deviate from normal patterns', severity: 'critical' as AlertSeverity, threshold: '200', icon: TrendingUp, color: 'text-orange-500', bg: 'bg-orange-500/10', recommended: false },
+  { type: 'error_rate' as AlertType, name: 'Error Rate', description: 'Monitor API error rates and get alerted when they increase', severity: 'warning' as AlertSeverity, threshold: '5', icon: AlertCircle, color: 'text-red-500', bg: 'bg-red-500/10', recommended: false },
+  { type: 'new_savings' as AlertType, name: 'Savings Found', description: 'Get notified when new cost optimization opportunities are discovered', severity: 'info' as AlertSeverity, threshold: '50', icon: Bell, color: 'text-blue-500', bg: 'bg-blue-500/10', recommended: false },
+];
+
+// Color-coded left border per alert type
+const ALERT_TYPE_COLORS: Record<string, string> = {
+  budget_threshold: 'border-l-green-500',
+  spend_spike: 'border-l-orange-500',
+  error_rate: 'border-l-red-500',
+  daily_limit: 'border-l-yellow-500',
+  new_savings: 'border-l-blue-500',
+};
 
 // Plan tier requirements for notification channels
 const CHANNEL_TIERS = {
@@ -100,6 +122,9 @@ export default function Alerts() {
 
   // Simulated user plan (in real app, this would come from workspace/profile)
   const userPlan = 'free'; // 'free' | 'pro' | 'business'
+
+  // Templates collapsed/expanded state
+  const [showTemplates, setShowTemplates] = useState(true);
 
   // Form validation state
   const [formTouched, setFormTouched] = useState<Record<string, boolean>>({});
@@ -433,120 +458,175 @@ export default function Alerts() {
           </TabsList>
 
           {/* Rules Tab */}
-          <TabsContent value="rules" className="space-y-4 mt-6">
+          <TabsContent value="rules" className="space-y-6 mt-6">
+            {/* Existing Rules */}
             {alerts.length > 0 ? (
-              alerts.map((alert: Alert) => (
-                <Card key={alert.id} className="border-border">
-                  <CardContent className="pt-6">
-                    <div className="flex items-start justify-between">
-                      <div className="flex-1">
-                        <div className="flex items-center space-x-2 mb-2">
-                          <Badge variant={alert.status === 'active' ? 'default' : 'secondary'}>
-                            {alert.status}
-                          </Badge>
-                          <Badge variant="outline">{alert.type.replace(/_/g, ' ')}</Badge>
-                          <Badge variant={getSeverityColor(alert.severity)}>
-                            {alert.severity}
-                          </Badge>
-                        </div>
-                        <h3 className="text-lg font-semibold text-foreground mb-1">{alert.name}</h3>
-                        <p className="text-sm text-muted-foreground mb-3">
-                          Threshold: ${alert.threshold} • Channels: {alert.notification_channels.map(c => c.type).join(', ')}
-                        </p>
-                        {alert.triggered_at && !alert.acknowledged_at && (
-                          <AlertComponent variant="destructive" className="mt-2">
-                            <AlertCircle className="h-4 w-4" />
-                            <AlertDescription>
-                              Currently triggered since {new Date(alert.triggered_at).toLocaleString()}
-                            </AlertDescription>
-                          </AlertComponent>
-                        )}
-                      </div>
-                      <div className="flex items-center space-x-2 ml-4">
-                        <Switch
-                          checked={alert.status === 'active'}
-                          onCheckedChange={() => handleToggleStatus(alert)}
-                        />
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleEditAlert(alert)}
-                        >
-                          <Edit className="w-4 h-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => {
-                            setDeletingAlert(alert);
-                            setShowDeleteDialog(true);
-                          }}
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </Button>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))
-            ) : (
-              <div className="space-y-4">
-                {/* Empty state message */}
-                <div className="bg-muted/50 border border-border rounded-lg p-4 flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-brand-primary/10 flex items-center justify-center shrink-0">
-                    <BellRing className="w-5 h-5 text-brand-primary" />
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium text-foreground">No alert rules configured yet</p>
-                    <p className="text-sm text-muted-foreground">Get started with a template below, or create a custom rule.</p>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {[
-                    { type: 'budget_threshold' as AlertType, name: 'Budget Alert', description: 'Get notified when your monthly spend exceeds a threshold', severity: 'warning' as AlertSeverity, threshold: '1000', icon: DollarSign, color: 'text-green-500', bg: 'bg-green-500/10', recommended: true },
-                    { type: 'spend_spike' as AlertType, name: 'Spend Spike', description: 'Detect unusual spending spikes that deviate from normal patterns', severity: 'critical' as AlertSeverity, threshold: '200', icon: TrendingUp, color: 'text-orange-500', bg: 'bg-orange-500/10', recommended: false },
-                    { type: 'error_rate' as AlertType, name: 'Error Rate', description: 'Monitor API error rates and get alerted when they increase', severity: 'warning' as AlertSeverity, threshold: '5', icon: AlertCircle, color: 'text-red-500', bg: 'bg-red-500/10', recommended: false },
-                    { type: 'new_savings' as AlertType, name: 'Savings Found', description: 'Get notified when new cost optimization opportunities are discovered', severity: 'info' as AlertSeverity, threshold: '50', icon: Bell, color: 'text-blue-500', bg: 'bg-blue-500/10', recommended: false },
-                  ].map((template) => (
-                    <Card
-                      key={template.type}
-                      className={`border-border hover:border-brand-primary hover:shadow-md transition-all cursor-pointer relative ${template.recommended ? 'ring-1 ring-brand-primary/30' : ''}`}
-                      onClick={() => {
-                        setFormData({
-                          name: template.name,
-                          type: template.type,
-                          threshold: template.threshold,
-                          severity: template.severity,
-                          notification_channels: [{ type: 'email', value: profile?.email || '' }],
-                        });
-                        setShowCreateDialog(true);
-                      }}
-                    >
-                      {template.recommended && (
-                        <div className="absolute -top-2.5 right-4">
-                          <Badge className="bg-brand-primary text-white text-xs">Most Popular</Badge>
-                        </div>
-                      )}
-                      <CardContent className="pt-6">
-                        <div className="flex items-start gap-3">
-                          <div className={`w-10 h-10 rounded-full ${template.bg} flex items-center justify-center flex-shrink-0`}>
-                            <template.icon className={`w-5 h-5 ${template.color}`} />
-                          </div>
+              <div className="space-y-3">
+                {alerts.map((alert: Alert) => {
+                  const typeColor = ALERT_TYPE_COLORS[alert.type] || 'border-l-gray-400';
+                  return (
+                    <Card key={alert.id} className={`border-border border-l-4 ${typeColor}`}>
+                      <CardContent className="pt-5 pb-5">
+                        <div className="flex items-start justify-between">
                           <div className="flex-1">
-                            <h4 className="font-medium text-foreground">{template.name}</h4>
-                            <p className="text-sm text-muted-foreground mt-1">{template.description}</p>
-                            <span className="inline-flex items-center gap-1 text-xs font-medium text-brand-primary mt-2">
-                              Use Template <ArrowRight className="w-3 h-3" />
-                            </span>
+                            <div className="flex items-center space-x-2 mb-1.5">
+                              <Badge variant={alert.status === 'active' ? 'default' : 'secondary'}>
+                                {alert.status}
+                              </Badge>
+                              <Badge variant="outline">{alert.type.replace(/_/g, ' ')}</Badge>
+                              <Badge variant={getSeverityColor(alert.severity)}>
+                                {alert.severity}
+                              </Badge>
+                            </div>
+                            <h3 className="text-lg font-semibold text-foreground mb-1">{alert.name}</h3>
+                            <p className="text-sm text-muted-foreground">
+                              Threshold: ${alert.threshold} • Channels: {alert.notification_channels.map(c => c.type).join(', ')}
+                            </p>
+                            <p className="text-xs text-muted-foreground/60 mt-1">
+                              {alert.triggered_at
+                                ? `Last triggered ${new Date(alert.triggered_at).toLocaleDateString()}`
+                                : 'Never triggered'}
+                            </p>
+                            {alert.triggered_at && !alert.acknowledged_at && (
+                              <AlertComponent variant="destructive" className="mt-2">
+                                <AlertCircle className="h-4 w-4" />
+                                <AlertDescription>
+                                  Currently triggered since {new Date(alert.triggered_at).toLocaleString()}
+                                </AlertDescription>
+                              </AlertComponent>
+                            )}
+                          </div>
+                          <div className="flex items-center space-x-1 ml-4">
+                            <TooltipProvider delayDuration={0}>
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <div className="flex items-center gap-1.5 px-2">
+                                    <span className="text-xs text-muted-foreground">{alert.status === 'active' ? 'Active' : 'Paused'}</span>
+                                    <Switch
+                                      checked={alert.status === 'active'}
+                                      onCheckedChange={() => handleToggleStatus(alert)}
+                                    />
+                                  </div>
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                  {alert.status === 'active' ? 'Pause this alert' : 'Activate this alert'}
+                                </TooltipContent>
+                              </Tooltip>
+                            </TooltipProvider>
+                            <TooltipProvider delayDuration={0}>
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => handleEditAlert(alert)}
+                                  >
+                                    <Edit className="w-4 h-4" />
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>Edit rule</TooltipContent>
+                              </Tooltip>
+                            </TooltipProvider>
+                            <TooltipProvider delayDuration={0}>
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="text-muted-foreground hover:text-destructive"
+                                    onClick={() => {
+                                      setDeletingAlert(alert);
+                                      setShowDeleteDialog(true);
+                                    }}
+                                  >
+                                    <Trash2 className="w-4 h-4" />
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>Delete rule</TooltipContent>
+                              </Tooltip>
+                            </TooltipProvider>
                           </div>
                         </div>
                       </CardContent>
                     </Card>
-                  ))}
+                  );
+                })}
+              </div>
+            ) : (
+              /* Empty state message */
+              <div className="bg-muted/50 border border-border rounded-lg p-4 flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-brand-primary/10 flex items-center justify-center shrink-0">
+                  <BellRing className="w-5 h-5 text-brand-primary" />
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-foreground">No alert rules configured yet</p>
+                  <p className="text-sm text-muted-foreground">Get started with a template below, or create a custom rule.</p>
                 </div>
               </div>
             )}
+
+            {/* Templates — always visible */}
+            <div>
+              <button
+                onClick={() => setShowTemplates(!showTemplates)}
+                className="flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors mb-3"
+              >
+                {showTemplates ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                {alerts.length > 0 ? 'Add another alert from template' : 'Quick-start templates'}
+              </button>
+              {showTemplates && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {ALERT_TEMPLATES.map((template) => {
+                    // Check if an alert of this type already exists
+                    const alreadyExists = alerts.some(a => a.type === template.type);
+                    return (
+                      <Card
+                        key={template.type}
+                        className={`border-border hover:border-brand-primary hover:shadow-md transition-all cursor-pointer relative ${template.recommended && !alreadyExists ? 'ring-1 ring-brand-primary/30' : ''} ${alreadyExists ? 'opacity-60' : ''}`}
+                        onClick={() => {
+                          setFormData({
+                            name: alreadyExists ? `${template.name} #${alerts.filter(a => a.type === template.type).length + 1}` : template.name,
+                            type: template.type,
+                            threshold: template.threshold,
+                            severity: template.severity,
+                            notification_channels: [{ type: 'email', value: profile?.email || '' }],
+                          });
+                          setShowCreateDialog(true);
+                        }}
+                      >
+                        {template.recommended && !alreadyExists && (
+                          <div className="absolute -top-2.5 right-4">
+                            <Badge className="bg-brand-primary text-white text-xs">Most Popular</Badge>
+                          </div>
+                        )}
+                        {alreadyExists && (
+                          <div className="absolute -top-2.5 right-4">
+                            <Badge variant="outline" className="bg-background text-xs">
+                              <CheckCircle className="w-3 h-3 mr-1" />
+                              Already configured
+                            </Badge>
+                          </div>
+                        )}
+                        <CardContent className="pt-6">
+                          <div className="flex items-start gap-3">
+                            <div className={`w-10 h-10 rounded-full ${template.bg} flex items-center justify-center flex-shrink-0`}>
+                              <template.icon className={`w-5 h-5 ${template.color}`} />
+                            </div>
+                            <div className="flex-1">
+                              <h4 className="font-medium text-foreground">{template.name}</h4>
+                              <p className="text-sm text-muted-foreground mt-1">{template.description}</p>
+                              <span className="inline-flex items-center gap-1 text-xs font-medium text-brand-primary mt-2">
+                                {alreadyExists ? 'Add Another' : 'Use Template'} <ArrowRight className="w-3 h-3" />
+                              </span>
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </TabsContent>
 
           {/* History Tab */}
