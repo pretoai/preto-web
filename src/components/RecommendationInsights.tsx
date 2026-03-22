@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts';
-import { TrendingDown, CheckCircle, Lightbulb } from 'lucide-react';
+import { TrendingDown, CheckCircle, Lightbulb, BarChart3 } from 'lucide-react';
 import { Recommendation, RecommendationType } from '@/types/types';
 
 interface RecommendationInsightsProps {
@@ -32,10 +32,11 @@ const CHART_COLORS = [
 ];
 
 export default function RecommendationInsights({ recommendations }: RecommendationInsightsProps) {
-  const { totalSavings, implementedCount, topCategory, chartData } = useMemo(() => {
+  const { totalSavings, implementedCount, topCategory, chartData, severityCounts } = useMemo(() => {
     const savingsByType: Record<string, number> = {};
     let total = 0;
     let implemented = 0;
+    const counts = { high: 0, medium: 0, low: 0 };
 
     for (const rec of recommendations) {
       const savings = rec.monthly_savings || 0;
@@ -43,6 +44,10 @@ export default function RecommendationInsights({ recommendations }: Recommendati
 
       if (rec.status === 'implemented') {
         implemented++;
+      }
+
+      if (rec.severity in counts) {
+        counts[rec.severity as keyof typeof counts]++;
       }
 
       const label = TYPE_LABELS[rec.type] || rec.type;
@@ -60,6 +65,7 @@ export default function RecommendationInsights({ recommendations }: Recommendati
       implementedCount: implemented,
       topCategory: top,
       chartData: sorted,
+      severityCounts: counts,
     };
   }, [recommendations]);
 
@@ -71,6 +77,8 @@ export default function RecommendationInsights({ recommendations }: Recommendati
       maximumFractionDigits: 0,
     }).format(amount);
 
+  const hasSavingsData = totalSavings > 0;
+
   if (recommendations.length === 0) {
     return null;
   }
@@ -78,7 +86,7 @@ export default function RecommendationInsights({ recommendations }: Recommendati
   return (
     <div className="space-y-4">
       {/* Summary Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <Card>
           <CardContent className="pt-6">
             <div className="flex items-center space-x-3">
@@ -86,11 +94,13 @@ export default function RecommendationInsights({ recommendations }: Recommendati
                 <TrendingDown className="w-5 h-5 text-green-600 dark:text-green-400" />
               </div>
               <div>
-                <p className="text-sm text-muted-foreground">Total Potential Savings</p>
-                <p className="text-2xl font-bold text-green-600 dark:text-green-400">
-                  {formatCurrency(totalSavings)}
+                <p className="text-sm text-muted-foreground">Potential Savings</p>
+                <p className="text-2xl font-bold text-green-600 dark:text-green-400 tabular-nums">
+                  {hasSavingsData ? formatCurrency(totalSavings) : '—'}
                 </p>
-                <p className="text-xs text-muted-foreground">per month</p>
+                <p className="text-xs text-muted-foreground">
+                  {hasSavingsData ? 'per month' : 'implement to calculate'}
+                </p>
               </div>
             </div>
           </CardContent>
@@ -104,7 +114,7 @@ export default function RecommendationInsights({ recommendations }: Recommendati
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">Implemented</p>
-                <p className="text-2xl font-bold text-blue-600 dark:text-blue-400">
+                <p className="text-2xl font-bold text-blue-600 dark:text-blue-400 tabular-nums">
                   {implementedCount}
                 </p>
                 <p className="text-xs text-muted-foreground">
@@ -123,7 +133,7 @@ export default function RecommendationInsights({ recommendations }: Recommendati
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">Top Category</p>
-                <p className="text-2xl font-bold text-purple-600 dark:text-purple-400">
+                <p className="text-lg font-bold text-purple-600 dark:text-purple-400 truncate">
                   {topCategory}
                 </p>
                 <p className="text-xs text-muted-foreground">highest savings potential</p>
@@ -131,10 +141,34 @@ export default function RecommendationInsights({ recommendations }: Recommendati
             </div>
           </CardContent>
         </Card>
+
+        {/* Priority Distribution - replaces the green banner */}
+        <Card>
+          <CardContent className="pt-6">
+            <p className="text-sm text-muted-foreground mb-3">By Priority</p>
+            <div className="flex items-center gap-3">
+              <div className="flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-red-500" />
+                <span className="text-sm font-medium tabular-nums">{severityCounts.high}</span>
+                <span className="text-xs text-muted-foreground">High</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-yellow-500" />
+                <span className="text-sm font-medium tabular-nums">{severityCounts.medium}</span>
+                <span className="text-xs text-muted-foreground">Med</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-blue-500" />
+                <span className="text-sm font-medium tabular-nums">{severityCounts.low}</span>
+                <span className="text-xs text-muted-foreground">Low</span>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
       </div>
 
-      {/* Savings by Type Chart */}
-      {chartData.length > 0 && (
+      {/* Savings by Type Chart — only show when there's real data */}
+      {hasSavingsData && chartData.length > 0 && (
         <Card>
           <CardHeader>
             <CardTitle className="text-lg">Savings by Recommendation Type</CardTitle>
@@ -169,6 +203,25 @@ export default function RecommendationInsights({ recommendations }: Recommendati
                 </Bar>
               </BarChart>
             </ResponsiveContainer>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Zero-state: show when recommendations exist but no savings calculated yet */}
+      {!hasSavingsData && chartData.length > 0 && (
+        <Card className="border-dashed">
+          <CardContent className="py-8">
+            <div className="flex items-center justify-center gap-4 text-center">
+              <div className="p-3 rounded-full bg-muted">
+                <BarChart3 className="w-6 h-6 text-muted-foreground" />
+              </div>
+              <div className="text-left">
+                <p className="text-sm font-medium text-foreground">Savings estimates will appear here</p>
+                <p className="text-sm text-muted-foreground">
+                  Implement a recommendation or send more traffic to calculate potential savings.
+                </p>
+              </div>
+            </div>
           </CardContent>
         </Card>
       )}

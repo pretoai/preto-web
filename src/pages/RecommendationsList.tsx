@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { usePostHog } from 'posthog-js/react';
 import { Events } from '@/lib/analytics/events';
 import AppLayout from '@/components/layouts/AppLayout';
@@ -9,7 +9,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
-import { Lightbulb, TrendingDown, ArrowRight, CheckCircle, Loader2, RefreshCw, BarChart3, Zap, Search, FileText, AlertTriangle } from 'lucide-react';
+import {
+  Lightbulb, TrendingDown, ArrowRight, CheckCircle, Loader2, RefreshCw,
+  BarChart3, Zap, Search, AlertTriangle,
+  ArrowDownToLine, Database, Timer, Type, Scissors, RotateCcw, PieChart,
+  Clock, ArrowUpToLine, Ruler, Droplets, Shuffle, FileText, Minimize2,
+  BrainCircuit, Volume2, Repeat, Package, Bot,
+} from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import LoadingSpinner from '@/components/common/LoadingSpinner';
 import ErrorMessage from '@/components/common/ErrorMessage';
@@ -17,9 +23,32 @@ import RecommendationInsights from '@/components/RecommendationInsights';
 import { getRecommendations, getRecommendationsSummary, generateRecommendations, getKPIData } from '@/services/api';
 import { Recommendation } from '@/types/types';
 
+const RECOMMENDATION_ICONS: Record<string, React.ElementType> = {
+  model_downgrade: ArrowDownToLine,
+  duplicate_caching: Database,
+  rate_limit_waste: Zap,
+  cheaper_embeddings: Type,
+  prompt_optimization: Scissors,
+  retry_storm: RotateCcw,
+  token_waste: PieChart,
+  off_peak_batch: Clock,
+  model_version_lag: ArrowUpToLine,
+  context_window_waste: Ruler,
+  streaming_waste: Droplets,
+  cross_provider_savings: Shuffle,
+  prompt_template_dedup: FileText,
+  embedding_dimension_reduction: Minimize2,
+  semantic_caching: BrainCircuit,
+  tts_model_downgrade: Volume2,
+  tts_duplicate: Repeat,
+  context_stuffing: Package,
+  agent_run_anomaly: Bot,
+};
+
 export default function RecommendationsList() {
   const { toast } = useToast();
   const ph = usePostHog();
+  const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
   const [generating, setGenerating] = useState(false);
@@ -99,52 +128,8 @@ export default function RecommendationsList() {
       return (effortOrder[a.effort] || 2) - (effortOrder[b.effort] || 2);
     });
 
-  const totalSavings = summary?.total_savings || 0;
-  const savingsPercentage = totalSavings > 0 ? Math.round((totalSavings / 1000) * 100) : 0;
-
   const getRecommendationIcon = (type: string) => {
-    switch (type) {
-      case 'model_downgrade':
-        return '⬇️';
-      case 'duplicate_caching':
-        return '💾';
-      case 'rate_limit_waste':
-        return '⚡';
-      case 'cheaper_embeddings':
-        return '🔤';
-      case 'prompt_optimization':
-        return '✂️';
-      case 'retry_storm':
-        return '🔄';
-      case 'token_waste':
-        return '📊';
-      case 'off_peak_batch':
-        return '🕐';
-      case 'model_version_lag':
-        return '⬆️';
-      case 'context_window_waste':
-        return '📏';
-      case 'streaming_waste':
-        return '🚿';
-      case 'cross_provider_savings':
-        return '🔀';
-      case 'prompt_template_dedup':
-        return '📝';
-      case 'embedding_dimension_reduction':
-        return '📐';
-      case 'semantic_caching':
-        return '🧠';
-      case 'tts_model_downgrade':
-        return '🔊';
-      case 'tts_duplicate':
-        return '🔁';
-      case 'context_stuffing':
-        return '📦';
-      case 'agent_run_anomaly':
-        return '🤖';
-      default:
-        return '💡';
-    }
+    return RECOMMENDATION_ICONS[type] || Lightbulb;
   };
 
   if (loading) {
@@ -194,47 +179,6 @@ export default function RecommendationsList() {
         {/* Insights Dashboard */}
         <RecommendationInsights recommendations={recommendations} />
 
-        {/* Summary Card */}
-        <Card className="border-success bg-success-light">
-          <CardContent className="pt-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-muted-foreground mb-1">Total Potential Savings</p>
-                <p className="text-4xl font-bold text-success">{formatCurrency(totalSavings)}</p>
-                <p className="text-sm text-muted-foreground mt-1">
-                  {savingsPercentage}% reduction • {recommendations.length} opportunities
-                </p>
-              </div>
-              <div className="hidden md:flex items-center space-x-4">
-                <div className="text-center">
-                  <div className="w-16 h-16 rounded-full bg-danger flex items-center justify-center mb-2">
-                    <span className="text-2xl font-bold text-white">
-                      {recommendations.filter(r => r.severity === 'high').length}
-                    </span>
-                  </div>
-                  <p className="text-xs text-muted-foreground">High</p>
-                </div>
-                <div className="text-center">
-                  <div className="w-16 h-16 rounded-full bg-warning flex items-center justify-center mb-2">
-                    <span className="text-2xl font-bold text-white">
-                      {recommendations.filter(r => r.severity === 'medium').length}
-                    </span>
-                  </div>
-                  <p className="text-xs text-muted-foreground">Medium</p>
-                </div>
-                <div className="text-center">
-                  <div className="w-16 h-16 rounded-full bg-info flex items-center justify-center mb-2">
-                    <span className="text-2xl font-bold text-white">
-                      {recommendations.filter(r => r.severity === 'low').length}
-                    </span>
-                  </div>
-                  <p className="text-xs text-muted-foreground">Low</p>
-                </div>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
         {/* Tabs */}
         <Tabs value={activeTab} onValueChange={(v) => { setActiveTab(v as typeof activeTab); ph?.capture(Events.RECOMMENDATION_STATUS_FILTER_CHANGED, { status: v }); }}>
           <TabsList className="inline-flex w-auto">
@@ -280,57 +224,77 @@ export default function RecommendationsList() {
             {/* Recommendations List */}
             {filteredRecs.length > 0 ? (
               <div className="space-y-4">
-                {filteredRecs.map((rec) => (
-                  <Card key={rec.id} className="border-border hover:border-brand-primary transition-colors">
-                    <CardContent className="pt-6">
-                      <div className="flex items-start justify-between">
-                        <div className="flex items-start space-x-4 flex-1">
-                          <div className="text-4xl">{getRecommendationIcon(rec.type)}</div>
-                          <div className="flex-1">
-                            <div className="flex items-center space-x-2 mb-2">
-                              <Badge
-                                className={
-                                  rec.severity === 'high'
-                                    ? 'bg-danger text-white'
-                                    : rec.severity === 'medium'
-                                    ? 'bg-warning text-white'
-                                    : 'bg-info text-white'
-                                }
-                              >
-                                {rec.severity} impact
-                              </Badge>
-                              <Badge variant="outline">{rec.effort} effort</Badge>
-                              <Badge variant="outline">{rec.risk_level} risk</Badge>
+                {filteredRecs.map((rec) => {
+                  const IconComponent = getRecommendationIcon(rec.type);
+                  const hasSavings = rec.monthly_savings > 0;
+                  return (
+                    <Card
+                      key={rec.id}
+                      className="border-border hover:border-brand-primary transition-colors cursor-pointer group"
+                      onClick={() => navigate(`/recommendations/${rec.id}`)}
+                    >
+                      <CardContent className="pt-6">
+                        <div className="flex items-start justify-between">
+                          <div className="flex items-start space-x-4 flex-1">
+                            <div className="p-2.5 rounded-lg bg-muted group-hover:bg-muted/80 transition-colors">
+                              <IconComponent className="w-5 h-5 text-muted-foreground" />
                             </div>
-                            <h3 className="text-xl font-semibold text-foreground mb-2">{rec.title}</h3>
-                            <p className="text-muted-foreground mb-3">{rec.description}</p>
-                            <div className="flex items-center space-x-4 text-sm text-muted-foreground">
-                              <span>{rec.affected_requests.toLocaleString()} requests affected</span>
-                              {rec.remind_at && (
-                                <span className="text-warning">• Snoozed until {new Date(rec.remind_at).toLocaleDateString()}</span>
-                              )}
+                            <div className="flex-1">
+                              <div className="flex items-center space-x-2 mb-2">
+                                <Badge
+                                  className={
+                                    rec.severity === 'high'
+                                      ? 'bg-danger text-white'
+                                      : rec.severity === 'medium'
+                                      ? 'bg-warning text-white'
+                                      : 'bg-info text-white'
+                                  }
+                                >
+                                  {rec.severity} impact
+                                </Badge>
+                                <Badge variant="outline">{rec.effort} effort</Badge>
+                                <Badge variant="outline">{rec.risk_level} risk</Badge>
+                              </div>
+                              <h3 className="text-xl font-semibold text-foreground mb-2 group-hover:text-brand-primary transition-colors">
+                                {rec.title}
+                              </h3>
+                              <p className="text-muted-foreground mb-3">{rec.description}</p>
+                              <div className="flex items-center space-x-4 text-sm text-muted-foreground">
+                                <span>{rec.affected_requests.toLocaleString()} requests affected</span>
+                                {rec.remind_at && (
+                                  <span className="text-warning">Snoozed until {new Date(rec.remind_at).toLocaleDateString()}</span>
+                                )}
+                              </div>
                             </div>
                           </div>
-                        </div>
-                        <div className="text-right ml-6">
-                          <div className="flex items-center space-x-2 mb-2">
-                            <TrendingDown className="w-5 h-5 text-success" />
-                            <span className="text-2xl font-bold text-success">
-                              {formatCurrency(rec.monthly_savings)}
-                            </span>
-                          </div>
-                          <p className="text-xs text-muted-foreground mb-4">per month</p>
-                          <Button asChild>
-                            <Link to={`/recommendations/${rec.id}`}>
+                          <div className="text-right ml-6 flex-shrink-0">
+                            {hasSavings ? (
+                              <>
+                                <div className="flex items-center space-x-2 mb-1">
+                                  <TrendingDown className="w-5 h-5 text-success" />
+                                  <span className="text-2xl font-bold text-success tabular-nums">
+                                    {formatCurrency(rec.monthly_savings)}
+                                  </span>
+                                </div>
+                                <p className="text-xs text-muted-foreground mb-4">per month</p>
+                              </>
+                            ) : (
+                              <p className="text-sm text-muted-foreground mb-4">Savings TBD</p>
+                            )}
+                            <Button
+                              size="sm"
+                              className="group-hover:bg-brand-primary group-hover:text-white transition-colors"
+                              onClick={(e) => { e.stopPropagation(); navigate(`/recommendations/${rec.id}`); }}
+                            >
                               View Details
                               <ArrowRight className="w-4 h-4 ml-2" />
-                            </Link>
-                          </Button>
+                            </Button>
+                          </div>
                         </div>
-                      </div>
-                    </CardContent>
-                  </Card>
-                ))}
+                      </CardContent>
+                    </Card>
+                  );
+                })}
               </div>
             ) : recommendations.length === 0 && activeTab === 'active' ? (
               totalRequests !== null && totalRequests < 100 ? (
@@ -352,7 +316,7 @@ export default function RecommendationsList() {
                       <div className="space-y-2">
                         <div className="flex items-center justify-between text-sm">
                           <span className="text-muted-foreground">Progress</span>
-                          <span className="font-medium text-foreground">{totalRequests} / 100 requests</span>
+                          <span className="font-medium text-foreground tabular-nums">{totalRequests} / 100 requests</span>
                         </div>
                         <Progress value={Math.min((totalRequests / 100) * 100, 100)} className="h-3" />
                       </div>
