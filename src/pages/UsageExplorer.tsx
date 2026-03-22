@@ -9,19 +9,19 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Download, Tag, AlertTriangle } from 'lucide-react';
+import { Download, Tag, AlertTriangle, Bot } from 'lucide-react';
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { ChartContainer, ChartTooltipContent } from '@/components/ui/chart';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useUsage } from '@/hooks/useUsage';
-import { exportUsageCSV } from '@/services/api';
+import { exportUsageCSV, getAgentRuns, getAgentRunStats } from '@/services/api';
 import { useToast } from '@/hooks/use-toast';
 import LoadingSpinner from '@/components/common/LoadingSpinner';
 import ErrorMessage from '@/components/common/ErrorMessage';
 import EmptyState from '@/components/common/EmptyState';
-import type { UsageBreakdown, DailySpend } from '@/types';
+import type { UsageBreakdown, DailySpend, AgentRunSummary, AgentRunStatsResponse } from '@/types';
 
-type ViewType = 'model' | 'feature' | 'user' | 'day' | 'hour';
+type ViewType = 'model' | 'feature' | 'user' | 'day' | 'hour' | 'agent-run';
 
 export default function UsageExplorer() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -59,12 +59,39 @@ export default function UsageExplorer() {
 
   const { start_date, end_date } = getDateRange();
 
-  // Fetch usage data
+  // Fetch usage data (for non-agent-run tabs)
   const { data, loading, error, refresh } = useUsage({
-    view: activeTab,
+    view: activeTab === 'agent-run' ? 'model' : activeTab,
     startDate: start_date,
     endDate: end_date,
   });
+
+  // Agent run state
+  const [agentRuns, setAgentRuns] = useState<AgentRunSummary[]>([]);
+  const [agentRunStats, setAgentRunStats] = useState<AgentRunStatsResponse | null>(null);
+  const [agentRunLoading, setAgentRunLoading] = useState(false);
+  const [agentRunError, setAgentRunError] = useState<Error | null>(null);
+
+  useEffect(() => {
+    if (activeTab !== 'agent-run') return;
+    const fetchAgentRuns = async () => {
+      try {
+        setAgentRunLoading(true);
+        setAgentRunError(null);
+        const [runsRes, statsRes] = await Promise.all([
+          getAgentRuns({ start_date, end_date, page: 1, page_size: 50 }),
+          getAgentRunStats({ start_date, end_date }),
+        ]);
+        setAgentRuns(runsRes.runs);
+        setAgentRunStats(statsRes);
+      } catch (err) {
+        setAgentRunError(err as Error);
+      } finally {
+        setAgentRunLoading(false);
+      }
+    };
+    fetchAgentRuns();
+  }, [activeTab, start_date, end_date]);
 
   // Update URL when tab changes
   useEffect(() => {
@@ -373,6 +400,12 @@ export default function UsageExplorer() {
             >
               By Hour
             </TabsTrigger>
+            <TabsTrigger
+              value="agent-run"
+              className="data-[state=active]:bg-background data-[state=active]:border-b-2 data-[state=active]:border-brand-primary"
+            >
+              By Agent Run
+            </TabsTrigger>
           </TabsList>
 
           {/* Model Tab */}
@@ -428,6 +461,110 @@ export default function UsageExplorer() {
               </CardHeader>
               <CardContent>{renderHourlyChart(data as any[])}</CardContent>
             </Card>
+          </TabsContent>
+
+          {/* Agent Run Tab */}
+          <TabsContent value="agent-run" className="space-y-6">
+            {agentRunLoading ? (
+              <div className="py-12"><LoadingSpinner /></div>
+            ) : agentRunError ? (
+              <ErrorMessage message={agentRunError.message} onRetry={() => setAgentRunError(null)} />
+            ) : (
+              <>
+                {/* Stats Cards */}
+                {agentRunStats && (
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    <Card className="border-border">
+                      <CardContent className="pt-6">
+                        <p className="text-xs text-muted-foreground">Total Runs</p>
+                        <p className="text-2xl font-bold text-foreground">{formatNumber(agentRunStats.total_runs)}</p>
+                      </CardContent>
+                    </Card>
+                    <Card className="border-border">
+                      <CardContent className="pt-6">
+                        <p className="text-xs text-muted-foreground">Avg Cost</p>
+                        <p className="text-2xl font-bold text-foreground">{formatCurrency(agentRunStats.avg_cost_cents / 100)}</p>
+                      </CardContent>
+                    </Card>
+                    <Card className="border-border">
+                      <CardContent className="pt-6">
+                        <p className="text-xs text-muted-foreground">Median Cost</p>
+                        <p className="text-2xl font-bold text-foreground">{formatCurrency(agentRunStats.median_cost_cents / 100)}</p>
+                      </CardContent>
+                    </Card>
+                    <Card className="border-border">
+                      <CardContent className="pt-6">
+                        <p className="text-xs text-muted-foreground">P95 Cost</p>
+                        <p className="text-2xl font-bold text-foreground">{formatCurrency(agentRunStats.p95_cost_cents / 100)}</p>
+                      </CardContent>
+                    </Card>
+                  </div>
+                )}
+
+                {/* Runs Table */}
+                <Card className="border-border">
+                  <CardHeader>
+                    <CardTitle>Agent Runs</CardTitle>
+                    <CardDescription>Individual agent run cost breakdown</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    {agentRuns.length > 0 ? (
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>Run ID</TableHead>
+                            <TableHead>Feature</TableHead>
+                            <TableHead className="text-right">Requests</TableHead>
+                            <TableHead className="text-right">Cost</TableHead>
+                            <TableHead>Models</TableHead>
+                            <TableHead>Started</TableHead>
+                            <TableHead className="text-right">Duration</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {agentRuns.map((run) => (
+                            <TableRow key={run.agent_run_id}>
+                              <TableCell className="font-mono text-xs">{run.agent_run_id.slice(0, 12)}...</TableCell>
+                              <TableCell>
+                                {run.feature_tag ? (
+                                  <Badge variant="secondary" className="bg-muted text-foreground">{run.feature_tag}</Badge>
+                                ) : (
+                                  <span className="text-muted-foreground text-sm">—</span>
+                                )}
+                              </TableCell>
+                              <TableCell className="text-right">{run.request_count}</TableCell>
+                              <TableCell className="text-right font-mono">{formatCurrency(run.total_cost_cents / 100)}</TableCell>
+                              <TableCell>
+                                <div className="flex flex-wrap gap-1">
+                                  {run.models_used.slice(0, 2).map((m) => (
+                                    <Badge key={m} variant="outline" className="text-xs">{m}</Badge>
+                                  ))}
+                                  {run.models_used.length > 2 && (
+                                    <Badge variant="outline" className="text-xs">+{run.models_used.length - 2}</Badge>
+                                  )}
+                                </div>
+                              </TableCell>
+                              <TableCell className="text-sm">
+                                {new Date(run.started_at).toLocaleString()}
+                              </TableCell>
+                              <TableCell className="text-right text-sm">
+                                {run.duration_ms ? `${(run.duration_ms / 1000).toFixed(1)}s` : '—'}
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    ) : (
+                      <EmptyState
+                        icon={Bot}
+                        title="No agent runs found"
+                        description="Send the X-Preto-Agent-Run-Id header with your API requests to track agent run costs"
+                      />
+                    )}
+                  </CardContent>
+                </Card>
+              </>
+            )}
           </TabsContent>
         </Tabs>
       </div>

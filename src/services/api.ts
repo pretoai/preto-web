@@ -489,3 +489,29 @@ export const getCacheStats = USE_MOCK
     })
   : RealAPI.getCacheStats;
 
+// ============================================================================
+// AGENT RUN OPERATIONS (Phase 2 ICP)
+// ============================================================================
+export const getAgentRuns = USE_MOCK
+  ? MockDataService.getAgentRuns
+  : RealAPI.getAgentRuns;
+
+export const getAgentRunDetail = USE_MOCK
+  ? MockDataService.getAgentRunDetail
+  : RealAPI.getAgentRunDetail;
+
+export const getAgentRunStats = USE_MOCK
+  ? MockDataService.getAgentRunStats
+  : RealAPI.getAgentRunStats;
+
+// ============================================================================
+// ROUTING PRESET OPERATIONS (Phase 2 ICP)
+// ============================================================================
+export const getRoutingPresets = USE_MOCK
+  ? async () => ({ presets: [] })
+  : RealAPI.getRoutingPresets;
+
+export const applyRoutingPreset = USE_MOCK
+  ? async (presetId: string) => ({ preset_id: presetId, rules_created: 0, message: 'Mock applied' })
+  : RealAPI.applyRoutingPreset;
+

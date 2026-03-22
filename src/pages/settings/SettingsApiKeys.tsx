@@ -59,7 +59,7 @@ export default function SettingsApiKeys() {
   const [providerKeysError, setProviderKeysError] = useState<Error | null>(null);
   const [showNewProviderKeyDialog, setShowNewProviderKeyDialog] = useState(false);
   const [newProviderKeyData, setNewProviderKeyData] = useState({
-    provider: 'openai' as 'openai' | 'anthropic' | 'nvidia' | 'google' | 'cohere',
+    provider: 'openai' as 'openai' | 'anthropic' | 'nvidia' | 'google' | 'cohere' | 'elevenlabs' | 'deepgram',
     name: '',
     api_key: '',
   });
@@ -264,6 +264,8 @@ export default function SettingsApiKeys() {
       case 'nvidia': return 'NVIDIA NIM';
       case 'google': return 'Google Gemini';
       case 'cohere': return 'Cohere';
+      case 'elevenlabs': return 'ElevenLabs';
+      case 'deepgram': return 'Deepgram';
       default: return provider;
     }
   };
@@ -540,7 +542,7 @@ export default function SettingsApiKeys() {
                         <Select
                           value={newProviderKeyData.provider}
                           onValueChange={(value) =>
-                            setNewProviderKeyData({ ...newProviderKeyData, provider: value as 'openai' | 'anthropic' | 'nvidia' | 'google' | 'cohere' })
+                            setNewProviderKeyData({ ...newProviderKeyData, provider: value as 'openai' | 'anthropic' | 'nvidia' | 'google' | 'cohere' | 'elevenlabs' | 'deepgram' })
                           }
                         >
                           <SelectTrigger id="provider">
@@ -552,6 +554,8 @@ export default function SettingsApiKeys() {
                             <SelectItem value="nvidia">NVIDIA NIM</SelectItem>
                             <SelectItem value="google">Google Gemini</SelectItem>
                             <SelectItem value="cohere">Cohere</SelectItem>
+                            <SelectItem value="elevenlabs">ElevenLabs</SelectItem>
+                            <SelectItem value="deepgram">Deepgram</SelectItem>
                           </SelectContent>
                         </Select>
                       </div>
@@ -575,6 +579,7 @@ export default function SettingsApiKeys() {
                             newProviderKeyData.provider === 'openai' ? 'sk-...' :
                             newProviderKeyData.provider === 'anthropic' ? 'sk-ant-...' :
                             newProviderKeyData.provider === 'nvidia' ? 'nvapi-...' :
+                            newProviderKeyData.provider === 'elevenlabs' ? 'xi-...' :
                             'Enter API key'
                           }
                           value={newProviderKeyData.api_key}

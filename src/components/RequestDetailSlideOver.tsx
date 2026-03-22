@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Progress } from '@/components/ui/progress';
 import { Copy, ArrowRight } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import type { Request } from '@/types';
@@ -110,9 +111,13 @@ export default function RequestDetailSlideOver({
                     </p>
                   </div>
                   <div>
-                    <p className="text-xs text-muted-foreground">Input Tokens</p>
+                    <p className="text-xs text-muted-foreground">
+                      {request.input_characters && request.input_characters > 0 ? 'Input Characters' : 'Input Tokens'}
+                    </p>
                     <p className="text-sm text-foreground mt-1">
-                      {request.input_tokens.toLocaleString()}
+                      {request.input_characters && request.input_characters > 0
+                        ? `${request.input_characters.toLocaleString()} chars`
+                        : request.input_tokens.toLocaleString()}
                     </p>
                   </div>
                   <div>
@@ -129,6 +134,57 @@ export default function RequestDetailSlideOver({
                   )}
                 </div>
               </div>
+
+              {/* Agent Run ID */}
+              {request.agent_run_id && (
+                <div>
+                  <h3 className="text-sm font-semibold text-foreground mb-3">Agent Run</h3>
+                  <div className="flex items-center gap-2">
+                    <code className="text-xs bg-muted px-2 py-1 rounded">
+                      {request.agent_run_id}
+                    </code>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => copyToClipboard(request.agent_run_id!)}
+                      className="h-6 px-2"
+                    >
+                      <Copy className="w-3 h-3" />
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              {/* Context Utilization */}
+              {request.context_utilization_pct != null && (
+                <div>
+                  <h3 className="text-sm font-semibold text-foreground mb-3">Context Utilization</h3>
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between text-sm">
+                      <span className={
+                        request.context_utilization_pct > 80
+                          ? 'text-red-500 font-medium'
+                          : request.context_utilization_pct > 50
+                          ? 'text-yellow-500 font-medium'
+                          : 'text-green-500 font-medium'
+                      }>
+                        {Math.round(request.context_utilization_pct)}%
+                      </span>
+                      <span className="text-xs text-muted-foreground">of context window used</span>
+                    </div>
+                    <Progress
+                      value={Math.min(request.context_utilization_pct, 100)}
+                      className={`h-2 ${
+                        request.context_utilization_pct > 80
+                          ? '[&>div]:bg-red-500'
+                          : request.context_utilization_pct > 50
+                          ? '[&>div]:bg-yellow-500'
+                          : '[&>div]:bg-green-500'
+                      }`}
+                    />
+                  </div>
+                </div>
+              )}
 
               {/* Routing */}
               {request.model_routed && request.model_routed !== request.model && (

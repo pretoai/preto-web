@@ -13,6 +13,9 @@ import type {
   KPIData,
   RequestFilters,
   UserRole,
+  AgentRunSummary,
+  AgentRunStatsResponse,
+  AgentRunListResponse,
 } from '@/types';
 
 // Helper to simulate network delay
@@ -99,6 +102,58 @@ const MOCK_DATA = {
     { id: 'req-6', workspace_id: 'workspace-demo-001', timestamp: '2026-02-13T13:45:22Z', model: 'gpt-4', input_tokens: 520, output_tokens: 410, cost: 0.0465, feature: 'chat-completion', status: 200, latency: 1340, environment: 'production' },
     { id: 'req-7', workspace_id: 'workspace-demo-001', timestamp: '2026-02-13T13:22:11Z', model: 'gpt-4-turbo', input_tokens: 710, output_tokens: 550, cost: 0.0630, feature: 'code-generation', status: 500, latency: 890, environment: 'production' },
     { id: 'req-8', workspace_id: 'workspace-demo-001', timestamp: '2026-02-13T12:58:45Z', model: 'gpt-3.5-turbo', input_tokens: 340, output_tokens: 180, cost: 0.0104, feature: 'summarization', status: 200, latency: 680, environment: 'staging' },
+    // TTS requests with character-based billing
+    { id: 'req-9', workspace_id: 'workspace-demo-001', timestamp: '2026-02-13T12:45:00Z', model: 'tts-1', input_tokens: 0, output_tokens: 0, cost: 0.0150, feature: 'voice-synthesis', status: 200, latency: 2100, environment: 'production', input_characters: 1000 },
+    { id: 'req-10', workspace_id: 'workspace-demo-001', timestamp: '2026-02-13T12:40:00Z', model: 'eleven_multilingual_v2', input_tokens: 0, output_tokens: 0, cost: 0.0300, feature: 'voice-synthesis', status: 200, latency: 3200, environment: 'production', input_characters: 2500 },
+    // Agent run requests with context utilization
+    { id: 'req-11', workspace_id: 'workspace-demo-001', timestamp: '2026-02-13T12:30:00Z', model: 'gpt-4', input_tokens: 12000, output_tokens: 850, cost: 0.6400, feature: 'research-agent', status: 200, latency: 4500, environment: 'production', agent_run_id: 'run-abc-123', context_utilization_pct: 78.5 },
+    { id: 'req-12', workspace_id: 'workspace-demo-001', timestamp: '2026-02-13T12:30:15Z', model: 'gpt-4', input_tokens: 15000, output_tokens: 420, cost: 0.7700, feature: 'research-agent', status: 200, latency: 3800, environment: 'production', agent_run_id: 'run-abc-123', context_utilization_pct: 94.2 },
+    { id: 'req-13', workspace_id: 'workspace-demo-001', timestamp: '2026-02-13T11:00:00Z', model: 'gpt-3.5-turbo', input_tokens: 800, output_tokens: 200, cost: 0.0020, feature: 'chat-completion', status: 200, latency: 450, environment: 'production', context_utilization_pct: 12.5 },
+  ],
+
+  agentRuns: [
+    {
+      agent_run_id: 'run-abc-123',
+      workspace_id: 1,
+      started_at: '2026-02-13T12:30:00Z',
+      ended_at: '2026-02-13T12:31:30Z',
+      request_count: 5,
+      total_cost_cents: 245,
+      total_prompt_tokens: 45000,
+      total_completion_tokens: 3200,
+      models_used: ['gpt-4', 'gpt-3.5-turbo'],
+      providers_used: ['openai'],
+      feature_tag: 'research-agent',
+      duration_ms: 90000,
+    },
+    {
+      agent_run_id: 'run-def-456',
+      workspace_id: 1,
+      started_at: '2026-02-13T11:00:00Z',
+      ended_at: '2026-02-13T11:02:15Z',
+      request_count: 8,
+      total_cost_cents: 420,
+      total_prompt_tokens: 68000,
+      total_completion_tokens: 5100,
+      models_used: ['gpt-4', 'gpt-4-turbo'],
+      providers_used: ['openai'],
+      feature_tag: 'code-review-agent',
+      duration_ms: 135000,
+    },
+    {
+      agent_run_id: 'run-ghi-789',
+      workspace_id: 1,
+      started_at: '2026-02-12T16:00:00Z',
+      ended_at: '2026-02-12T16:00:45Z',
+      request_count: 3,
+      total_cost_cents: 85,
+      total_prompt_tokens: 12000,
+      total_completion_tokens: 1800,
+      models_used: ['gpt-3.5-turbo'],
+      providers_used: ['openai'],
+      feature_tag: 'summarization-agent',
+      duration_ms: 45000,
+    },
   ],
 
   recommendations: [
@@ -508,5 +563,36 @@ export class MockDataService {
     if (index !== -1) {
       MOCK_DATA.teamInvitations.splice(index, 1);
     }
+  }
+
+  static async getAgentRuns(_params?: any): Promise<AgentRunListResponse> {
+    await simulateDelay(400);
+    return {
+      runs: MOCK_DATA.agentRuns as AgentRunSummary[],
+      total: MOCK_DATA.agentRuns.length,
+      page: 1,
+      page_size: 50,
+    };
+  }
+
+  static async getAgentRunDetail(runId: string): Promise<any> {
+    await simulateDelay(300);
+    const run = MOCK_DATA.agentRuns.find(r => r.agent_run_id === runId);
+    const requests = MOCK_DATA.requests.filter(
+      (r: any) => r.agent_run_id === runId
+    );
+    return { summary: run, requests };
+  }
+
+  static async getAgentRunStats(_params?: any): Promise<AgentRunStatsResponse> {
+    await simulateDelay(300);
+    return {
+      total_runs: MOCK_DATA.agentRuns.length,
+      avg_cost_cents: 250,
+      median_cost_cents: 245,
+      p95_cost_cents: 420,
+      avg_requests_per_run: 5.3,
+      total_cost_cents: 750,
+    };
   }
 }

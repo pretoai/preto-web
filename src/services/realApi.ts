@@ -1019,3 +1019,55 @@ export async function updateCacheConfig(data: Partial<CacheConfig>): Promise<Cac
 export async function getCacheStats(): Promise<CacheStats> {
   return http.get<CacheStats>('/settings/cache/stats');
 }
+
+// ============================================================================
+// AGENT RUN OPERATIONS (Phase 2 ICP)
+// ============================================================================
+
+import type {
+  AgentRunListResponse,
+  AgentRunStatsResponse,
+  AgentRunSummary,
+  RoutingPreset,
+} from '@/types';
+
+export async function getAgentRuns(params: {
+  start_date?: string;
+  end_date?: string;
+  feature_tag?: string;
+  page?: number;
+  page_size?: number;
+}): Promise<AgentRunListResponse> {
+  return http.get<AgentRunListResponse>('/usage/agent-runs', { params });
+}
+
+export async function getAgentRunDetail(runId: string): Promise<{
+  summary: AgentRunSummary;
+  requests: Record<string, unknown>[];
+}> {
+  return http.get(`/usage/agent-runs/${runId}`);
+}
+
+export async function getAgentRunStats(params: {
+  start_date?: string;
+  end_date?: string;
+  feature_tag?: string;
+}): Promise<AgentRunStatsResponse> {
+  return http.get<AgentRunStatsResponse>('/usage/agent-runs/stats', { params });
+}
+
+// ============================================================================
+// ROUTING PRESET OPERATIONS (Phase 2 ICP)
+// ============================================================================
+
+export async function getRoutingPresets(): Promise<{ presets: RoutingPreset[] }> {
+  return http.get('/routing/presets');
+}
+
+export async function applyRoutingPreset(presetId: string): Promise<{
+  preset_id: string;
+  rules_created: number;
+  message: string;
+}> {
+  return http.post(`/routing/presets/${presetId}/apply`);
+}

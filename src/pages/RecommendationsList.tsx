@@ -126,6 +126,16 @@ export default function RecommendationsList() {
         return '📝';
       case 'embedding_dimension_reduction':
         return '📐';
+      case 'semantic_caching':
+        return '🧠';
+      case 'tts_model_downgrade':
+        return '🔊';
+      case 'tts_duplicate':
+        return '🔁';
+      case 'context_stuffing':
+        return '📦';
+      case 'agent_run_anomaly':
+        return '🤖';
       default:
         return '💡';
     }

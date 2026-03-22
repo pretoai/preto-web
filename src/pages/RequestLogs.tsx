@@ -290,12 +290,28 @@ export default function RequestLogs() {
                           <div className="grid grid-cols-2 gap-2 text-sm">
                             <div>
                               <span className="text-muted-foreground">Input:</span>
-                              <span className="ml-1 text-foreground">{req.input_tokens.toLocaleString()}</span>
+                              <span className="ml-1 text-foreground">
+                                {req.input_characters && req.input_characters > 0
+                                  ? `${req.input_characters.toLocaleString()} chars`
+                                  : req.input_tokens.toLocaleString()}
+                              </span>
                             </div>
                             <div>
                               <span className="text-muted-foreground">Output:</span>
                               <span className="ml-1 text-foreground">{req.output_tokens.toLocaleString()}</span>
                             </div>
+                            {req.context_utilization_pct != null && (
+                              <div>
+                                <span className="text-muted-foreground">Context:</span>
+                                <span className={`ml-1 font-medium ${
+                                  req.context_utilization_pct > 80 ? 'text-red-500'
+                                  : req.context_utilization_pct > 50 ? 'text-yellow-500'
+                                  : 'text-green-500'
+                                }`}>
+                                  {Math.round(req.context_utilization_pct)}%
+                                </span>
+                              </div>
+                            )}
                           </div>
 
                           {(req.feature || (req.model_routed && req.model_routed !== req.model)) && (
@@ -325,9 +341,10 @@ export default function RequestLogs() {
                         <TableHead>Timestamp</TableHead>
                         <TableHead>Model</TableHead>
                         <TableHead>Routing</TableHead>
-                        <TableHead className="text-right">Input Tokens</TableHead>
+                        <TableHead className="text-right">Input</TableHead>
                         <TableHead className="text-right">Output Tokens</TableHead>
                         <TableHead className="text-right">Cost</TableHead>
+                        <TableHead className="text-right">Context %</TableHead>
                         <TableHead>Feature</TableHead>
                         <TableHead>Status</TableHead>
                       </TableRow>
@@ -355,9 +372,28 @@ export default function RequestLogs() {
                               <span className="text-muted-foreground text-sm">—</span>
                             )}
                           </TableCell>
-                          <TableCell className="text-right text-foreground">{req.input_tokens.toLocaleString()}</TableCell>
+                          <TableCell className="text-right text-foreground">
+                            {req.input_characters && req.input_characters > 0
+                              ? `${req.input_characters.toLocaleString()} chars`
+                              : req.input_tokens.toLocaleString()}
+                          </TableCell>
                           <TableCell className="text-right text-foreground">{req.output_tokens.toLocaleString()}</TableCell>
                           <TableCell className="text-right font-mono text-foreground">{formatCurrency(req.cost)}</TableCell>
+                          <TableCell className="text-right">
+                            {req.context_utilization_pct != null ? (
+                              <span className={
+                                req.context_utilization_pct > 80
+                                  ? 'text-red-500 font-medium'
+                                  : req.context_utilization_pct > 50
+                                  ? 'text-yellow-500 font-medium'
+                                  : 'text-green-500'
+                              }>
+                                {Math.round(req.context_utilization_pct)}%
+                              </span>
+                            ) : (
+                              <span className="text-muted-foreground text-sm">—</span>
+                            )}
+                          </TableCell>
                           <TableCell>
                             {req.feature ? (
                               <Badge variant="secondary" className="bg-muted text-foreground">{req.feature}</Badge>

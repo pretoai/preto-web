@@ -46,7 +46,7 @@ export interface ApiKey {
 export interface ProviderKey {
   id: string;
   workspace_id: string;
-  provider: 'openai' | 'anthropic';
+  provider: 'openai' | 'anthropic' | 'elevenlabs' | 'deepgram';
   name: string;
   key_preview: string;
   status: 'active' | 'invalid';
@@ -74,6 +74,9 @@ export interface Request {
   routing_applied?: boolean;
   routing_reason?: string;
   routing_confidence?: number;
+  input_characters?: number;
+  agent_run_id?: string;
+  context_utilization_pct?: number;
 }
 
 export type RecommendationType =
@@ -90,7 +93,12 @@ export type RecommendationType =
   | 'streaming_waste'
   | 'cross_provider_savings'
   | 'prompt_template_dedup'
-  | 'embedding_dimension_reduction';
+  | 'embedding_dimension_reduction'
+  | 'semantic_caching'
+  | 'context_stuffing'
+  | 'tts_model_downgrade'
+  | 'tts_duplicate'
+  | 'agent_run_anomaly';
 
 export type RecommendationSeverity = 'high' | 'medium' | 'low';
 export type RecommendationStatus = 'active' | 'implemented' | 'dismissed' | 'snoozed';
@@ -196,6 +204,48 @@ export interface RequestFilters {
   cost_max?: number;
   date_from?: string;
   date_to?: string;
+}
+
+// Agent Run types (Phase 2 ICP)
+export interface AgentRunSummary {
+  agent_run_id: string;
+  workspace_id: number;
+  started_at: string;
+  ended_at: string;
+  request_count: number;
+  total_cost_cents: number;
+  total_prompt_tokens: number;
+  total_completion_tokens: number;
+  models_used: string[];
+  providers_used: string[];
+  feature_tag?: string;
+  duration_ms?: number;
+}
+
+export interface AgentRunStatsResponse {
+  total_runs: number;
+  avg_cost_cents: number;
+  median_cost_cents: number;
+  p95_cost_cents: number;
+  avg_requests_per_run: number;
+  total_cost_cents: number;
+}
+
+export interface AgentRunListResponse {
+  runs: AgentRunSummary[];
+  total: number;
+  page: number;
+  page_size: number;
+}
+
+// Routing Preset types (Phase 2 ICP)
+export interface RoutingPreset {
+  id: string;
+  name: string;
+  description: string;
+  typical_savings_pct: number;
+  applicable: boolean;
+  matching_features: string[];
 }
 
 export type DateRange = 'today' | '7d' | '30d' | 'custom';

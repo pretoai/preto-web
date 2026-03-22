@@ -7,8 +7,11 @@ import {
   createRoutingRule,
   updateRoutingRule,
   deleteRoutingRule,
+  getRoutingPresets,
+  applyRoutingPreset,
 } from "@/services/api";
 import type { RoutingConfig, RoutingRule } from "@/services/realApi";
+import type { RoutingPreset } from "@/types";
 
 export default function SettingsRouting() {
   const [config, setConfig] = useState<RoutingConfig | null>(null);
@@ -18,9 +21,11 @@ export default function SettingsRouting() {
   const [showRuleForm, setShowRuleForm] = useState(false);
   const [editingRuleId, setEditingRuleId] = useState<number | null>(null);
   const [ruleForm, setRuleForm] = useState({ name: "", max_tokens: "", target_model: "", target_provider: "openai" });
+  const [presets, setPresets] = useState<RoutingPreset[]>([]);
+  const [applyingPreset, setApplyingPreset] = useState<string | null>(null);
 
   useEffect(() => {
-    Promise.all([fetchConfig(), fetchRules()]).finally(() => setLoading(false));
+    Promise.all([fetchConfig(), fetchRules(), fetchPresets()]).finally(() => setLoading(false));
   }, []);
 
   async function fetchConfig() {
@@ -37,6 +42,24 @@ export default function SettingsRouting() {
       const data = await getRoutingRules();
       setRules(data);
     } catch { /* ignore */ }
+  }
+
+  async function fetchPresets() {
+    try {
+      const data = await getRoutingPresets();
+      setPresets(data);
+    } catch { /* ignore */ }
+  }
+
+  async function handleApplyPreset(presetId: string) {
+    setApplyingPreset(presetId);
+    try {
+      await applyRoutingPreset(presetId);
+      await fetchRules();
+    } catch { /* ignore */ }
+    finally {
+      setApplyingPreset(null);
+    }
   }
 
   async function toggleEnabled() {
@@ -172,6 +195,51 @@ export default function SettingsRouting() {
           />
         </button>
       </div>
+
+      {/* Quick Start Presets */}
+      {config?.enabled && presets.length > 0 && (
+        <div className="space-y-4">
+          <div>
+            <label className="text-sm font-medium text-foreground">Quick Start Presets</label>
+            <p className="text-xs text-muted-foreground mt-0.5">Apply a preset to quickly create routing rules for common use cases.</p>
+          </div>
+          <div className="grid gap-3">
+            {presets.map((preset) => (
+              <div
+                key={preset.id}
+                className={`p-4 rounded-lg border ${preset.applicable ? 'border-border bg-muted/50' : 'border-border/50 bg-muted/20 opacity-60'}`}
+              >
+                <div className="flex items-start justify-between">
+                  <div className="flex-1">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-medium text-foreground">{preset.name}</span>
+                      {!preset.applicable && (
+                        <span className="text-xs bg-muted-foreground/20 text-muted-foreground px-1.5 py-0.5 rounded">Not applicable</span>
+                      )}
+                    </div>
+                    <p className="text-xs text-muted-foreground mt-1">{preset.description}</p>
+                    <p className="text-xs text-green-500 mt-1">Typically saves {preset.typical_savings_pct}%</p>
+                    {preset.matching_features.length > 0 && (
+                      <div className="flex gap-1 mt-2">
+                        {preset.matching_features.map((f) => (
+                          <span key={f} className="text-xs bg-blue-500/10 text-blue-400 px-1.5 py-0.5 rounded">{f}</span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  <button
+                    onClick={() => handleApplyPreset(preset.id)}
+                    disabled={!preset.applicable || applyingPreset === preset.id}
+                    className="ml-4 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-medium rounded-md"
+                  >
+                    {applyingPreset === preset.id ? 'Applying...' : 'Apply'}
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Routing Rules */}
       {config?.enabled && (
