@@ -274,7 +274,7 @@ const response = await client.chat.completions.create({
             Skip for now
           </Button>
           <Button onClick={handleContinue} className="bg-brand-primary hover:bg-brand-primary-hover">
-            I've updated my code →
+            Next: Verify Connection →
           </Button>
         </>
       }
@@ -301,19 +301,19 @@ const response = await client.chat.completions.create({
         ))}
       </div>
 
-      {/* How It Works Info Box */}
-      <div className="bg-blue-50 border-l-4 border-blue-500 rounded-lg p-4 mb-6">
+      {/* How It Works Info Box — Prominent callout */}
+      <div className="bg-brand-primary/5 border border-brand-primary/20 rounded-xl p-5 mb-6">
         <p className="text-sm text-gray-700 mb-3">
           Preto sits between your app and {provider.label} as a transparent proxy.
           We log every request, calculate costs, and find savings.
-          Zero code logic changes needed.
+          <span className="font-semibold"> Zero code logic changes needed.</span>
         </p>
-        <p className="text-xs font-mono text-gray-500 mb-1">
-          Your app → Preto proxy → {provider.label} → response back through Preto
-        </p>
-        <p className="text-xs text-gray-400">
-          Added latency: &lt;50ms
-        </p>
+        <div className="flex items-center gap-6 text-xs text-gray-500">
+          <span className="font-mono bg-white/60 px-2 py-1 rounded">
+            Your app → Preto proxy → {provider.label} → response back through Preto
+          </span>
+          <span className="text-gray-400 whitespace-nowrap">Latency: &lt;50ms</span>
+        </div>
       </div>
 
       {/* Section 1: Proxy URL */}
@@ -325,13 +325,13 @@ const response = await client.chat.completions.create({
           <div className="space-y-2">
             <div>
               <span className="text-xs font-mono text-gray-400">Before:</span>
-              <p className="text-sm font-mono text-gray-400 line-through">
+              <p className="text-sm font-mono text-gray-500 line-through">
                 {provider.originalUrl}
               </p>
             </div>
-            <div>
-              <span className="text-xs font-mono text-indigo-300">After:</span>
-              <p className="text-sm font-mono text-gray-100">
+            <div className="bg-green-500/10 border-l-2 border-green-400 pl-3 py-1 -ml-1 rounded-r">
+              <span className="text-xs font-mono text-green-400">After:</span>
+              <p className="text-sm font-mono text-green-300 font-medium">
                 {proxyUrl}
               </p>
             </div>

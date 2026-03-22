@@ -1,12 +1,14 @@
 import { useNavigate } from 'react-router-dom';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { usePostHog } from 'posthog-js/react';
+import { motion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Events } from '@/lib/analytics/events';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import OnboardingLayout from '@/components/auth/OnboardingLayout';
 import CodeBlock from '@/components/auth/CodeBlock';
-import { Tag, User, Globe } from 'lucide-react';
+import { Tag, User, Globe, Sparkles } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { API_CONFIG } from '@/config/api';
 
@@ -15,6 +17,12 @@ export default function OnboardingTags() {
   const ph = usePostHog();
   const { completeOnboarding } = useAuth();
   const selectedProvider = (sessionStorage.getItem('onboarding_provider') || 'openai') as 'openai' | 'anthropic' | 'nvidia';
+  const [showCelebration, setShowCelebration] = useState(false);
+
+  // Interactive tag inputs
+  const [featureValue, setFeatureValue] = useState('summarize');
+  const [userIdValue, setUserIdValue] = useState('user_123');
+  const [envValue, setEnvValue] = useState('production');
 
   useEffect(() => {
     ph?.capture(Events.ONBOARDING_TAGS_VIEWED);
@@ -45,13 +53,14 @@ export default function OnboardingTags() {
 
   const cfg = PROVIDER_CONFIG[selectedProvider];
 
+  // Code examples update live from inputs
   const pythonCode = `response = client.chat.completions.create(
     model="${cfg.model}",
     messages=[{"role": "user", "content": "Summarize this"}],
     extra_headers={
-        "X-Preto-Feature": "summarize",
-        "X-Preto-User-Id": "user_123",
-        "X-Preto-Environment": "production"
+        "X-Preto-Feature": "${featureValue}",
+        "X-Preto-User-Id": "${userIdValue}",
+        "X-Preto-Environment": "${envValue}"
     }
 )`;
 
@@ -60,18 +69,18 @@ export default function OnboardingTags() {
     messages: [{ role: 'user', content: 'Summarize this' }],
 }, {
     headers: {
-        'X-Preto-Feature': 'summarize',
-        'X-Preto-User-Id': 'user_123',
-        'X-Preto-Environment': 'production'
+        'X-Preto-Feature': '${featureValue}',
+        'X-Preto-User-Id': '${userIdValue}',
+        'X-Preto-Environment': '${envValue}'
     }
 });`;
 
   const curlCode = `curl ${cfg.curlEndpoint} \\
   ${cfg.curlAuthHeader} \\
   -H "X-Preto-Key: pk_live_..." \\
-  -H "X-Preto-Feature: summarize" \\
-  -H "X-Preto-User-Id: user_123" \\
-  -H "X-Preto-Environment: production" \\
+  -H "X-Preto-Feature: ${featureValue}" \\
+  -H "X-Preto-User-Id: ${userIdValue}" \\
+  -H "X-Preto-Environment: ${envValue}" \\
   -H "Content-Type: application/json" \\
   -d '{"model": "${cfg.model}", "messages": [{"role": "user", "content": "Summarize this"}]}'`;
 
@@ -81,9 +90,51 @@ export default function OnboardingTags() {
 
   const handleComplete = async () => {
     ph?.capture(Events.ONBOARDING_COMPLETED);
+    setShowCelebration(true);
     await completeOnboarding();
-    navigate('/dashboard');
+    // Brief celebration before navigating
+    setTimeout(() => {
+      navigate('/dashboard');
+    }, 1500);
   };
+
+  if (showCelebration) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <motion.div
+          className="text-center"
+          initial={{ scale: 0.8, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          transition={{ type: 'spring', stiffness: 200, damping: 15 }}
+        >
+          <motion.div
+            className="w-20 h-20 rounded-full bg-green-100 flex items-center justify-center mx-auto mb-6"
+            initial={{ scale: 0 }}
+            animate={{ scale: 1 }}
+            transition={{ delay: 0.2, type: 'spring', stiffness: 300 }}
+          >
+            <Sparkles className="w-10 h-10 text-green-600" />
+          </motion.div>
+          <motion.h2
+            className="text-2xl font-bold text-gray-900 mb-2"
+            initial={{ y: 20, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            transition={{ delay: 0.4 }}
+          >
+            You're all set!
+          </motion.h2>
+          <motion.p
+            className="text-gray-500"
+            initial={{ y: 20, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            transition={{ delay: 0.6 }}
+          >
+            Taking you to your dashboard...
+          </motion.p>
+        </motion.div>
+      </div>
+    );
+  }
 
   return (
     <OnboardingLayout
@@ -122,9 +173,14 @@ export default function OnboardingTags() {
 
       {/* Tag Cards */}
       <div className="space-y-3 mb-6">
-        {/* X-Preto-Feature */}
-        <div className="border border-gray-200 rounded-lg p-5">
-          <div className="flex items-start space-x-3 mb-2">
+        {/* X-Preto-Feature — Recommended */}
+        <div className="border-2 border-brand-primary/30 bg-brand-primary/[0.02] rounded-lg p-5 relative">
+          <div className="absolute -top-2.5 right-4">
+            <span className="px-2 py-0.5 bg-brand-primary text-white text-xs font-medium rounded-full">
+              Recommended
+            </span>
+          </div>
+          <div className="flex items-start space-x-3 mb-3">
             <Tag className="w-6 h-6 text-brand-primary flex-shrink-0 mt-0.5" />
             <div className="flex-1">
               <h3 className="font-mono text-sm font-semibold text-gray-900 mb-1">
@@ -133,10 +189,13 @@ export default function OnboardingTags() {
               <p className="text-sm text-gray-600 mb-2">
                 Tag which product feature triggered this API call.
               </p>
-              <p className="text-xs font-mono text-gray-400 mb-2">
-                Examples: chat, summarize, code-gen, search
-              </p>
-              <p className="text-xs font-medium text-green-600">
+              <Input
+                value={featureValue}
+                onChange={(e) => setFeatureValue(e.target.value)}
+                placeholder="e.g., chat, summarize, code-gen"
+                className="h-8 text-sm font-mono bg-white max-w-[280px]"
+              />
+              <p className="text-xs font-medium text-green-600 mt-2">
                 ✓ Unlocks: Cost by Feature breakdown
               </p>
             </div>
@@ -145,7 +204,7 @@ export default function OnboardingTags() {
 
         {/* X-Preto-User-Id */}
         <div className="border border-gray-200 rounded-lg p-5">
-          <div className="flex items-start space-x-3 mb-2">
+          <div className="flex items-start space-x-3 mb-3">
             <User className="w-6 h-6 text-brand-primary flex-shrink-0 mt-0.5" />
             <div className="flex-1">
               <h3 className="font-mono text-sm font-semibold text-gray-900 mb-1">
@@ -154,10 +213,13 @@ export default function OnboardingTags() {
               <p className="text-sm text-gray-600 mb-2">
                 Tag which of YOUR end-users triggered this call.
               </p>
-              <p className="text-xs font-mono text-gray-400 mb-2">
-                Examples: user_123, cust_abc, team_sales
-              </p>
-              <p className="text-xs font-medium text-green-600">
+              <Input
+                value={userIdValue}
+                onChange={(e) => setUserIdValue(e.target.value)}
+                placeholder="e.g., user_123, cust_abc"
+                className="h-8 text-sm font-mono bg-white max-w-[280px]"
+              />
+              <p className="text-xs font-medium text-green-600 mt-2">
                 ✓ Unlocks: Cost per User breakdown
               </p>
             </div>
@@ -166,7 +228,7 @@ export default function OnboardingTags() {
 
         {/* X-Preto-Environment */}
         <div className="border border-gray-200 rounded-lg p-5">
-          <div className="flex items-start space-x-3 mb-2">
+          <div className="flex items-start space-x-3 mb-3">
             <Globe className="w-6 h-6 text-brand-primary flex-shrink-0 mt-0.5" />
             <div className="flex-1">
               <h3 className="font-mono text-sm font-semibold text-gray-900 mb-1">
@@ -175,10 +237,13 @@ export default function OnboardingTags() {
               <p className="text-sm text-gray-600 mb-2">
                 Tag the deployment environment. Helps filter out dev/test noise.
               </p>
-              <p className="text-xs font-mono text-gray-400 mb-2">
-                Examples: production, staging, development
-              </p>
-              <p className="text-xs font-medium text-green-600">
+              <Input
+                value={envValue}
+                onChange={(e) => setEnvValue(e.target.value)}
+                placeholder="e.g., production, staging"
+                className="h-8 text-sm font-mono bg-white max-w-[280px]"
+              />
+              <p className="text-xs font-medium text-green-600 mt-2">
                 ✓ Unlocks: Environment filter across all views
               </p>
             </div>
@@ -186,10 +251,13 @@ export default function OnboardingTags() {
         </div>
       </div>
 
-      {/* Code Example */}
+      {/* Code Example — Updates live */}
       <div>
-        <p className="text-sm text-gray-700 font-medium mb-3">
+        <p className="text-sm text-gray-700 font-medium mb-1">
           Here's what it looks like in code:
+        </p>
+        <p className="text-xs text-gray-400 mb-3">
+          Edit the values above and watch the code update in real-time.
         </p>
         <Tabs defaultValue="python" className="w-full">
           <TabsList className="w-full justify-start">

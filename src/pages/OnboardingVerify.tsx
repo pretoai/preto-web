@@ -240,12 +240,15 @@ export default function OnboardingVerify() {
             initial="hidden"
             animate="visible"
           >
-            <div className="flex items-center space-x-2 mb-4">
+            <div className="flex items-center space-x-2 mb-2">
               <CheckCircle className="w-6 h-6 text-green-600" />
               <h3 className="text-base font-semibold text-green-700">
-                Request received!
+                Connection verified!
               </h3>
             </div>
+            <p className="text-sm text-green-600 mb-4">
+              Your first request was successfully proxied through Preto.
+            </p>
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <p className="text-xs text-gray-500">Model</p>
@@ -253,24 +256,30 @@ export default function OnboardingVerify() {
                   {requestDetails.model}
                 </p>
               </div>
-              <div>
-                <p className="text-xs text-gray-500">Tokens</p>
-                <p className="text-sm font-medium text-gray-900">
-                  {requestDetails.tokens.toLocaleString()}
-                </p>
-              </div>
-              <div>
-                <p className="text-xs text-gray-500">Cost</p>
-                <p className="text-sm font-medium text-gray-900 font-mono">
-                  ${requestDetails.cost.toFixed(3)}
-                </p>
-              </div>
-              <div>
-                <p className="text-xs text-gray-500">Latency</p>
-                <p className="text-sm font-medium text-gray-900">
-                  {requestDetails.latency}ms
-                </p>
-              </div>
+              {requestDetails.tokens > 0 && (
+                <div>
+                  <p className="text-xs text-gray-500">Tokens</p>
+                  <p className="text-sm font-medium text-gray-900">
+                    {requestDetails.tokens.toLocaleString()}
+                  </p>
+                </div>
+              )}
+              {requestDetails.cost > 0 && (
+                <div>
+                  <p className="text-xs text-gray-500">Cost</p>
+                  <p className="text-sm font-medium text-gray-900 font-mono">
+                    ${requestDetails.cost.toFixed(4)}
+                  </p>
+                </div>
+              )}
+              {requestDetails.latency > 0 && (
+                <div>
+                  <p className="text-xs text-gray-500">Latency</p>
+                  <p className="text-sm font-medium text-gray-900">
+                    {requestDetails.latency}ms
+                  </p>
+                </div>
+              )}
             </div>
           </motion.div>
         )}
