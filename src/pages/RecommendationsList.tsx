@@ -14,7 +14,7 @@ import {
   BarChart3, Zap, Search, AlertTriangle,
   ArrowDownToLine, Database, Timer, Type, Scissors, RotateCcw, PieChart,
   Clock, ArrowUpToLine, Ruler, Droplets, Shuffle, FileText, Minimize2,
-  BrainCircuit, Volume2, Repeat, Package, Bot,
+  BrainCircuit, Volume2, Repeat, Package, Bot, XCircle, Archive,
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import LoadingSpinner from '@/components/common/LoadingSpinner';
@@ -197,29 +197,31 @@ export default function RecommendationsList() {
           </TabsList>
 
           <TabsContent value={activeTab} className="space-y-6 mt-6">
-            {/* Filters */}
-            <div className="flex flex-wrap gap-4">
-              <Select value={filter} onValueChange={(v) => { setFilter(v as typeof filter); ph?.capture(Events.RECOMMENDATION_SEVERITY_FILTER_CHANGED, { severity: v }); }}>
-                <SelectTrigger className="w-[180px]">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Impact Levels</SelectItem>
-                  <SelectItem value="high">High Impact</SelectItem>
-                  <SelectItem value="medium">Medium Impact</SelectItem>
-                  <SelectItem value="low">Low Impact</SelectItem>
-                </SelectContent>
-              </Select>
-              <Select value={sortBy} onValueChange={(v) => setSortBy(v as typeof sortBy)}>
-                <SelectTrigger className="w-[180px]">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="savings">Sort by Savings</SelectItem>
-                  <SelectItem value="ease">Sort by Ease</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
+            {/* Filters — only show when there are items to filter */}
+            {recommendations.length > 0 && (
+              <div className="flex flex-wrap gap-4">
+                <Select value={filter} onValueChange={(v) => { setFilter(v as typeof filter); ph?.capture(Events.RECOMMENDATION_SEVERITY_FILTER_CHANGED, { severity: v }); }}>
+                  <SelectTrigger className="w-[180px]">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Impact Levels</SelectItem>
+                    <SelectItem value="high">High Impact</SelectItem>
+                    <SelectItem value="medium">Medium Impact</SelectItem>
+                    <SelectItem value="low">Low Impact</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Select value={sortBy} onValueChange={(v) => setSortBy(v as typeof sortBy)}>
+                  <SelectTrigger className="w-[180px]">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="savings">Sort by Savings</SelectItem>
+                    <SelectItem value="ease">Sort by Ease</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
 
             {/* Recommendations List */}
             {filteredRecs.length > 0 ? (
@@ -381,13 +383,59 @@ export default function RecommendationsList() {
                   </div>
                 </CardContent>
               </Card>
+            ) : activeTab === 'implemented' ? (
+              <Card className="border-border">
+                <CardContent className="py-12">
+                  <div className="text-center max-w-sm mx-auto">
+                    <div className="w-14 h-14 rounded-full bg-green-100 dark:bg-green-900/30 flex items-center justify-center mx-auto mb-4">
+                      <CheckCircle className="w-7 h-7 text-green-600 dark:text-green-400" />
+                    </div>
+                    <h3 className="text-lg font-semibold text-foreground mb-2">No implemented recommendations yet</h3>
+                    <p className="text-sm text-muted-foreground mb-5">
+                      When you implement a recommendation, it will appear here so you can track its impact over time.
+                    </p>
+                    <Button variant="outline" size="sm" onClick={() => setActiveTab('active')}>
+                      View active recommendations
+                      <ArrowRight className="w-4 h-4 ml-2" />
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            ) : activeTab === 'snoozed' ? (
+              <Card className="border-border">
+                <CardContent className="py-12">
+                  <div className="text-center max-w-sm mx-auto">
+                    <div className="w-14 h-14 rounded-full bg-yellow-100 dark:bg-yellow-900/30 flex items-center justify-center mx-auto mb-4">
+                      <Clock className="w-7 h-7 text-yellow-600 dark:text-yellow-400" />
+                    </div>
+                    <h3 className="text-lg font-semibold text-foreground mb-2">No snoozed recommendations</h3>
+                    <p className="text-sm text-muted-foreground">
+                      Snooze a recommendation to temporarily hide it. You'll be reminded to revisit it after the snooze period ends.
+                    </p>
+                  </div>
+                </CardContent>
+              </Card>
+            ) : activeTab === 'dismissed' ? (
+              <Card className="border-border">
+                <CardContent className="py-12">
+                  <div className="text-center max-w-sm mx-auto">
+                    <div className="w-14 h-14 rounded-full bg-muted flex items-center justify-center mx-auto mb-4">
+                      <Archive className="w-7 h-7 text-muted-foreground" />
+                    </div>
+                    <h3 className="text-lg font-semibold text-foreground mb-2">No dismissed recommendations</h3>
+                    <p className="text-sm text-muted-foreground">
+                      Recommendations you dismiss will be archived here in case you want to revisit them later.
+                    </p>
+                  </div>
+                </CardContent>
+              </Card>
             ) : (
               <Card className="border-border">
                 <CardContent className="py-12">
                   <div className="text-center">
                     <Lightbulb className="w-16 h-16 mx-auto mb-4 text-muted-foreground/40" />
-                    <h3 className="text-xl font-semibold text-foreground mb-2">No {activeTab} recommendations</h3>
-                    <p className="text-muted-foreground">You have no {activeTab} recommendations at this time.</p>
+                    <h3 className="text-lg font-semibold text-foreground mb-2">No {activeTab} recommendations</h3>
+                    <p className="text-sm text-muted-foreground">You have no {activeTab} recommendations at this time.</p>
                   </div>
                 </CardContent>
               </Card>

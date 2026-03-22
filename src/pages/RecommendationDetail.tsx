@@ -6,9 +6,11 @@ import AppLayout from '@/components/layouts/AppLayout';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { AlertCircle, Check, TrendingDown, ArrowLeft, Clock, Loader2 } from 'lucide-react';
+import {
+  AlertCircle, Check, TrendingDown, ArrowLeft, Clock, Loader2,
+  Activity, Shield, Wrench, X,
+} from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
@@ -47,7 +49,6 @@ export default function RecommendationDetail() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
   const [recommendation, setRecommendation] = useState<RecommendationDetail | null>(null);
-  const [activeTab, setActiveTab] = useState('overview');
 
   const [dismissReason, setDismissReason] = useState('');
   const [snoozeDays, setSnoozeDays] = useState('7');
@@ -150,14 +151,6 @@ export default function RecommendationDetail() {
     }).format(amount);
   };
 
-  const getSeverityColor = (severity: string) => {
-    switch (severity) {
-      case 'high': return 'destructive';
-      case 'medium': return 'default';
-      default: return 'secondary';
-    }
-  };
-
   if (loading) {
     return (
       <AppLayout>
@@ -197,152 +190,179 @@ export default function RecommendationDetail() {
     );
   }
 
+  const hasSavings = recommendation.monthly_savings > 0;
+  const hasImplementationGuide = !!recommendation.implementation_guide;
+  const hasEvidence = recommendation.evidence && recommendation.evidence.length > 0;
+  const hasRiskAssessment = recommendation.quality_impact || recommendation.rollback_difficulty || recommendation.testing_recommendation;
+
   return (
     <AppLayout>
       <div className="p-6 space-y-6">
-        {/* Back button */}
-        <Button variant="ghost" onClick={() => navigate('/recommendations')}>
-          <ArrowLeft className="w-4 h-4 mr-2" />
-          Back to Recommendations
-        </Button>
+        {/* Back + Actions Header */}
+        <div className="flex items-center justify-between">
+          <Button variant="ghost" onClick={() => navigate('/recommendations')}>
+            <ArrowLeft className="w-4 h-4 mr-2" />
+            Back to Recommendations
+          </Button>
 
-        {/* Header */}
+          {recommendation.status === 'active' && (
+            <div className="flex items-center gap-2">
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <Button disabled={actionLoading}>
+                    {actionLoading ? (
+                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    ) : (
+                      <Check className="w-4 h-4 mr-2" />
+                    )}
+                    Mark as Implemented
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Mark as Implemented?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      We'll track your savings over time and show the impact on your dashboard.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction onClick={handleMarkImplemented} disabled={actionLoading}>
+                      {actionLoading ? 'Updating...' : 'Confirm'}
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <Button variant="outline" size="sm" disabled={actionLoading}>
+                    <Clock className="w-4 h-4 mr-2" />
+                    Snooze
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Snooze Recommendation</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      Temporarily hide this recommendation and get reminded later.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <div className="py-4">
+                    <Label htmlFor="snooze-days">Remind me in:</Label>
+                    <Select value={snoozeDays} onValueChange={setSnoozeDays}>
+                      <SelectTrigger className="mt-2">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="7">7 days</SelectItem>
+                        <SelectItem value="14">14 days</SelectItem>
+                        <SelectItem value="30">30 days</SelectItem>
+                        <SelectItem value="60">60 days</SelectItem>
+                        <SelectItem value="90">90 days</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction onClick={handleSnooze} disabled={actionLoading}>
+                      {actionLoading ? 'Snoozing...' : 'Snooze'}
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-destructive" disabled={actionLoading}>
+                    <X className="w-4 h-4 mr-2" />
+                    Dismiss
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Dismiss Recommendation?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      This recommendation will be moved to your dismissed list.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <div className="py-4">
+                    <Label htmlFor="dismiss-reason">Reason (optional)</Label>
+                    <Textarea
+                      id="dismiss-reason"
+                      placeholder="Why are you dismissing this recommendation?"
+                      value={dismissReason}
+                      onChange={(e) => setDismissReason(e.target.value)}
+                      className="mt-2"
+                    />
+                  </div>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction onClick={handleDismiss} disabled={actionLoading} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+                      {actionLoading ? 'Dismissing...' : 'Dismiss'}
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            </div>
+          )}
+        </div>
+
+        {/* Status banner for non-active recommendations */}
+        {recommendation.status !== 'active' && (
+          <div className="flex items-center gap-3 px-4 py-3 rounded-lg bg-muted border border-border text-muted-foreground">
+            <AlertCircle className="w-5 h-5 flex-shrink-0" />
+            <div>
+              <span className="capitalize font-medium">{recommendation.status}</span>
+              {recommendation.dismissed_reason && (
+                <span className="text-sm ml-2">— {recommendation.dismissed_reason}</span>
+              )}
+              {recommendation.remind_at && (
+                <span className="text-sm ml-2">— Reminder: {new Date(recommendation.remind_at).toLocaleDateString()}</span>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Title + Badges */}
         <div>
           <div className="flex items-center space-x-2 mb-2">
-            <Badge variant={getSeverityColor(recommendation.severity) as any}>
+            <Badge
+              className={
+                recommendation.severity === 'high'
+                  ? 'bg-red-600 text-white'
+                  : recommendation.severity === 'medium'
+                  ? 'bg-yellow-600 text-white'
+                  : 'bg-blue-600 text-white'
+              }
+            >
               {recommendation.severity} impact
             </Badge>
             <Badge variant="outline">{recommendation.effort} effort</Badge>
             <Badge variant="outline">{recommendation.risk_level} risk</Badge>
-            <Badge variant="secondary" className="capitalize">{recommendation.status}</Badge>
           </div>
           <h1 className="text-3xl font-bold text-foreground">{recommendation.title}</h1>
-          <p className="text-muted-foreground mt-2">{recommendation.description}</p>
+          <p className="text-muted-foreground mt-2 max-w-3xl">{recommendation.description}</p>
         </div>
 
-        {/* Overview Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-          <Card className="border-green-200 dark:border-green-800 bg-gradient-to-br from-green-50 dark:from-green-950/20 to-transparent">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">Monthly Savings</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="flex items-center space-x-2">
-                <TrendingDown className="w-5 h-5 text-green-600" />
-                <span className="text-2xl font-bold text-green-600">
-                  {formatCurrency(recommendation.monthly_savings)}
-                </span>
-              </div>
-              <p className="text-xs text-muted-foreground mt-1">potential cost reduction</p>
-            </CardContent>
-          </Card>
-
-          <Card className="border-border">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">Affected Requests</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-2xl font-bold text-foreground">{recommendation.affected_requests.toLocaleString()}</p>
-              <p className="text-xs text-muted-foreground mt-1">requests per month</p>
-            </CardContent>
-          </Card>
-
-          <Card className="border-border">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">Risk Level</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-2xl font-bold text-foreground capitalize">{recommendation.risk_level}</p>
-              <p className="text-xs text-muted-foreground mt-1">quality impact</p>
-            </CardContent>
-          </Card>
-
-          <Card className="border-border">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">Implementation</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-2xl font-bold text-foreground capitalize">{recommendation.effort}</p>
-              <p className="text-xs text-muted-foreground mt-1">effort required</p>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Details Tabs */}
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="bg-muted">
-            <TabsTrigger value="overview">Overview</TabsTrigger>
-            <TabsTrigger value="implementation">Implementation</TabsTrigger>
-            <TabsTrigger value="evidence">Evidence</TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="overview" className="space-y-6 mt-6">
+        {/* Two-Column Layout: Main Content + Sidebar */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* Left Column: Main Content (2/3) */}
+          <div className="lg:col-span-2 space-y-6">
+            {/* What We Found */}
             <Card className="border-border">
               <CardHeader>
                 <CardTitle>What We Found</CardTitle>
               </CardHeader>
-              <CardContent className="space-y-4">
-                <p className="text-foreground">
+              <CardContent>
+                <p className="text-foreground leading-relaxed">
                   {recommendation.description}
                 </p>
-                <div className="bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800 p-4 rounded-lg">
-                  <h4 className="font-semibold text-foreground mb-2">Key Findings:</h4>
-                  <ul className="list-disc list-inside space-y-1 text-sm text-foreground">
-                    <li>{recommendation.affected_requests.toLocaleString()} requests could be optimized</li>
-                    <li>Potential monthly savings: {formatCurrency(recommendation.monthly_savings)}</li>
-                    <li>Implementation effort: {recommendation.effort}</li>
-                    <li>Risk level: {recommendation.risk_level}</li>
-                  </ul>
-                </div>
               </CardContent>
             </Card>
 
-            {(recommendation.quality_impact || recommendation.rollback_difficulty || recommendation.testing_recommendation) && (
-              <Card className="border-border">
-                <CardHeader>
-                  <CardTitle>Risk Assessment</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  {recommendation.quality_impact && (
-                    <div className="flex items-start space-x-3">
-                      <AlertCircle className="w-5 h-5 text-yellow-600 mt-0.5" />
-                      <div>
-                        <h4 className="font-semibold text-foreground mb-1">Quality Impact</h4>
-                        <p className="text-sm text-foreground">
-                          {recommendation.quality_impact}
-                        </p>
-                      </div>
-                    </div>
-                  )}
-                  {recommendation.rollback_difficulty && (
-                    <div className="flex items-start space-x-3">
-                      <Check className="w-5 h-5 text-green-600 mt-0.5" />
-                      <div>
-                        <h4 className="font-semibold text-foreground mb-1">Rollback Difficulty</h4>
-                        <p className="text-sm text-foreground">
-                          {recommendation.rollback_difficulty}
-                        </p>
-                      </div>
-                    </div>
-                  )}
-                  {recommendation.testing_recommendation && (
-                    <div className="flex items-start space-x-3">
-                      <Clock className="w-5 h-5 text-blue-600 mt-0.5" />
-                      <div>
-                        <h4 className="font-semibold text-foreground mb-1">Testing Recommendation</h4>
-                        <p className="text-sm text-foreground">
-                          {recommendation.testing_recommendation}
-                        </p>
-                      </div>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-            )}
-          </TabsContent>
-
-          <TabsContent value="implementation" className="space-y-6 mt-6">
-            {recommendation.implementation_guide ? (
+            {/* Implementation Guide */}
+            {hasImplementationGuide && (
               <Card className="border-border">
                 <CardHeader>
                   <CardTitle>Implementation Guide</CardTitle>
@@ -356,20 +376,10 @@ export default function RecommendationDetail() {
                   </div>
                 </CardContent>
               </Card>
-            ) : (
-              <Card className="border-border">
-                <CardContent className="py-12">
-                  <div className="text-center">
-                    <AlertCircle className="w-12 h-12 mx-auto mb-4 text-muted-foreground/60" />
-                    <p className="text-muted-foreground">Implementation guide not available for this recommendation</p>
-                  </div>
-                </CardContent>
-              </Card>
             )}
-          </TabsContent>
 
-          <TabsContent value="evidence" className="space-y-6 mt-6">
-            {recommendation.evidence && recommendation.evidence.length > 0 ? (
+            {/* Evidence Table */}
+            {hasEvidence && (
               <Card className="border-border">
                 <CardHeader>
                   <CardTitle>Supporting Evidence</CardTitle>
@@ -385,7 +395,7 @@ export default function RecommendationDetail() {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {recommendation.evidence.map((item, idx) => (
+                      {recommendation.evidence!.map((item, idx) => (
                         <TableRow key={idx}>
                           <TableCell className="font-medium">{item.metric}</TableCell>
                           <TableCell>{item.current}</TableCell>
@@ -396,162 +406,124 @@ export default function RecommendationDetail() {
                   </Table>
                 </CardContent>
               </Card>
-            ) : (
+            )}
+
+            {/* Risk Assessment */}
+            {hasRiskAssessment && (
               <Card className="border-border">
-                <CardContent className="py-12">
-                  <div className="text-center">
-                    <AlertCircle className="w-12 h-12 mx-auto mb-4 text-muted-foreground/60" />
-                    <p className="text-muted-foreground">Supporting evidence not available for this recommendation</p>
+                <CardHeader>
+                  <CardTitle>Risk Assessment</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  {recommendation.quality_impact && (
+                    <div className="flex items-start space-x-3">
+                      <AlertCircle className="w-5 h-5 text-yellow-600 mt-0.5 flex-shrink-0" />
+                      <div>
+                        <h4 className="font-semibold text-foreground mb-1">Quality Impact</h4>
+                        <p className="text-sm text-muted-foreground">{recommendation.quality_impact}</p>
+                      </div>
+                    </div>
+                  )}
+                  {recommendation.rollback_difficulty && (
+                    <div className="flex items-start space-x-3">
+                      <Check className="w-5 h-5 text-green-600 mt-0.5 flex-shrink-0" />
+                      <div>
+                        <h4 className="font-semibold text-foreground mb-1">Rollback Difficulty</h4>
+                        <p className="text-sm text-muted-foreground">{recommendation.rollback_difficulty}</p>
+                      </div>
+                    </div>
+                  )}
+                  {recommendation.testing_recommendation && (
+                    <div className="flex items-start space-x-3">
+                      <Clock className="w-5 h-5 text-blue-600 mt-0.5 flex-shrink-0" />
+                      <div>
+                        <h4 className="font-semibold text-foreground mb-1">Testing Recommendation</h4>
+                        <p className="text-sm text-muted-foreground">{recommendation.testing_recommendation}</p>
+                      </div>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            )}
+
+            {/* Fallback when no implementation guide or evidence */}
+            {!hasImplementationGuide && !hasEvidence && !hasRiskAssessment && (
+              <Card className="border-dashed border-border">
+                <CardContent className="py-8">
+                  <div className="text-center text-muted-foreground">
+                    <Wrench className="w-8 h-8 mx-auto mb-3 opacity-50" />
+                    <p className="text-sm font-medium">Implementation details will appear here</p>
+                    <p className="text-sm mt-1">As we collect more data, we'll provide code examples and evidence to help you implement this optimization.</p>
                   </div>
                 </CardContent>
               </Card>
             )}
-          </TabsContent>
-        </Tabs>
+          </div>
 
-        {/* Actions */}
-        {recommendation.status === 'active' && (
-          <Card className="border-border">
-            <CardContent className="pt-6">
-              <div className="flex flex-wrap gap-3">
-                <AlertDialog>
-                  <AlertDialogTrigger asChild>
-                    <Button disabled={actionLoading}>
-                      <Check className="w-4 h-4 mr-2" />
-                      Mark as Implemented
-                    </Button>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>Mark as Implemented?</AlertDialogTitle>
-                      <AlertDialogDescription>
-                        We'll track your savings over time and show the impact on your dashboard.
-                      </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>Cancel</AlertDialogCancel>
-                      <AlertDialogAction onClick={handleMarkImplemented} disabled={actionLoading}>
-                        {actionLoading ? (
-                          <>
-                            <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                            Updating...
-                          </>
-                        ) : (
-                          'Confirm'
-                        )}
-                      </AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
-
-                <AlertDialog>
-                  <AlertDialogTrigger asChild>
-                    <Button variant="outline" disabled={actionLoading}>
-                      Dismiss
-                    </Button>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>Dismiss Recommendation?</AlertDialogTitle>
-                      <AlertDialogDescription>
-                        This recommendation will be moved to your dismissed list. You can optionally provide a reason.
-                      </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <div className="py-4">
-                      <Label htmlFor="dismiss-reason">Reason (optional)</Label>
-                      <Textarea
-                        id="dismiss-reason"
-                        placeholder="Why are you dismissing this recommendation?"
-                        value={dismissReason}
-                        onChange={(e) => setDismissReason(e.target.value)}
-                        className="mt-2"
-                      />
-                    </div>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>Cancel</AlertDialogCancel>
-                      <AlertDialogAction onClick={handleDismiss} disabled={actionLoading}>
-                        {actionLoading ? (
-                          <>
-                            <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                            Dismissing...
-                          </>
-                        ) : (
-                          'Dismiss'
-                        )}
-                      </AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
-
-                <AlertDialog>
-                  <AlertDialogTrigger asChild>
-                    <Button variant="outline" disabled={actionLoading}>
-                      <Clock className="w-4 h-4 mr-2" />
-                      Snooze
-                    </Button>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>Snooze Recommendation</AlertDialogTitle>
-                      <AlertDialogDescription>
-                        Temporarily hide this recommendation and get reminded later.
-                      </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <div className="py-4">
-                      <Label htmlFor="snooze-days">Remind me in:</Label>
-                      <Select value={snoozeDays} onValueChange={setSnoozeDays}>
-                        <SelectTrigger className="mt-2">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="7">7 days</SelectItem>
-                          <SelectItem value="14">14 days</SelectItem>
-                          <SelectItem value="30">30 days</SelectItem>
-                          <SelectItem value="60">60 days</SelectItem>
-                          <SelectItem value="90">90 days</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>Cancel</AlertDialogCancel>
-                      <AlertDialogAction onClick={handleSnooze} disabled={actionLoading}>
-                        {actionLoading ? (
-                          <>
-                            <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                            Snoozing...
-                          </>
-                        ) : (
-                          'Snooze'
-                        )}
-                      </AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
-              </div>
-            </CardContent>
-          </Card>
-        )}
-
-        {recommendation.status !== 'active' && (
-          <Card className="border-border">
-            <CardContent className="pt-6">
-              <div className="flex items-center space-x-3 text-muted-foreground">
-                <AlertCircle className="w-5 h-5" />
-                <p>
-                  This recommendation has been {recommendation.status}.
-                  {recommendation.dismissed_reason && (
-                    <span className="block text-sm mt-1">Reason: {recommendation.dismissed_reason}</span>
-                  )}
-                  {recommendation.remind_at && (
-                    <span className="block text-sm mt-1">
-                      Reminder scheduled for: {new Date(recommendation.remind_at).toLocaleDateString()}
-                    </span>
-                  )}
+          {/* Right Column: Sidebar Metrics (1/3) */}
+          <div className="space-y-4">
+            {/* Hero metric: Affected Requests */}
+            <Card className="border-blue-200 dark:border-blue-800 bg-gradient-to-br from-blue-50 dark:from-blue-950/20 to-transparent">
+              <CardContent className="pt-6">
+                <div className="flex items-center gap-3 mb-2">
+                  <Activity className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                  <span className="text-sm font-medium text-muted-foreground">Affected Requests</span>
+                </div>
+                <p className="text-3xl font-bold text-foreground tabular-nums">
+                  {recommendation.affected_requests.toLocaleString()}
                 </p>
-              </div>
-            </CardContent>
-          </Card>
-        )}
+                <p className="text-xs text-muted-foreground mt-1">requests per month</p>
+              </CardContent>
+            </Card>
+
+            {/* Monthly Savings */}
+            <Card className="border-border">
+              <CardContent className="pt-6">
+                <div className="flex items-center gap-3 mb-2">
+                  <TrendingDown className={`w-5 h-5 ${hasSavings ? 'text-green-600 dark:text-green-400' : 'text-muted-foreground'}`} />
+                  <span className="text-sm font-medium text-muted-foreground">Monthly Savings</span>
+                </div>
+                {hasSavings ? (
+                  <>
+                    <p className="text-3xl font-bold text-green-600 dark:text-green-400 tabular-nums">
+                      {formatCurrency(recommendation.monthly_savings)}
+                    </p>
+                    <p className="text-xs text-muted-foreground mt-1">potential cost reduction</p>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-2xl font-bold text-muted-foreground">Estimate pending</p>
+                    <p className="text-xs text-muted-foreground mt-1">needs more traffic data to calculate</p>
+                  </>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Risk Level */}
+            <Card className="border-border">
+              <CardContent className="pt-6">
+                <div className="flex items-center gap-3 mb-2">
+                  <Shield className="w-5 h-5 text-muted-foreground" />
+                  <span className="text-sm font-medium text-muted-foreground">Risk Level</span>
+                </div>
+                <p className="text-2xl font-bold text-foreground capitalize">{recommendation.risk_level}</p>
+                <p className="text-xs text-muted-foreground mt-1">quality impact</p>
+              </CardContent>
+            </Card>
+
+            {/* Implementation Effort */}
+            <Card className="border-border">
+              <CardContent className="pt-6">
+                <div className="flex items-center gap-3 mb-2">
+                  <Wrench className="w-5 h-5 text-muted-foreground" />
+                  <span className="text-sm font-medium text-muted-foreground">Implementation</span>
+                </div>
+                <p className="text-2xl font-bold text-foreground capitalize">{recommendation.effort}</p>
+                <p className="text-xs text-muted-foreground mt-1">effort required</p>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
       </div>
     </AppLayout>
   );

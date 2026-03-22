@@ -60,18 +60,29 @@ export default function Forecasting() {
         setBudgetProjection(budgetRes);
       } catch (err: any) {
         const status = err?.response?.status;
-        const detail = err?.response?.data?.detail || err?.message || '';
+        const detail = err?.response?.data?.detail || '';
 
-        // 400 = not enough data
-        if (status === 400 || detail.toLowerCase().includes('not enough') || detail.toLowerCase().includes('insufficient')) {
+        // Detect insufficient data: 400 status or known error phrases
+        const detailLower = detail.toLowerCase();
+        if (
+          status === 400 ||
+          detailLower.includes('not enough') ||
+          detailLower.includes('insufficient') ||
+          detailLower.includes('need at least') ||
+          detailLower.includes('days of data')
+        ) {
           setIsInsufficientData(true);
-          // Try to extract training days from error or default to 0
-          const daysMatch = detail.match(/(\d+)\s*days?/i);
-          if (daysMatch) {
-            setTrainingDays(parseInt(daysMatch[1]));
+          // Extract "got N" days (actual data collected)
+          const gotMatch = detail.match(/got\s+(\d+)/i);
+          if (gotMatch) {
+            setTrainingDays(parseInt(gotMatch[1]));
+          } else {
+            // Fallback: extract first number as training days
+            const daysMatch = detail.match(/(\d+)/);
+            if (daysMatch) setTrainingDays(parseInt(daysMatch[1]));
           }
         } else {
-          setError(detail || 'Failed to load forecast data');
+          setError(detail || err?.message || 'Failed to load forecast data');
         }
       } finally {
         setLoading(false);
@@ -435,13 +446,25 @@ export function ForecastingContent() {
         setBudgetProjection(budgetRes);
       } catch (err: any) {
         const status = err?.response?.status;
-        const detail = err?.response?.data?.detail || err?.message || '';
-        if (status === 400 || detail.toLowerCase().includes('not enough') || detail.toLowerCase().includes('insufficient')) {
+        const detail = err?.response?.data?.detail || '';
+        const detailLower = detail.toLowerCase();
+        if (
+          status === 400 ||
+          detailLower.includes('not enough') ||
+          detailLower.includes('insufficient') ||
+          detailLower.includes('need at least') ||
+          detailLower.includes('days of data')
+        ) {
           setIsInsufficientData(true);
-          const daysMatch = detail.match(/(\d+)\s*days?/i);
-          if (daysMatch) setTrainingDays(parseInt(daysMatch[1]));
+          const gotMatch = detail.match(/got\s+(\d+)/i);
+          if (gotMatch) {
+            setTrainingDays(parseInt(gotMatch[1]));
+          } else {
+            const daysMatch = detail.match(/(\d+)/);
+            if (daysMatch) setTrainingDays(parseInt(daysMatch[1]));
+          }
         } else {
-          setError(detail || 'Failed to load forecast data');
+          setError(detail || err?.message || 'Failed to load forecast data');
         }
       } finally {
         setLoading(false);

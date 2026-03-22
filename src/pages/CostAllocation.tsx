@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Plus, Download, Trash2, DollarSign, PieChart } from 'lucide-react';
+import { Plus, Download, Trash2, DollarSign, PieChart, Layers, ArrowRight, Tag, Users, Monitor, Cpu } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import {
   Dialog,
@@ -307,6 +307,122 @@ function CostAllocationUI({
   deleteTarget: CostCenter | null;
   handleDelete: () => void;
 }) {
+  const noCostCenters = costCenters.length === 0;
+  const totalRequests = report?.allocations.reduce((sum, a) => sum + a.request_count, 0) ?? 0;
+  const hasCostData = report && report.total_cost_cents > 0;
+  const hasExportableData = hasCostData && costCenters.length > 0;
+
+  // First-use onboarding: no cost centers configured
+  if (noCostCenters) {
+    return (
+      <>
+        {/* Header */}
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight">Cost Allocation</h1>
+            <p className="text-muted-foreground">
+              Allocate LLM costs to cost centers and generate chargeback reports.
+            </p>
+          </div>
+        </div>
+
+        {/* Onboarding Card */}
+        <Card className="border-blue-200 bg-blue-50 dark:border-blue-800 dark:bg-blue-950/20">
+          <CardContent className="pt-6 pb-6">
+            <div className="max-w-lg mx-auto text-center space-y-6">
+              <div className="w-16 h-16 rounded-full bg-blue-100 dark:bg-blue-900/40 flex items-center justify-center mx-auto">
+                <Layers className="w-8 h-8 text-blue-600 dark:text-blue-400" />
+              </div>
+              <div>
+                <h3 className="text-lg font-semibold text-foreground mb-1">Set Up Cost Allocation</h3>
+                <p className="text-sm text-muted-foreground">
+                  Create cost centers to track and allocate your LLM spending across teams, features, or environments.
+                  {totalRequests > 0 && (
+                    <span className="block mt-2 font-medium text-blue-600 dark:text-blue-400">
+                      You have {totalRequests.toLocaleString()} requests waiting to be allocated.
+                    </span>
+                  )}
+                </p>
+              </div>
+
+              <Button onClick={() => setShowCreateDialog(true)} size="lg">
+                <Plus className="mr-2 h-4 w-4" />
+                Create Your First Cost Center
+              </Button>
+
+              <div className="text-left bg-background rounded-lg p-4 border border-border">
+                <p className="text-sm font-medium text-foreground mb-3">How it works:</p>
+                <ul className="space-y-2 text-sm text-muted-foreground">
+                  <li className="flex items-center gap-2">
+                    <Tag className="w-4 h-4 text-blue-500 flex-shrink-0" />
+                    Create cost centers (e.g., Engineering, Marketing, Support)
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <Cpu className="w-4 h-4 text-blue-500 flex-shrink-0" />
+                    Map requests by feature, user, environment, or model
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <PieChart className="w-4 h-4 text-blue-500 flex-shrink-0" />
+                    View cost breakdowns and generate chargeback reports
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <Download className="w-4 h-4 text-blue-500 flex-shrink-0" />
+                    Export CSV or PDF reports for finance teams
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Dialogs still needed */}
+        <Dialog open={showCreateDialog} onOpenChange={setShowCreateDialog}>
+          <DialogContent className="sm:max-w-[525px]">
+            <DialogHeader>
+              <DialogTitle>Create Cost Center</DialogTitle>
+              <DialogDescription>
+                Define a cost center and mapping rules for cost allocation.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 py-4">
+              <div className="space-y-2">
+                <Label htmlFor="name">Name</Label>
+                <Input id="name" value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="e.g., Engineering" />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="description">Description</Label>
+                <Input id="description" value={newDescription} onChange={(e) => setNewDescription(e.target.value)} placeholder="Optional description" />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="ownerEmail">Owner Email</Label>
+                <Input id="ownerEmail" type="email" value={newOwnerEmail} onChange={(e) => setNewOwnerEmail(e.target.value)} placeholder="owner@example.com" />
+              </div>
+              <div className="space-y-2">
+                <Label>Mapping Rules</Label>
+                {newMappings.map((mapping, index) => (
+                  <div key={index} className="flex items-center gap-2">
+                    <Select value={mapping.match_type} onValueChange={(val) => updateMapping(index, 'match_type', val)}>
+                      <SelectTrigger className="w-[140px]"><SelectValue /></SelectTrigger>
+                      <SelectContent>{MATCH_TYPES.map((t) => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}</SelectContent>
+                    </Select>
+                    <Input value={mapping.match_value} onChange={(e) => updateMapping(index, 'match_value', e.target.value)} placeholder="Match value" className="flex-1" />
+                    {newMappings.length > 1 && <Button variant="ghost" size="sm" onClick={() => removeMapping(index)}><Trash2 className="h-4 w-4" /></Button>}
+                  </div>
+                ))}
+                <Button variant="outline" size="sm" onClick={addMapping}><Plus className="mr-1 h-3 w-3" />Add Rule</Button>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setShowCreateDialog(false)}>Cancel</Button>
+              <Button onClick={handleCreate} disabled={creating || !newName.trim()}>{creating ? 'Creating...' : 'Create'}</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </>
+    );
+  }
+
+  // Normal state: cost centers exist
   return (
     <>
       {/* Header */}
@@ -339,11 +455,11 @@ function CostAllocationUI({
             </SelectContent>
           </Select>
         </div>
-        <Button variant="outline" onClick={handleExportCSV}>
+        <Button variant="outline" onClick={handleExportCSV} disabled={!hasExportableData}>
           <Download className="mr-2 h-4 w-4" />
           Export CSV
         </Button>
-        <Button variant="outline" onClick={handleExportPDF}>
+        <Button variant="outline" onClick={handleExportPDF} disabled={!hasExportableData}>
           <Download className="mr-2 h-4 w-4" />
           Export PDF
         </Button>
@@ -358,8 +474,17 @@ function CostAllocationUI({
               <DollarSign className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">{formatCost(report.total_cost_cents)}</div>
-              <p className="text-xs text-muted-foreground">{report.period}</p>
+              {hasCostData ? (
+                <>
+                  <div className="text-2xl font-bold tabular-nums">{formatCost(report.total_cost_cents)}</div>
+                  <p className="text-xs text-muted-foreground">{report.period}</p>
+                </>
+              ) : (
+                <>
+                  <div className="text-2xl font-bold text-muted-foreground">Pending</div>
+                  <p className="text-xs text-muted-foreground">pricing data not yet available</p>
+                </>
+              )}
             </CardContent>
           </Card>
           <Card>
@@ -368,7 +493,7 @@ function CostAllocationUI({
               <PieChart className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">{costCenters.length}</div>
+              <div className="text-2xl font-bold tabular-nums">{costCenters.length}</div>
               <p className="text-xs text-muted-foreground">Configured</p>
             </CardContent>
           </Card>
@@ -380,13 +505,21 @@ function CostAllocationUI({
             <CardContent>
               {(() => {
                 const unassigned = report.allocations.find((a) => a.cost_center_name === 'Unassigned');
-                return (
+                const unassignedRequests = unassigned?.request_count ?? 0;
+                return hasCostData ? (
                   <>
-                    <div className="text-2xl font-bold">
+                    <div className="text-2xl font-bold tabular-nums">
                       {formatCost(unassigned?.total_cost_cents ?? 0)}
                     </div>
                     <p className="text-xs text-muted-foreground">
                       {unassigned?.percentage ?? 0}% of total
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <div className="text-2xl font-bold tabular-nums">{unassignedRequests.toLocaleString()}</div>
+                    <p className="text-xs text-muted-foreground">
+                      request{unassignedRequests !== 1 ? 's' : ''} not yet allocated
                     </p>
                   </>
                 );
@@ -429,9 +562,13 @@ function CostAllocationUI({
                         )}
                       </TableCell>
                       <TableCell>{alloc.owner_email || '\u2014'}</TableCell>
-                      <TableCell className="text-right">{formatCost(alloc.total_cost_cents)}</TableCell>
-                      <TableCell className="text-right">{alloc.request_count}</TableCell>
-                      <TableCell className="text-right">{alloc.percentage}%</TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {hasCostData ? formatCost(alloc.total_cost_cents) : <span className="text-muted-foreground">Pending</span>}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">{alloc.request_count.toLocaleString()}</TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {hasCostData ? `${alloc.percentage}%` : <span className="text-muted-foreground">\u2014</span>}
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
