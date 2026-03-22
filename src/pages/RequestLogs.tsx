@@ -11,9 +11,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Download, Search, Filter, AlertTriangle, ArrowRight, X } from 'lucide-react';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { Download, Search, Filter, AlertTriangle, ArrowRight, X, ChevronDown, CheckCircle2, XCircle, Clock, AlertCircle } from 'lucide-react';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useLogs } from '@/hooks/useLogs';
-import { exportLogsCSV } from '@/services/api';
+import { exportLogsCSV, getUsageByModel } from '@/services/api';
 import { useToast } from '@/hooks/use-toast';
 import { useDebounce } from '@/hooks/use-debounce';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -43,9 +45,23 @@ export default function RequestLogs() {
   const [showSlideOver, setShowSlideOver] = useState(false);
   const [showExportWarning, setShowExportWarning] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
+  const [availableModels, setAvailableModels] = useState<string[]>([]);
   const { toast } = useToast();
   const ph = usePostHog();
   const pageSize = 50;
+
+  // Fetch available models for the filter dropdown
+  useEffect(() => {
+    const { start_date: sd, end_date: ed } = getDateRange();
+    getUsageByModel({ start_date: sd, end_date: ed })
+      .then((usage) => {
+        const models = usage.map((u: { model: string }) => u.model).filter(Boolean);
+        setAvailableModels(models);
+      })
+      .catch(() => {
+        // Fallback: derive models from currently loaded requests
+      });
+  }, [dateRange]);
 
   // Calculate date range
   const getDateRange = () => {
@@ -188,10 +204,27 @@ export default function RequestLogs() {
       ', ' + d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
   };
 
+  const formatLatency = (ms: number | undefined) => {
+    if (ms == null) return null;
+    if (ms < 1000) return `${ms}ms`;
+    return `${(ms / 1000).toFixed(1)}s`;
+  };
+
+  const getStatusIcon = (status: number) => {
+    if (status >= 200 && status < 300) return <CheckCircle2 className="w-3 h-3" />;
+    if (status >= 400 && status < 500) return <AlertCircle className="w-3 h-3" />;
+    if (status >= 500) return <XCircle className="w-3 h-3" />;
+    return null;
+  };
+
+  // Derive unique models from current results as fallback
+  const modelsFromData = [...new Set(requests.map(r => r.model))].filter(Boolean);
+  const modelOptions = availableModels.length > 0 ? availableModels : modelsFromData;
+
   // Detect which optional columns have data in current result set
   const hasRoutingData = requests.some(r => r.model_routed && r.model_routed !== r.model);
   const hasContextData = requests.some(r => r.context_utilization_pct != null);
-  const hasCostData = requests.some(r => r.cost > 0);
+  const hasLatencyData = requests.some(r => r.latency != null);
 
   // Active filter count for badge
   const activeFilterCount = [
@@ -252,8 +285,11 @@ export default function RequestLogs() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Models</SelectItem>
-                <SelectItem value="gpt-4">GPT-4</SelectItem>
-                <SelectItem value="gpt-3.5-turbo">GPT-3.5 Turbo</SelectItem>
+                {modelOptions.map((model) => (
+                  <SelectItem key={model} value={model}>
+                    {model}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
             <Button variant="outline" onClick={() => setShowMoreFilters(true)} className="relative">
@@ -268,12 +304,20 @@ export default function RequestLogs() {
           </div>
 
           {/* Active filter pills */}
-          {(advancedFilters.feature || advancedFilters.userId || modelFilter !== 'all') && (
+          {activeFilterCount > 0 || modelFilter !== 'all' ? (
             <div className="flex flex-wrap gap-2">
               {modelFilter !== 'all' && (
                 <Badge variant="secondary" className="bg-muted text-foreground gap-1 pr-1">
                   Model: {modelFilter}
                   <button onClick={() => setModelFilter('all')} className="ml-1 hover:bg-foreground/10 rounded p-0.5">
+                    <X className="w-3 h-3" />
+                  </button>
+                </Badge>
+              )}
+              {(advancedFilters.costMin || advancedFilters.costMax) && (
+                <Badge variant="secondary" className="bg-muted text-foreground gap-1 pr-1">
+                  Cost: {advancedFilters.costMin ? `$${advancedFilters.costMin}` : '$0'} – {advancedFilters.costMax ? `$${advancedFilters.costMax}` : '...'}
+                  <button onClick={() => setAdvancedFilters({ ...advancedFilters, costMin: '', costMax: '' })} className="ml-1 hover:bg-foreground/10 rounded p-0.5">
                     <X className="w-3 h-3" />
                   </button>
                 </Badge>
@@ -294,8 +338,24 @@ export default function RequestLogs() {
                   </button>
                 </Badge>
               )}
+              {advancedFilters.environment && advancedFilters.environment !== 'all' && (
+                <Badge variant="secondary" className="bg-muted text-foreground gap-1 pr-1">
+                  Env: {advancedFilters.environment}
+                  <button onClick={() => setAdvancedFilters({ ...advancedFilters, environment: '' })} className="ml-1 hover:bg-foreground/10 rounded p-0.5">
+                    <X className="w-3 h-3" />
+                  </button>
+                </Badge>
+              )}
+              {advancedFilters.status && advancedFilters.status !== 'all' && (
+                <Badge variant="secondary" className="bg-muted text-foreground gap-1 pr-1">
+                  Status: {advancedFilters.status === '200' ? 'Success' : advancedFilters.status === '400' ? 'Client Error' : 'Server Error'}
+                  <button onClick={() => setAdvancedFilters({ ...advancedFilters, status: '' })} className="ml-1 hover:bg-foreground/10 rounded p-0.5">
+                    <X className="w-3 h-3" />
+                  </button>
+                </Badge>
+              )}
             </div>
-          )}
+          ) : null}
 
           {/* Results summary */}
           {!loading && !error && requests.length > 0 && (
@@ -361,9 +421,10 @@ export default function RequestLogs() {
                                 {req.model}
                               </span>
                               <Badge
-                                variant={req.status === 200 ? 'default' : 'destructive'}
-                                className={`shrink-0 ${req.status === 200 ? 'bg-success text-white' : 'bg-danger text-white'}`}
+                                variant={req.status >= 200 && req.status < 300 ? 'default' : 'destructive'}
+                                className={`shrink-0 gap-1 ${req.status >= 200 && req.status < 300 ? 'bg-success text-white' : 'bg-danger text-white'}`}
                               >
+                                {getStatusIcon(req.status)}
                                 {req.status}
                               </Badge>
                             </div>
@@ -391,6 +452,14 @@ export default function RequestLogs() {
                               <span className="text-muted-foreground">Output:</span>
                               <span className="ml-1 text-foreground">{req.output_tokens.toLocaleString()}</span>
                             </div>
+                            {req.latency != null && (
+                              <div>
+                                <span className="text-muted-foreground">Latency:</span>
+                                <span className={`ml-1 ${req.latency > 5000 ? 'text-yellow-500' : 'text-foreground'}`}>
+                                  {formatLatency(req.latency)}
+                                </span>
+                              </div>
+                            )}
                             {req.context_utilization_pct != null && (
                               <div>
                                 <span className="text-muted-foreground">Context:</span>
@@ -434,7 +503,8 @@ export default function RequestLogs() {
                         {hasRoutingData && <TableHead>Routing</TableHead>}
                         <TableHead className="text-right">Input</TableHead>
                         <TableHead className="text-right">Output</TableHead>
-                        {hasCostData && <TableHead className="text-right">Cost</TableHead>}
+                        <TableHead className="text-right">Cost</TableHead>
+                        {hasLatencyData && <TableHead className="text-right">Latency</TableHead>}
                         {hasContextData && <TableHead className="text-right">Context %</TableHead>}
                         <TableHead>Feature</TableHead>
                         <TableHead>Status</TableHead>
@@ -451,9 +521,20 @@ export default function RequestLogs() {
                             {formatShortTimestamp(req.timestamp)}
                           </TableCell>
                           <TableCell>
-                            <span className="text-sm text-foreground truncate block max-w-[240px]" title={req.model}>
-                              {req.model}
-                            </span>
+                            <TooltipProvider>
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <span className="text-sm text-foreground truncate block max-w-[240px]">
+                                    {req.model}
+                                  </span>
+                                </TooltipTrigger>
+                                {req.model.length > 30 && (
+                                  <TooltipContent>
+                                    <p>{req.model}</p>
+                                  </TooltipContent>
+                                )}
+                              </Tooltip>
+                            </TooltipProvider>
                           </TableCell>
                           {hasRoutingData && (
                             <TableCell>
@@ -473,9 +554,18 @@ export default function RequestLogs() {
                               : req.input_tokens.toLocaleString()}
                           </TableCell>
                           <TableCell className="text-right text-foreground tabular-nums">{req.output_tokens.toLocaleString()}</TableCell>
-                          {hasCostData && (
-                            <TableCell className="text-right font-mono text-foreground tabular-nums">
-                              {req.cost > 0 ? formatCurrency(req.cost) : <span className="text-muted-foreground">—</span>}
+                          <TableCell className="text-right font-mono text-foreground tabular-nums">
+                            {req.cost > 0 ? formatCurrency(req.cost) : <span className="text-muted-foreground">—</span>}
+                          </TableCell>
+                          {hasLatencyData && (
+                            <TableCell className="text-right text-foreground tabular-nums">
+                              {req.latency != null ? (
+                                <span className={req.latency > 5000 ? 'text-yellow-500' : ''}>
+                                  {formatLatency(req.latency)}
+                                </span>
+                              ) : (
+                                <span className="text-muted-foreground text-sm">—</span>
+                              )}
                             </TableCell>
                           )}
                           {hasContextData && (
@@ -504,9 +594,10 @@ export default function RequestLogs() {
                           </TableCell>
                           <TableCell>
                             <Badge
-                              variant={req.status === 200 ? 'default' : 'destructive'}
-                              className={req.status === 200 ? 'bg-success text-white' : 'bg-danger text-white'}
+                              variant={req.status >= 200 && req.status < 300 ? 'default' : 'destructive'}
+                              className={`gap-1 ${req.status >= 200 && req.status < 300 ? 'bg-success text-white' : 'bg-danger text-white'}`}
                             >
+                              {getStatusIcon(req.status)}
                               {req.status}
                             </Badge>
                           </TableCell>
@@ -631,6 +722,12 @@ export default function RequestLogs() {
                 />
               </div>
             </div>
+            {advancedFilters.costMin && advancedFilters.costMax && Number(advancedFilters.costMin) > Number(advancedFilters.costMax) && (
+              <p className="text-xs text-destructive flex items-center gap-1">
+                <AlertCircle className="w-3 h-3" />
+                Min cost must be less than max cost
+              </p>
+            )}
             <div className="space-y-2">
               <Label htmlFor="feature">Feature Tag</Label>
               <Input
