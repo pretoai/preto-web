@@ -239,42 +239,6 @@ function Sidebar() {
         </div>
       </nav>
 
-      {/* Usage Widget */}
-      <div className="px-4 pb-4">
-        <div className="bg-gradient-to-br from-brand-primary to-brand-primary-hover rounded-lg p-4 text-white">
-          <div className="flex items-center justify-between mb-2">
-            <p className="text-xs font-medium opacity-90">API Requests</p>
-            <Badge variant="secondary" className="bg-white/20 text-white hover:bg-white/20 text-xs">
-              {usage.plan}
-            </Badge>
-          </div>
-          <div className="space-y-2">
-            <div className="flex items-baseline space-x-1">
-              <span className="text-2xl font-bold">{usage.used.toLocaleString()}</span>
-              <span className="text-sm opacity-75">/ {usage.limit.toLocaleString()}</span>
-            </div>
-            <div className="w-full bg-white/20 rounded-full h-2 overflow-hidden">
-              <div
-                className="bg-white h-full rounded-full transition-all duration-500"
-                style={{ width: `${usage.percentage}%` }}
-              />
-            </div>
-            <div className="flex items-center justify-between text-xs">
-              <span className="opacity-75">{usage.remaining.toLocaleString()} remaining</span>
-              <span className="opacity-75">{usage.percentage}% used</span>
-            </div>
-          </div>
-          <Button
-            variant="secondary"
-            size="sm"
-            className="w-full mt-3 bg-white/10 hover:bg-white/20 text-white border-white/20"
-            onClick={() => navigate('/settings/billing')}
-          >
-            Upgrade Plan
-          </Button>
-        </div>
-      </div>
-
       {/* Workspace Switcher */}
       <div className="px-4 pb-4">
         <WorkspaceSwitcher />
@@ -318,6 +282,38 @@ function Sidebar() {
                   </Badge>
                 </div>
                 <Check className="w-4 h-4 text-brand-primary flex-shrink-0" />
+              </div>
+            </div>
+
+            <Separator />
+
+            {/* Usage */}
+            <div className="p-3">
+              <div className="flex items-center justify-between mb-1.5">
+                <p className="text-xs font-medium text-gray-500">API REQUESTS</p>
+                <span className="text-xs text-gray-400">{usage.plan}</span>
+              </div>
+              <div className="flex items-baseline space-x-1 mb-1.5">
+                <span className="text-sm font-semibold text-gray-900">{usage.used.toLocaleString()}</span>
+                <span className="text-xs text-gray-400">/ {usage.limit.toLocaleString()}</span>
+              </div>
+              <div className="w-full bg-gray-100 rounded-full h-1.5 overflow-hidden mb-1.5">
+                <div
+                  className="bg-brand-primary h-full rounded-full transition-all duration-500"
+                  style={{ width: `${usage.percentage}%` }}
+                />
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-xs text-gray-400">{usage.percentage}% used</span>
+                <button
+                  onClick={() => {
+                    navigate('/settings/billing');
+                    setUserPopoverOpen(false);
+                  }}
+                  className="text-xs font-medium text-brand-primary hover:underline"
+                >
+                  Upgrade
+                </button>
               </div>
             </div>
 
