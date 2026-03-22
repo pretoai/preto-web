@@ -144,11 +144,14 @@ function Sidebar() {
   return (
     <div className="flex flex-col h-full bg-sidebar-background border-r border-sidebar-border">
       {/* Logo */}
-      <div className="p-6 border-b border-sidebar-border">
+      <div className="p-6 border-b border-sidebar-border flex items-center justify-between">
         <Link to="/dashboard" className="flex items-center space-x-2">
           <img src="/images/logo/logo-icon.svg" alt="" className="w-8 h-8" />
           <span className="text-xl font-bold text-sidebar-foreground">Preto.ai</span>
         </Link>
+        <div className="hidden lg:block">
+          <NotificationBell />
+        </div>
       </div>
 
       {/* Navigation */}
@@ -394,11 +397,6 @@ export default function AppLayout({ children }: AppLayoutProps) {
           <div className="flex-1 flex justify-center">
             <span className="text-lg font-bold text-foreground">Preto.ai</span>
           </div>
-          <NotificationBell />
-        </header>
-
-        {/* Desktop Header with Notification Bell */}
-        <header className="h-16 border-b border-border bg-background flex items-center justify-end px-6 shrink-0 hidden lg:flex">
           <NotificationBell />
         </header>
 
