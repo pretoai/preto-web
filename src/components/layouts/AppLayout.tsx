@@ -265,24 +265,43 @@ function Sidebar({ collapsed, onToggleCollapse }: { collapsed: boolean; onToggle
             )}
           </div>
         )}
-        {collapsed && onToggleCollapse && (
+      </div>
+
+      {/* Collapsed: Notification + Expand toggle */}
+      {collapsed && (
+        <div className="flex flex-col items-center gap-1 px-2 py-3 border-b border-sidebar-border">
           <TooltipProvider delayDuration={0}>
             <Tooltip>
               <TooltipTrigger asChild>
-                <button
-                  onClick={onToggleCollapse}
-                  className="absolute right-1 top-5 flex items-center justify-center w-6 h-6 rounded-md text-sidebar-foreground/40 hover:text-sidebar-foreground hover:bg-sidebar-accent transition-colors"
-                >
-                  <PanelLeft className="w-4 h-4" />
-                </button>
+                <div>
+                  <NotificationBell />
+                </div>
               </TooltipTrigger>
-              <TooltipContent side="right" sideOffset={4}>
-                Expand sidebar
+              <TooltipContent side="right" sideOffset={8}>
+                Notifications
               </TooltipContent>
             </Tooltip>
           </TooltipProvider>
-        )}
-      </div>
+          {onToggleCollapse && (
+            <TooltipProvider delayDuration={0}>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    onClick={onToggleCollapse}
+                    aria-label="Expand sidebar"
+                    className="flex items-center justify-center w-10 h-10 rounded-md text-sidebar-foreground/60 hover:text-sidebar-foreground hover:bg-sidebar-accent transition-colors"
+                  >
+                    <PanelLeft className="w-5 h-5" />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent side="right" sideOffset={8}>
+                  Expand sidebar
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          )}
+        </div>
+      )}
 
       {/* Navigation */}
       <nav className="flex-1 p-4 space-y-4 overflow-y-auto">
@@ -359,6 +378,27 @@ function Sidebar({ collapsed, onToggleCollapse }: { collapsed: boolean; onToggle
       {!collapsed && (
         <div className="px-4 pb-3">
           <WorkspaceSwitcher />
+        </div>
+      )}
+
+      {/* Collapsed: Workspace initial */}
+      {collapsed && (
+        <div className="px-2 pb-3 flex justify-center">
+          <TooltipProvider delayDuration={0}>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Link
+                  to="/settings/general"
+                  className="flex items-center justify-center w-10 h-10 rounded-lg bg-sidebar-accent text-sidebar-foreground/70 hover:bg-sidebar-accent/80 transition-colors"
+                >
+                  <Building2 className="w-4 h-4" />
+                </Link>
+              </TooltipTrigger>
+              <TooltipContent side="right" sideOffset={8}>
+                {workspace?.name || 'Workspace'}
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
         </div>
       )}
 
