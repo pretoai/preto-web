@@ -192,6 +192,10 @@ export default function UsageExplorer() {
       );
     }
 
+    const totalReqs = items.reduce((s, i) => s + i.requests, 0);
+    const totalTokens = items.reduce((s, i) => s + i.tokens, 0);
+    const totalCost = items.reduce((s, i) => s + i.cost, 0);
+
     return (
       <Table>
         <TableHeader>
@@ -217,6 +221,15 @@ export default function UsageExplorer() {
               </TableCell>
             </TableRow>
           ))}
+          <TableRow className="border-t-2 border-border bg-muted/50 font-semibold">
+            <TableCell>Total</TableCell>
+            <TableCell className="text-right">{formatNumber(totalReqs)}</TableCell>
+            <TableCell className="text-right">{formatNumber(totalTokens)}</TableCell>
+            <TableCell className="text-right">{formatCurrency(totalCost)}</TableCell>
+            <TableCell className="text-right">
+              <Badge variant="secondary" className="bg-muted text-foreground">100%</Badge>
+            </TableCell>
+          </TableRow>
         </TableBody>
       </Table>
     );
@@ -367,34 +380,28 @@ export default function UsageExplorer() {
           </div>
         </div>
 
-        {/* Summary KPIs */}
+        {/* Context-aware insight */}
         {!loading && !error && data && Array.isArray(data) && data.length > 0 && (activeTab === 'model' || activeTab === 'feature' || activeTab === 'user') && (() => {
           const items = data as UsageBreakdown[];
           const totalCost = items.reduce((s, i) => s + i.cost, 0);
           const totalReqs = items.reduce((s, i) => s + i.requests, 0);
           const totalTokens = items.reduce((s, i) => s + i.tokens, 0);
-          const avgTokensPerReq = totalReqs > 0 ? Math.round(totalTokens / totalReqs) : 0;
+          const top = items.length > 0 ? items.reduce((a, b) => b.cost > a.cost ? b : a, items[0]) : null;
+          const topTokens = items.length > 0 ? items.reduce((a, b) => b.tokens > a.tokens ? b : a, items[0]) : null;
+
+          const dimensionLabel = activeTab === 'model' ? 'models' : activeTab === 'feature' ? 'features' : 'users';
+          const topInsight = top && totalCost > 0
+            ? ` — ${top.name} drives ${top.percentage?.toFixed(0) || Math.round((top.cost / totalCost) * 100)}% of cost`
+            : topTokens && totalTokens > 0
+            ? ` — ${topTokens.name} uses ${Math.round((topTokens.tokens / totalTokens) * 100)}% of tokens`
+            : '';
+
           return (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <Card className="border-border">
-                <CardContent className="pt-6">
-                  <p className="text-xs text-muted-foreground">Total Cost</p>
-                  <p className="text-2xl font-bold text-foreground">{formatCurrency(totalCost)}</p>
-                </CardContent>
-              </Card>
-              <Card className="border-border">
-                <CardContent className="pt-6">
-                  <p className="text-xs text-muted-foreground">Total Requests</p>
-                  <p className="text-2xl font-bold text-foreground">{formatNumber(totalReqs)}</p>
-                </CardContent>
-              </Card>
-              <Card className="border-border">
-                <CardContent className="pt-6">
-                  <p className="text-xs text-muted-foreground">Avg Tokens/Request</p>
-                  <p className="text-2xl font-bold text-foreground">{formatNumber(avgTokensPerReq)}</p>
-                </CardContent>
-              </Card>
-            </div>
+            <p className="text-sm text-muted-foreground">
+              <span className="text-foreground font-medium">{items.length} {dimensionLabel}</span>
+              {' · '}{formatNumber(totalReqs)} requests · {formatCurrency(totalCost)} spent
+              {topInsight}
+            </p>
           );
         })()}
 
