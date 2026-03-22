@@ -432,6 +432,7 @@ function mapRec(rec: any): Recommendation {
     effort: rec.implementation_difficulty || 'medium',
     risk_level: 'low',
     status: rec.status,
+    remind_at: rec.remind_at || undefined,
     created_at: rec.created_at,
     implementation_guide: rec.implementation_guide,
     evidence: evidenceToRows(evidence),
@@ -463,9 +464,8 @@ export async function updateRecommendationStatus(
         reason: data?.dismissed_reason || data?.reason || null,
       });
     case 'snoozed':
-      // Snooze not yet implemented on backend — dismiss with snooze reason
-      return http.post<Recommendation>(`/recommendations/${id}/dismiss`, {
-        reason: `Snoozed until ${data?.remind_at || 'later'}`,
+      return http.post<Recommendation>(`/recommendations/${id}/snooze`, {
+        remind_at: data?.remind_at || new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
       });
     default:
       return http.post<Recommendation>(`/recommendations/${id}/implement`);
