@@ -496,7 +496,7 @@ export default function Dashboard() {
           </Card>
 
           {/* Cost by Feature */}
-          <Card className="border-border">
+          <Card className="border-border overflow-hidden">
             <CardHeader>
               <CardTitle>{hasPricingData ? 'Cost by Feature' : 'Requests by Feature'}</CardTitle>
               <CardDescription>{hasPricingData ? 'Spend breakdown by feature tag' : 'Request distribution by feature tag'}</CardDescription>
@@ -517,14 +517,15 @@ export default function Dashboard() {
                       className="h-[300px]"
                     >
                       <ResponsiveContainer width="100%" height="100%">
-                        <BarChart data={featureBreakdown} layout="vertical">
+                        <BarChart data={featureBreakdown} layout="vertical" margin={{ top: 0, right: 20, bottom: 0, left: 0 }}>
                           <XAxis type="number" tickFormatter={allFeatureCostsZero ? (value) => `${value.toLocaleString()}` : (value) => `$${value.toFixed(2)}`} stroke="hsl(var(--gray-400))" fontSize={12} />
-                          <YAxis type="category" dataKey="name" stroke="hsl(var(--gray-400))" fontSize={12} width={100} />
+                          <YAxis type="category" dataKey="name" stroke="hsl(var(--gray-400))" fontSize={12} width={120} tickFormatter={(value) => value.length > 14 ? value.slice(0, 14) + '...' : value} />
                           <ChartTooltip content={<ChartTooltipContent />} />
                           <Bar
                             dataKey={barDataKey}
                             fill="hsl(var(--chart-2))"
                             radius={[0, 4, 4, 0]}
+                            maxBarSize={40}
                             onClick={(data) => handleFeatureClick(data.name)}
                             className="cursor-pointer"
                           />

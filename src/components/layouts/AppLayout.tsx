@@ -236,7 +236,7 @@ function Sidebar({ collapsed, onToggleCollapse }: { collapsed: boolean; onToggle
   };
 
   return (
-    <div className={`flex flex-col h-full bg-sidebar-background border-r border-sidebar-border transition-all duration-200 ${collapsed ? 'w-16' : 'w-64'}`}>
+    <div className={`flex flex-col h-full bg-sidebar-background border-r border-sidebar-border transition-all duration-200 relative ${collapsed ? 'w-16' : 'w-64'}`}>
       {/* Logo */}
       <div className={`p-4 border-b border-sidebar-border flex items-center ${collapsed ? 'justify-center' : 'justify-between px-6'}`}>
         <Link to="/dashboard" className="flex items-center space-x-2">
@@ -244,9 +244,43 @@ function Sidebar({ collapsed, onToggleCollapse }: { collapsed: boolean; onToggle
           {!collapsed && <span className="text-xl font-bold text-sidebar-foreground">Preto.ai</span>}
         </Link>
         {!collapsed && (
-          <div className="hidden lg:block">
+          <div className="hidden lg:flex items-center gap-1">
             <NotificationBell />
+            {onToggleCollapse && (
+              <TooltipProvider delayDuration={0}>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <button
+                      onClick={onToggleCollapse}
+                      className="flex items-center justify-center w-8 h-8 rounded-md text-sidebar-foreground/40 hover:text-sidebar-foreground hover:bg-sidebar-accent transition-colors"
+                    >
+                      <PanelLeftClose className="w-4 h-4" />
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom" sideOffset={4}>
+                    Collapse sidebar
+                  </TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
+            )}
           </div>
+        )}
+        {collapsed && onToggleCollapse && (
+          <TooltipProvider delayDuration={0}>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  onClick={onToggleCollapse}
+                  className="absolute right-1 top-5 flex items-center justify-center w-6 h-6 rounded-md text-sidebar-foreground/40 hover:text-sidebar-foreground hover:bg-sidebar-accent transition-colors"
+                >
+                  <PanelLeft className="w-4 h-4" />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent side="right" sideOffset={4}>
+                Expand sidebar
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
         )}
       </div>
 
@@ -292,17 +326,17 @@ function Sidebar({ collapsed, onToggleCollapse }: { collapsed: boolean; onToggle
       {/* Usage Widget (only when expanded) */}
       {!collapsed && billingInfo.plan === 'Free Plan' && (
         <div className="px-4 pb-3">
-          <div className="bg-sidebar-accent/50 border border-sidebar-border rounded-lg p-3">
+          <div className="bg-sidebar-accent/50 border border-sidebar-border rounded-lg p-3 overflow-hidden">
             <div className="flex items-center justify-between mb-2">
               <span className="text-xs font-medium text-sidebar-foreground/70">API Requests</span>
-              <span className="text-xs text-sidebar-foreground/50">{usage.percentage}%</span>
+              <span className="text-xs text-sidebar-foreground/50 tabular-nums">{usage.percentage}%</span>
             </div>
-            <div className="w-full bg-sidebar-border rounded-full h-1.5 overflow-hidden mb-2">
+            <div className="w-full bg-sidebar-border rounded-full h-1.5 mb-2" style={{ overflow: 'hidden' }}>
               <div
                 className={`h-full rounded-full transition-all duration-500 ${
                   usage.percentage > 80 ? 'bg-red-500' : usage.percentage > 50 ? 'bg-yellow-500' : 'bg-brand-primary'
                 }`}
-                style={{ width: `${Math.min(usage.percentage, 100)}%` }}
+                style={{ width: `${Math.min(usage.percentage, 100)}%`, maxWidth: '100%' }}
               />
             </div>
             <div className="flex items-center justify-between">
@@ -311,7 +345,7 @@ function Sidebar({ collapsed, onToggleCollapse }: { collapsed: boolean; onToggle
               </span>
               <Link
                 to="/settings/billing"
-                className="text-xs font-medium text-brand-primary hover:underline flex items-center gap-1"
+                className="text-xs font-medium text-brand-primary hover:underline flex items-center gap-1 shrink-0"
               >
                 <Zap className="w-3 h-3" />
                 Upgrade
@@ -330,25 +364,6 @@ function Sidebar({ collapsed, onToggleCollapse }: { collapsed: boolean; onToggle
 
       {/* User Section at Bottom */}
       <div className={`p-3 border-t border-sidebar-border ${collapsed ? 'flex flex-col items-center gap-2' : ''}`}>
-        {/* Collapse Toggle (desktop only) */}
-        {onToggleCollapse && (
-          <TooltipProvider delayDuration={0}>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  onClick={onToggleCollapse}
-                  className={`${collapsed ? 'w-full flex justify-center' : 'hidden lg:flex items-center justify-center w-8 h-8 mb-2'} rounded-md text-sidebar-foreground/40 hover:text-sidebar-foreground hover:bg-sidebar-accent transition-colors`}
-                >
-                  {collapsed ? <PanelLeft className="w-5 h-5" /> : <PanelLeftClose className="w-4 h-4" />}
-                </button>
-              </TooltipTrigger>
-              <TooltipContent side={collapsed ? 'right' : 'top'} sideOffset={8}>
-                {collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
-        )}
-
         <Popover open={userPopoverOpen} onOpenChange={setUserPopoverOpen}>
           <PopoverTrigger asChild>
             <button className={`w-full flex items-center ${collapsed ? 'justify-center' : 'space-x-3'} px-2 py-2 rounded-md hover:bg-sidebar-accent transition-colors`}>
@@ -469,6 +484,11 @@ function Sidebar({ collapsed, onToggleCollapse }: { collapsed: boolean; onToggle
             </div>
           </PopoverContent>
         </Popover>
+
+        {/* Version — subtle, always visible */}
+        {!collapsed && (
+          <p className="text-[10px] text-sidebar-foreground/30 text-center mt-2">v1.0.0</p>
+        )}
       </div>
     </div>
   );
