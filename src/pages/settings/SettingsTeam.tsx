@@ -9,7 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Plus, Trash2, Copy, Link2, AlertTriangle, ShieldAlert } from 'lucide-react';
+import { Plus, Trash2, Copy, Link2, AlertTriangle, ShieldAlert, ChevronDown, ChevronUp } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import {
@@ -63,6 +63,9 @@ export default function SettingsTeam() {
   // Remove member state
   const [memberToRemove, setMemberToRemove] = useState<Profile | null>(null);
   const [removing, setRemoving] = useState(false);
+
+  // Role permissions collapse state
+  const [showRolePermissions, setShowRolePermissions] = useState(false);
 
   // Transfer ownership state
   const [showTransferDialog, setShowTransferDialog] = useState(false);
@@ -236,6 +239,13 @@ export default function SettingsTeam() {
     });
   };
 
+  const formatDate = (dateStr: string | null | undefined) => {
+    if (!dateStr) return '—';
+    const date = new Date(dateStr);
+    if (isNaN(date.getTime())) return '—';
+    return date.toLocaleDateString();
+  };
+
   const getExpiryDisplay = (expiresAt: string) => {
     const date = new Date(expiresAt);
     const now = new Date();
@@ -314,11 +324,11 @@ export default function SettingsTeam() {
                 </div>
               </div>
             ) : (
-              <div className="text-center py-8">
-                <p className="text-muted-foreground mb-4">No active invite link</p>
+              <div className="flex items-center justify-between py-2">
+                <p className="text-sm text-muted-foreground">No active invite link</p>
                 <Dialog open={showGenerateLinkDialog} onOpenChange={setShowGenerateLinkDialog}>
                   <DialogTrigger asChild>
-                    <Button>
+                    <Button size="sm">
                       <Plus className="w-4 h-4 mr-2" />
                       Generate Invite Link
                     </Button>
@@ -455,7 +465,7 @@ export default function SettingsTeam() {
                         )}
                       </TableCell>
                       <TableCell className="text-sm text-muted-foreground">
-                        {new Date(member.created_at).toLocaleDateString()}
+                        {formatDate(member.created_at)}
                       </TableCell>
                       <TableCell className="text-right">
                         {isAdminOrOwner && !isMemberOwner && !isCurrentUser && (
@@ -585,20 +595,30 @@ export default function SettingsTeam() {
         </DialogContent>
       </Dialog>
 
-      {/* Role Descriptions */}
-      <Card className="border-border">
-        <CardHeader>
-          <CardTitle>Role Permissions</CardTitle>
-          <CardDescription>What each role can do</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-4">
-            <div className="flex items-start space-x-3">
+      {/* Role Descriptions — collapsible */}
+      <div className="border border-border rounded-lg">
+        <button
+          onClick={() => setShowRolePermissions(!showRolePermissions)}
+          className="flex items-center justify-between w-full px-6 py-4 text-left hover:bg-muted/50 transition-colors"
+        >
+          <div>
+            <p className="text-sm font-medium">Role Permissions</p>
+            <p className="text-xs text-muted-foreground">What each role can do</p>
+          </div>
+          {showRolePermissions ? (
+            <ChevronUp className="w-4 h-4 text-muted-foreground" />
+          ) : (
+            <ChevronDown className="w-4 h-4 text-muted-foreground" />
+          )}
+        </button>
+        {showRolePermissions && (
+          <div className="px-6 pb-4 pt-0 space-y-3 border-t border-border">
+            <div className="flex items-start space-x-3 pt-3">
               <Badge variant="outline" className="mt-0.5">Viewer</Badge>
               <div>
                 <p className="text-sm font-medium">Read-only access</p>
-                <p className="text-sm text-muted-foreground">
-                  Can view dashboards, usage data, and recommendations
+                <p className="text-xs text-muted-foreground">
+                  View dashboards, usage data, and recommendations
                 </p>
               </div>
             </div>
@@ -606,8 +626,8 @@ export default function SettingsTeam() {
               <Badge variant="outline" className="mt-0.5">Admin</Badge>
               <div>
                 <p className="text-sm font-medium">Full access except billing</p>
-                <p className="text-sm text-muted-foreground">
-                  Can manage alerts, team members, API keys, and all workspace settings
+                <p className="text-xs text-muted-foreground">
+                  Manage alerts, team members, API keys, and workspace settings
                 </p>
               </div>
             </div>
@@ -615,14 +635,14 @@ export default function SettingsTeam() {
               <Badge variant="outline" className="mt-0.5">Owner</Badge>
               <div>
                 <p className="text-sm font-medium">Complete access</p>
-                <p className="text-sm text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   Full control including billing, subscription, and workspace deletion
                 </p>
               </div>
             </div>
           </div>
-        </CardContent>
-      </Card>
+        )}
+      </div>
     </div>
   );
 }

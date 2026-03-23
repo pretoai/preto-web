@@ -478,7 +478,7 @@ export default function SettingsBilling() {
                 )}
               </div>
               <p className="text-muted-foreground mb-4">
-                {currentPlanInfo.requests} requests • {currentPlanInfo.seats} seats • {currentPlanInfo.retention} retention
+                {currentPlanInfo.requests} requests • {currentPlanInfo.seats} {currentPlanInfo.seats === 1 ? 'seat' : 'seats'} • {currentPlanInfo.retention} retention
               </p>
 
               {/* Usage Bar */}
@@ -508,18 +508,7 @@ export default function SettingsBilling() {
               </div>
             </div>
 
-            {billingInfo.current_plan !== 'scale' && (
-              <Button
-                onClick={() => {
-                  if (billingInfo.current_plan === 'free') handleUpgrade('pro');
-                  else if (billingInfo.current_plan === 'pro') handleUpgrade('business');
-                  else handleUpgrade('scale');
-                }}
-                disabled={!isOwner || isProcessing}
-              >
-                Upgrade Plan
-              </Button>
-            )}
+            {/* Upgrade buttons are on the individual plan cards below */}
           </div>
         </CardContent>
       </Card>
@@ -531,7 +520,7 @@ export default function SettingsBilling() {
           const isCurrent = billingInfo.current_plan === plan;
 
           return (
-            <Card key={plan} className={isCurrent ? 'ring-2 ring-primary' : ''}>
+            <Card key={plan} className={`flex flex-col ${isCurrent ? 'ring-2 ring-primary' : ''}`}>
               <CardHeader>
                 <div className="flex items-center justify-between mb-2">
                   <CardTitle>{planInfo.name}</CardTitle>
@@ -542,8 +531,8 @@ export default function SettingsBilling() {
                   <span className="text-muted-foreground">/month</span>
                 </div>
               </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="space-y-2">
+              <CardContent className="flex flex-col flex-1 space-y-4">
+                <div className="space-y-2 flex-1">
                   {planInfo.features.map((feature, index) => (
                     <div key={index} className="flex items-start space-x-2">
                       <Check className="w-4 h-4 text-green-600 mt-0.5 flex-shrink-0" />
@@ -589,29 +578,29 @@ export default function SettingsBilling() {
         const scaleInfo = planFeatures['scale'];
         const isCurrent = billingInfo.current_plan === 'scale';
         return (
-          <Card className={`border-violet-500/40 bg-gradient-to-br from-violet-950/20 to-gray-900 ${isCurrent ? 'ring-2 ring-violet-500' : ''}`}>
+          <Card className={`border-violet-500/40 bg-gradient-to-br from-violet-950 to-gray-900 text-white ${isCurrent ? 'ring-2 ring-violet-500' : ''}`}>
             <CardHeader>
               <div className="flex items-center justify-between mb-2">
                 <div className="flex items-center gap-2">
-                  <CardTitle>{scaleInfo.name}</CardTitle>
+                  <CardTitle className="text-white">{scaleInfo.name}</CardTitle>
                   <Badge className="bg-violet-600 text-white border-0 text-xs">Enterprise</Badge>
                 </div>
-                {isCurrent && <Badge>Current</Badge>}
+                {isCurrent && <Badge className="bg-white text-violet-900">Current</Badge>}
               </div>
               <div className="mb-1">
-                <span className="text-4xl font-bold">{formatPrice(scaleInfo.price, billingCurrency)}</span>
-                <span className="text-muted-foreground">/month</span>
+                <span className="text-4xl font-bold text-white">{formatPrice(scaleInfo.price, billingCurrency)}</span>
+                <span className="text-violet-200">/month</span>
               </div>
-              <p className="text-sm text-muted-foreground">
-                {scaleInfo.requests} requests &bull; {scaleInfo.seats} seats &bull; {scaleInfo.retention} retention
+              <p className="text-sm text-violet-200">
+                {scaleInfo.requests} requests &bull; {scaleInfo.seats} {scaleInfo.seats === 1 ? 'seat' : 'seats'} &bull; {scaleInfo.retention} retention
               </p>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2">
                 {scaleInfo.features.map((feature, index) => (
                   <div key={index} className="flex items-start space-x-2">
-                    <Check className="w-4 h-4 text-violet-400 mt-0.5 flex-shrink-0" />
-                    <span className="text-sm">{feature}</span>
+                    <Check className="w-4 h-4 text-green-400 mt-0.5 flex-shrink-0" />
+                    <span className="text-sm text-violet-100">{feature}</span>
                   </div>
                 ))}
               </div>
@@ -619,13 +608,13 @@ export default function SettingsBilling() {
               {!isCurrent && (
                 <div className="pt-2">
                   <Button
-                    className="w-full sm:w-auto bg-violet-600 hover:bg-violet-700 text-white border-0"
+                    className="w-full sm:w-auto bg-white text-violet-900 hover:bg-violet-100 border-0"
                     onClick={() => handleUpgrade('scale')}
                     disabled={!isOwner || isProcessing}
                   >
                     {checkoutEnabled ? 'Upgrade to Scale' : 'Get Scale Pricing'}
                   </Button>
-                  <p className="text-xs text-muted-foreground mt-2">
+                  <p className="text-xs text-violet-300 mt-2">
                     Reach out to discuss volume pricing, custom contracts, and onboarding.
                   </p>
                 </div>
