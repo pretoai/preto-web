@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { AlertCircle, Download, Loader2, AlertTriangle, Clock } from 'lucide-react';
+import { AlertCircle, Download, Loader2, AlertTriangle, Clock, ShieldCheck } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import LoadingSpinner from '@/components/common/LoadingSpinner';
@@ -258,13 +258,15 @@ export default function SettingsPrivacy() {
             </div>
           )}
 
-          {/* Privacy Guarantee */}
-          <Alert>
-            <AlertCircle className="h-4 w-4" />
-            <AlertDescription>
-              <strong>Privacy Guarantee:</strong> Your prompts and completions are never shared with third parties or used to train AI models. All data is encrypted at rest (AES-256) and in transit (TLS 1.3).
-            </AlertDescription>
-          </Alert>
+          {/* Privacy Guarantee — separated from toggles */}
+          <div className="pt-2 border-t border-border">
+            <Alert>
+              <ShieldCheck className="h-4 w-4" />
+              <AlertDescription>
+                <strong>Privacy Guarantee:</strong> Your prompts and completions are never shared with third parties or used to train AI models. All data is encrypted at rest (AES-256) and in transit (TLS 1.3).
+              </AlertDescription>
+            </Alert>
+          </div>
 
         </CardContent>
       </Card>
@@ -300,20 +302,18 @@ export default function SettingsPrivacy() {
         <CardContent>
           <div className="space-y-4">
             <div className="p-4 rounded-lg border border-border">
-              <p className="font-medium text-foreground">Current Plan Retention</p>
-              <p className="text-sm text-muted-foreground">
-                Free Plan: 30 days • Pro: 90 days • Business: 365 days
-              </p>
+              <p className="font-medium text-foreground">Retention by Plan</p>
+              <div className="flex gap-4 mt-2 text-sm">
+                <span className="text-muted-foreground">Free: <strong className="text-foreground">30 days</strong></span>
+                <span className="text-muted-foreground">Pro: <strong className="text-foreground">90 days</strong></span>
+                <span className="text-muted-foreground">Business: <strong className="text-foreground">365 days</strong></span>
+              </div>
             </div>
 
             <Alert>
               <AlertCircle className="h-4 w-4" />
               <AlertDescription>
-                Data older than your plan's retention period is automatically deleted.{' '}
-                <a href="/settings/billing" className="underline hover:text-foreground">
-                  Upgrade your plan
-                </a>{' '}
-                for longer retention.
+                Data older than your plan's retention period is automatically deleted. <a href="/settings/billing" className="underline hover:text-foreground">Upgrade your plan</a> for longer retention.
               </AlertDescription>
             </Alert>
           </div>
@@ -337,8 +337,7 @@ export default function SettingsPrivacy() {
             <Alert>
               <AlertCircle className="h-4 w-4" />
               <AlertDescription>
-                Export format: JSON archive • Includes all data from the past {profile?.role === 'owner' ? '365' : '30'} days •
-                Rate limited to one export per 60 minutes
+                Export format: JSON archive • Includes all data from the past {profile?.role === 'owner' ? '365' : '30'} days • 1 export per hour
               </AlertDescription>
             </Alert>
 
@@ -351,23 +350,30 @@ export default function SettingsPrivacy() {
               </Alert>
             )}
 
-            <Button
-              variant="outline"
-              onClick={handleExportData}
-              disabled={exporting || cooldownRemaining > 0}
-            >
-              {exporting ? (
-                <>
-                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                  Requesting export...
-                </>
-              ) : (
-                <>
-                  <Download className="w-4 h-4 mr-2" />
-                  Request Data Export
-                </>
+            <div className="flex items-center gap-4">
+              <Button
+                variant="outline"
+                onClick={handleExportData}
+                disabled={exporting || cooldownRemaining > 0}
+              >
+                {exporting ? (
+                  <>
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    Requesting export...
+                  </>
+                ) : (
+                  <>
+                    <Download className="w-4 h-4 mr-2" />
+                    Request Data Export
+                  </>
+                )}
+              </Button>
+              {lastExportTime && cooldownRemaining === 0 && (
+                <p className="text-xs text-muted-foreground">
+                  Last export: {new Date(lastExportTime).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })}
+                </p>
               )}
-            </Button>
+            </div>
 
             <p className="text-xs text-muted-foreground">
               This feature complies with GDPR Article 20 (Right to Data Portability).
