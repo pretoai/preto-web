@@ -49,40 +49,47 @@ export default function Forecasting() {
       setError(null);
       setIsInsufficientData(false);
       try {
-        const [forecastRes, anomalyRes, budgetRes] = await Promise.all([
+        const [forecastResult, anomalyResult, budgetResult] = await Promise.allSettled([
           getForecast(parseInt(horizon)),
           getForecastAnomalies(),
           getBudgetProjection(),
         ]);
-        setForecast(forecastRes.forecast);
-        setTrainingDays(forecastRes.training_days);
-        setAnomalies(anomalyRes.anomalies);
-        setBudgetProjection(budgetRes);
-      } catch (err: any) {
-        const status = err?.response?.status;
-        const detail = err?.response?.data?.detail || '';
 
-        // Detect insufficient data: 400 status or known error phrases
-        const detailLower = detail.toLowerCase();
-        if (
-          status === 400 ||
-          detailLower.includes('not enough') ||
-          detailLower.includes('insufficient') ||
-          detailLower.includes('need at least') ||
-          detailLower.includes('days of data')
-        ) {
-          setIsInsufficientData(true);
-          // Extract "got N" days (actual data collected)
-          const gotMatch = detail.match(/got\s+(\d+)/i);
-          if (gotMatch) {
-            setTrainingDays(parseInt(gotMatch[1]));
-          } else {
-            // Fallback: extract first number as training days
-            const daysMatch = detail.match(/(\d+)/);
-            if (daysMatch) setTrainingDays(parseInt(daysMatch[1]));
-          }
+        // Handle forecast result — this is the one that fails with insufficient data
+        if (forecastResult.status === 'fulfilled') {
+          setForecast(forecastResult.value.forecast);
+          setTrainingDays(forecastResult.value.training_days);
         } else {
-          setError(detail || err?.message || 'Failed to load forecast data');
+          const err = forecastResult.reason;
+          const status = err?.response?.status || err?.statusCode;
+          const detail = err?.response?.data?.detail || err?.message || '';
+          const detailLower = detail.toLowerCase();
+          if (
+            status === 400 ||
+            detailLower.includes('not enough') ||
+            detailLower.includes('insufficient') ||
+            detailLower.includes('need at least') ||
+            detailLower.includes('days of data')
+          ) {
+            setIsInsufficientData(true);
+            const gotMatch = detail.match(/got\s+(\d+)/i);
+            if (gotMatch) {
+              setTrainingDays(parseInt(gotMatch[1]));
+            } else {
+              const daysMatch = detail.match(/(\d+)/);
+              if (daysMatch) setTrainingDays(parseInt(daysMatch[1]));
+            }
+          } else {
+            setError(detail || 'Failed to load forecast data');
+          }
+        }
+
+        // Handle anomalies and budget independently
+        if (anomalyResult.status === 'fulfilled') {
+          setAnomalies(anomalyResult.value.anomalies);
+        }
+        if (budgetResult.status === 'fulfilled') {
+          setBudgetProjection(budgetResult.value);
         }
       } finally {
         setLoading(false);
@@ -435,36 +442,47 @@ export function ForecastingContent() {
       setError(null);
       setIsInsufficientData(false);
       try {
-        const [forecastRes, anomalyRes, budgetRes] = await Promise.all([
+        const [forecastResult, anomalyResult, budgetResult] = await Promise.allSettled([
           getForecast(parseInt(horizon)),
           getForecastAnomalies(),
           getBudgetProjection(),
         ]);
-        setForecast(forecastRes.forecast);
-        setTrainingDays(forecastRes.training_days);
-        setAnomalies(anomalyRes.anomalies);
-        setBudgetProjection(budgetRes);
-      } catch (err: any) {
-        const status = err?.response?.status;
-        const detail = err?.response?.data?.detail || '';
-        const detailLower = detail.toLowerCase();
-        if (
-          status === 400 ||
-          detailLower.includes('not enough') ||
-          detailLower.includes('insufficient') ||
-          detailLower.includes('need at least') ||
-          detailLower.includes('days of data')
-        ) {
-          setIsInsufficientData(true);
-          const gotMatch = detail.match(/got\s+(\d+)/i);
-          if (gotMatch) {
-            setTrainingDays(parseInt(gotMatch[1]));
-          } else {
-            const daysMatch = detail.match(/(\d+)/);
-            if (daysMatch) setTrainingDays(parseInt(daysMatch[1]));
-          }
+
+        // Handle forecast result — this is the one that fails with insufficient data
+        if (forecastResult.status === 'fulfilled') {
+          setForecast(forecastResult.value.forecast);
+          setTrainingDays(forecastResult.value.training_days);
         } else {
-          setError(detail || err?.message || 'Failed to load forecast data');
+          const err = forecastResult.reason;
+          const status = err?.response?.status || err?.statusCode;
+          const detail = err?.response?.data?.detail || err?.message || '';
+          const detailLower = detail.toLowerCase();
+          if (
+            status === 400 ||
+            detailLower.includes('not enough') ||
+            detailLower.includes('insufficient') ||
+            detailLower.includes('need at least') ||
+            detailLower.includes('days of data')
+          ) {
+            setIsInsufficientData(true);
+            const gotMatch = detail.match(/got\s+(\d+)/i);
+            if (gotMatch) {
+              setTrainingDays(parseInt(gotMatch[1]));
+            } else {
+              const daysMatch = detail.match(/(\d+)/);
+              if (daysMatch) setTrainingDays(parseInt(daysMatch[1]));
+            }
+          } else {
+            setError(detail || 'Failed to load forecast data');
+          }
+        }
+
+        // Handle anomalies and budget independently
+        if (anomalyResult.status === 'fulfilled') {
+          setAnomalies(anomalyResult.value.anomalies);
+        }
+        if (budgetResult.status === 'fulfilled') {
+          setBudgetProjection(budgetResult.value);
         }
       } finally {
         setLoading(false);

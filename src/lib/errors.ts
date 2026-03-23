@@ -55,7 +55,7 @@ export function handleApiError(error: any): never {
   const { status, data } = error.response;
 
   // Extract error message from various response formats
-  const message = data?.message || data?.error || error.message || 'An error occurred';
+  const message = data?.detail || data?.message || data?.error || error.message || 'An error occurred';
   const details = data?.details || data;
 
   // Map status codes to specific error types
