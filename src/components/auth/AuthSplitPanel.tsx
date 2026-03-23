@@ -17,7 +17,7 @@ export default function AuthSplitPanel() {
       <div className="relative z-10 flex flex-col h-full p-12" style={{ maxWidth: 520, margin: '0 auto', width: '100%' }}>
         {/* Logo */}
         <div className="mb-14">
-          <img src="/images/logo/logo-dark.svg" alt="Preto.ai" className="h-8" />
+          <img src="/images/logo/logo-dark.svg" alt="Preto.ai" className="h-14" />
         </div>
 
         {/* Headline */}
