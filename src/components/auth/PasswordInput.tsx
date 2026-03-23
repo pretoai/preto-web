@@ -39,11 +39,15 @@ export default function PasswordInput({
     <div className="space-y-2">
       <div className="relative">
         <Input
+          id="password"
           type={showPassword ? 'text' : 'password'}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
           autoComplete="new-password"
+          required
+          aria-required="true"
+          aria-describedby={showRequirements ? 'password-requirements' : undefined}
           className="pr-10"
         />
         <Button
@@ -63,7 +67,7 @@ export default function PasswordInput({
       </div>
 
       {showRequirements && value.length > 0 && (
-        <div className="space-y-1 mt-2">
+        <div id="password-requirements" className="space-y-1 mt-2" aria-live="polite">
           <RequirementItem
             met={requirements.length}
             text="At least 8 characters"

@@ -25,12 +25,12 @@ export default function AuthSplitPanel() {
           <h2 className="text-white text-[2.25rem] font-bold leading-[1.2] tracking-tight">
             Cut your AI costs.
           </h2>
-          <h2 className="text-blue-400 text-[2.25rem] font-bold leading-[1.2] tracking-tight">
+          <h2 className="text-[#60A5FA] text-[2.25rem] font-bold leading-[1.2] tracking-tight">
             Not your features.
           </h2>
         </div>
 
-        <p className="text-white/55 text-[0.9375rem] leading-relaxed mb-10">
+        <p className="text-slate-300 text-[0.9375rem] leading-relaxed mb-10">
           One line of code. Full visibility into every LLM call.
           <br />
           Get your first savings recommendation within 24 hours.
@@ -38,7 +38,7 @@ export default function AuthSplitPanel() {
 
         {/* How it works */}
         <div className="mb-8">
-          <span className="text-white/40 text-[0.6875rem] font-semibold uppercase tracking-wider">
+          <span className="text-slate-400 text-[0.6875rem] font-semibold uppercase tracking-wider">
             How it works
           </span>
           <div className="mt-4 space-y-4">
@@ -46,21 +46,21 @@ export default function AuthSplitPanel() {
               <span className="text-[#00D4AA] text-[0.8125rem] font-bold leading-6 shrink-0">1.</span>
               <div>
                 <div className="text-white text-[0.875rem] font-medium leading-6">Point your API calls to Preto</div>
-                <div className="text-white/40 text-[0.8125rem] leading-snug mt-0.5">Swap your base URL — one line, no SDK</div>
+                <div className="text-slate-400 text-[0.8125rem] leading-snug mt-0.5">Swap your base URL — one line, no SDK</div>
               </div>
             </div>
             <div className="flex items-start gap-3.5">
               <span className="text-[#00D4AA] text-[0.8125rem] font-bold leading-6 shrink-0">2.</span>
               <div>
                 <div className="text-white text-[0.875rem] font-medium leading-6">See every token and dollar in real time</div>
-                <div className="text-white/40 text-[0.8125rem] leading-snug mt-0.5">Dashboard tracks cost, latency, and usage per model</div>
+                <div className="text-slate-400 text-[0.8125rem] leading-snug mt-0.5">Dashboard tracks cost, latency, and usage per model</div>
               </div>
             </div>
             <div className="flex items-start gap-3.5">
               <span className="text-[#00D4AA] text-[0.8125rem] font-bold leading-6 shrink-0">3.</span>
               <div>
                 <div className="text-white text-[0.875rem] font-medium leading-6">Get actionable savings recommendations</div>
-                <div className="text-white/40 text-[0.8125rem] leading-snug mt-0.5">We analyze your traffic and suggest cheaper models, caching, and prompt tweaks</div>
+                <div className="text-slate-400 text-[0.8125rem] leading-snug mt-0.5">We analyze your traffic and suggest cheaper models, caching, and prompt tweaks</div>
               </div>
             </div>
           </div>
@@ -68,25 +68,25 @@ export default function AuthSplitPanel() {
 
         {/* Value props */}
         <div className="flex gap-3 mb-8">
-          <div className="flex-1 bg-white/[0.04] border border-white/[0.08] rounded-lg px-3 py-3 text-center">
+          <div className="flex-1 bg-white/[0.06] border border-white/[0.10] rounded-lg px-3 py-3 text-center">
             <div className="text-white text-[0.8125rem] font-medium">Zero modification</div>
-            <div className="text-white/35 text-[0.6875rem] mt-0.5">Requests pass through unchanged</div>
+            <div className="text-slate-400 text-[0.6875rem] mt-0.5">Requests pass through unchanged</div>
           </div>
-          <div className="flex-1 bg-white/[0.04] border border-white/[0.08] rounded-lg px-3 py-3 text-center">
+          <div className="flex-1 bg-white/[0.06] border border-white/[0.10] rounded-lg px-3 py-3 text-center">
             <div className="text-white text-[0.8125rem] font-medium">&lt;50ms latency</div>
-            <div className="text-white/35 text-[0.6875rem] mt-0.5">Proxy overhead you won't notice</div>
+            <div className="text-slate-400 text-[0.6875rem] mt-0.5">Proxy overhead you won't notice</div>
           </div>
-          <div className="flex-1 bg-white/[0.04] border border-white/[0.08] rounded-lg px-3 py-3 text-center">
+          <div className="flex-1 bg-white/[0.06] border border-white/[0.10] rounded-lg px-3 py-3 text-center">
             <div className="text-white text-[0.8125rem] font-medium">Free tier</div>
-            <div className="text-white/35 text-[0.6875rem] mt-0.5">10K requests/mo, no card required</div>
+            <div className="text-slate-400 text-[0.6875rem] mt-0.5">10K requests/mo, no card required</div>
           </div>
         </div>
 
         {/* Founder note */}
         <div className="mt-auto pt-6 border-t border-white/[0.09]">
-          <p className="text-white/40 text-[0.8125rem] leading-relaxed">
+          <p className="text-slate-400 text-[0.8125rem] leading-relaxed">
             Built by{' '}
-            <span className="text-white/60 font-medium">Gaurav Dagade</span>
+            <span className="text-slate-200 font-medium">Gaurav Dagade</span>
             {' '}— I was tired of guessing where my OpenAI budget went. Preto is the tool I wished existed.
           </p>
         </div>
