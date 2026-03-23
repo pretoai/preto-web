@@ -12,6 +12,8 @@ import {
 } from "@/services/api";
 import type { RoutingConfig, RoutingRule } from "@/services/realApi";
 import type { RoutingPreset } from "@/types";
+import { Switch } from "@/components/ui/switch";
+import { ArrowDownRight, DollarSign, Shield, Zap } from "lucide-react";
 
 export default function SettingsRouting() {
   const [config, setConfig] = useState<RoutingConfig | null>(null);
@@ -181,20 +183,51 @@ export default function SettingsRouting() {
             {config?.enabled ? "Routing is active (dry-run for first 14 days)" : "Routing is disabled"}
           </div>
         </div>
-        <button
-          onClick={toggleEnabled}
+        <Switch
+          checked={config?.enabled ?? false}
+          onCheckedChange={toggleEnabled}
           disabled={saving}
-          className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none ${
-            config?.enabled ? "bg-blue-600" : "bg-muted-foreground"
-          }`}
-        >
-          <span
-            className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-              config?.enabled ? "translate-x-6" : "translate-x-1"
-            }`}
-          />
-        </button>
+        />
       </div>
+
+      {/* Value proposition when disabled */}
+      {!config?.enabled && (
+        <div className="space-y-4">
+          <div className="p-5 rounded-lg border border-dashed border-border bg-muted/30">
+            <p className="text-sm font-medium text-foreground mb-3">How Auto-Routing works</p>
+            <p className="text-sm text-muted-foreground mb-4">
+              Preto analyzes each incoming request and automatically routes simple tasks (summaries, translations, classifications) to cheaper models — without changing your code.
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="flex items-start gap-2.5">
+                <DollarSign className="w-4 h-4 text-green-500 mt-0.5 shrink-0" />
+                <div>
+                  <p className="text-sm font-medium text-foreground">Save 20-40%</p>
+                  <p className="text-xs text-muted-foreground">on monthly LLM costs</p>
+                </div>
+              </div>
+              <div className="flex items-start gap-2.5">
+                <Shield className="w-4 h-4 text-blue-500 mt-0.5 shrink-0" />
+                <div>
+                  <p className="text-sm font-medium text-foreground">14-day dry run</p>
+                  <p className="text-xs text-muted-foreground">Simulate before going live</p>
+                </div>
+              </div>
+              <div className="flex items-start gap-2.5">
+                <Zap className="w-4 h-4 text-yellow-500 mt-0.5 shrink-0" />
+                <div>
+                  <p className="text-sm font-medium text-foreground">Zero code changes</p>
+                  <p className="text-xs text-muted-foreground">Works with your existing setup</p>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <ArrowDownRight className="w-3.5 h-3.5" />
+            <span>Enable the toggle above to start a 14-day simulation with no impact on your traffic.</span>
+          </div>
+        </div>
+      )}
 
       {/* Quick Start Presets */}
       {config?.enabled && presets.length > 0 && (

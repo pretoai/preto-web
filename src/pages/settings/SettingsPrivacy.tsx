@@ -6,20 +6,9 @@ import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { AlertCircle, Download, Trash2, Loader2, AlertTriangle, Clock } from 'lucide-react';
+import { AlertCircle, Download, Loader2, AlertTriangle, Clock } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from '@/components/ui/alert-dialog';
 import LoadingSpinner from '@/components/common/LoadingSpinner';
 import ErrorMessage from '@/components/common/ErrorMessage';
 import { getPrivacySettings, updatePrivacySettings, requestDataExport } from '@/services/api';
@@ -157,14 +146,6 @@ export default function SettingsPrivacy() {
     }
   };
 
-  const handleDeleteWorkspace = () => {
-    toast({
-      title: 'Not implemented',
-      description: 'Workspace deletion will be implemented in General Settings.',
-      variant: 'destructive',
-    });
-  };
-
   const formatCooldownTime = (ms: number) => {
     const minutes = Math.floor(ms / 60000);
     const seconds = Math.floor((ms % 60000) / 1000);
@@ -238,50 +219,44 @@ export default function SettingsPrivacy() {
             />
           </div>
 
-          {/* Current State Display */}
-          <div className="space-y-2">
-            <div className={`p-4 rounded-lg border transition-colors ${
-              logPrompts && logCompletions
-                ? 'bg-success/10 border-success'
-                : logPrompts || logCompletions
-                ? 'bg-warning/10 border-warning'
-                : 'bg-muted border-border'
-            }`}>
-              <div className="flex items-start space-x-3">
-                <div className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${
-                  logPrompts && logCompletions
-                    ? 'bg-success'
-                    : logPrompts || logCompletions
-                    ? 'bg-warning'
-                    : 'bg-muted-foreground'
-                }`}>
-                  <span className="text-white text-xs font-bold">
-                    {logPrompts && logCompletions ? '✓' : logPrompts || logCompletions ? '!' : '○'}
-                  </span>
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-foreground">
-                    {logPrompts && logCompletions
-                      ? 'Full Logging Enabled'
-                      : logPrompts
-                      ? 'Prompts Only'
-                      : logCompletions
-                      ? 'Completions Only'
-                      : 'Metadata Only'}
-                  </p>
-                  <p className="text-sm text-muted-foreground">
-                    {logPrompts && logCompletions
-                      ? 'Storing prompts, completions, tokens, costs, and metadata'
-                      : logPrompts
-                      ? 'Storing prompts and metadata. Completions not stored.'
-                      : logCompletions
-                      ? 'Storing completions and metadata. Prompts not stored.'
-                      : 'Only storing tokens, costs, model names, and timestamps'}
-                  </p>
+          {/* Current State Display — only show for partial/off states where it adds info */}
+          {!(logPrompts && logCompletions) && (
+            <div className="space-y-2">
+              <div className={`p-4 rounded-lg border transition-colors ${
+                logPrompts || logCompletions
+                  ? 'bg-warning/10 border-warning'
+                  : 'bg-muted border-border'
+              }`}>
+                <div className="flex items-start space-x-3">
+                  <div className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${
+                    logPrompts || logCompletions
+                      ? 'bg-warning'
+                      : 'bg-muted-foreground'
+                  }`}>
+                    <span className="text-white text-xs font-bold">
+                      {logPrompts || logCompletions ? '!' : '○'}
+                    </span>
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-foreground">
+                      {logPrompts
+                        ? 'Prompts Only'
+                        : logCompletions
+                        ? 'Completions Only'
+                        : 'Metadata Only'}
+                    </p>
+                    <p className="text-sm text-muted-foreground">
+                      {logPrompts
+                        ? 'Storing prompts and metadata. Completions not stored.'
+                        : logCompletions
+                        ? 'Storing completions and metadata. Prompts not stored.'
+                        : 'Only storing tokens, costs, model names, and timestamps'}
+                    </p>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
+          )}
 
           {/* Privacy Guarantee */}
           <Alert>
@@ -291,11 +266,30 @@ export default function SettingsPrivacy() {
             </AlertDescription>
           </Alert>
 
-          <Button onClick={handleSave} disabled={!hasChanges || saving}>
-            {saving ? 'Saving...' : 'Save Changes'}
-          </Button>
         </CardContent>
       </Card>
+
+      {/* Sticky Save Bar */}
+      {hasChanges && (
+        <div className="sticky bottom-0 z-10 -mx-6 px-6 py-3 bg-background/95 backdrop-blur border-t border-border flex items-center justify-between">
+          <p className="text-sm text-muted-foreground">You have unsaved changes</p>
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setLogPrompts(initialLogPrompts);
+                setLogCompletions(initialLogCompletions);
+              }}
+            >
+              Discard
+            </Button>
+            <Button size="sm" onClick={handleSave} disabled={saving}>
+              {saving ? 'Saving...' : 'Save Changes'}
+            </Button>
+          </div>
+        </div>
+      )}
 
       {/* Data Retention */}
       <Card className="border-border">
@@ -305,22 +299,21 @@ export default function SettingsPrivacy() {
         </CardHeader>
         <CardContent>
           <div className="space-y-4">
-            <div className="flex items-center justify-between p-4 rounded-lg border border-border">
-              <div>
-                <p className="font-medium text-foreground">Current Plan Retention</p>
-                <p className="text-sm text-muted-foreground">
-                  Free Plan: 30 days • Pro: 90 days • Business: 365 days
-                </p>
-              </div>
-              <Button variant="outline" onClick={() => window.location.href = '/settings/billing'}>
-                Upgrade Plan
-              </Button>
+            <div className="p-4 rounded-lg border border-border">
+              <p className="font-medium text-foreground">Current Plan Retention</p>
+              <p className="text-sm text-muted-foreground">
+                Free Plan: 30 days • Pro: 90 days • Business: 365 days
+              </p>
             </div>
 
             <Alert>
               <AlertCircle className="h-4 w-4" />
               <AlertDescription>
-                Data older than your plan's retention period is automatically deleted. Upgrade to Pro or Business for longer retention.
+                Data older than your plan's retention period is automatically deleted.{' '}
+                <a href="/settings/billing" className="underline hover:text-foreground">
+                  Upgrade your plan
+                </a>{' '}
+                for longer retention.
               </AlertDescription>
             </Alert>
           </div>
@@ -384,32 +377,7 @@ export default function SettingsPrivacy() {
         </CardContent>
       </Card>
 
-      {/* Danger Zone */}
-      {isOwner && (
-        <Card className="border-destructive">
-          <CardHeader>
-            <CardTitle className="text-destructive">Danger Zone</CardTitle>
-            <CardDescription>Irreversible actions</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              <Alert variant="destructive">
-                <AlertTriangle className="h-4 w-4" />
-                <AlertDescription>
-                  Workspace deletion is available in the General Settings page. Only owners can delete workspaces.
-                </AlertDescription>
-              </Alert>
-
-              <Button
-                variant="outline"
-                onClick={() => window.location.href = '/settings/general'}
-              >
-                Go to General Settings
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      )}
+      {/* Danger Zone removed — workspace deletion lives on General tab */}
     </div>
   );
 }
