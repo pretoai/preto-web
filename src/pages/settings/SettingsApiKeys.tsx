@@ -22,6 +22,17 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -468,9 +479,30 @@ export default function SettingsApiKeys() {
                     </TableCell>
                     <TableCell className="text-right">
                       {key.is_active && (
-                        <Button variant="ghost" size="sm" onClick={() => handleRevokeKey(key.id)}>
-                          <Trash2 className="w-4 h-4" />
-                        </Button>
+                        <AlertDialog>
+                          <AlertDialogTrigger asChild>
+                            <Button variant="ghost" size="sm">
+                              <Trash2 className="w-4 h-4" />
+                            </Button>
+                          </AlertDialogTrigger>
+                          <AlertDialogContent>
+                            <AlertDialogHeader>
+                              <AlertDialogTitle>Revoke API key?</AlertDialogTitle>
+                              <AlertDialogDescription>
+                                This will permanently revoke <strong>{key.name}</strong>. Any applications using this key will immediately lose access.
+                              </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                              <AlertDialogCancel>Cancel</AlertDialogCancel>
+                              <AlertDialogAction
+                                onClick={() => handleRevokeKey(key.id)}
+                                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                              >
+                                Revoke Key
+                              </AlertDialogAction>
+                            </AlertDialogFooter>
+                          </AlertDialogContent>
+                        </AlertDialog>
                       )}
                     </TableCell>
                   </TableRow>
@@ -719,38 +751,36 @@ export default function SettingsApiKeys() {
         </CardHeader>
         <CardContent className="space-y-4">
           {[
-            { label: 'OpenAI', path: '/openai', live: true },
-            { label: 'Anthropic', path: '/anthropic', live: true },
-            { label: 'NVIDIA NIM', path: '/nvidia', live: true },
-            { label: 'Google Gemini', path: '/google', live: false },
-            { label: 'Cohere', path: '/cohere', live: false },
-          ].map(({ label, path, live }) => {
+            { label: 'OpenAI', path: '/openai' },
+            { label: 'Anthropic', path: '/anthropic' },
+            { label: 'NVIDIA NIM', path: '/nvidia' },
+          ].map(({ label, path }) => {
             const endpoint = proxyUrl.replace('/openai', path);
             return (
               <div key={path} className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <Label>{label}</Label>
-                  {!live && (
-                    <Badge variant="secondary" className="text-xs">Coming soon</Badge>
-                  )}
-                </div>
+                <Label>{label}</Label>
                 <div className="flex items-center space-x-2">
-                  <code className={`flex-1 px-3 py-2 rounded border text-sm ${live ? 'bg-muted border-border' : 'bg-muted/50 border-border text-muted-foreground'}`}>
+                  <code className="flex-1 px-3 py-2 rounded border text-sm bg-muted border-border">
                     {endpoint}
                   </code>
-                  {live && (
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      onClick={() => copyToClipboard(endpoint)}
-                    >
-                      <Copy className="w-4 h-4" />
-                    </Button>
-                  )}
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    onClick={() => copyToClipboard(endpoint)}
+                  >
+                    <Copy className="w-4 h-4" />
+                  </Button>
                 </div>
               </div>
             );
           })}
+
+          <div className="flex items-center gap-2 pt-2 border-t border-border">
+            <span className="text-sm text-muted-foreground">
+              Google Gemini, Cohere
+            </span>
+            <Badge variant="secondary" className="text-xs">Coming soon</Badge>
+          </div>
         </CardContent>
       </Card>
 
@@ -768,9 +798,10 @@ export default function SettingsApiKeys() {
               <TabsTrigger value="anthropic-python">Anthropic (Python)</TabsTrigger>
               <TabsTrigger value="nvidia-curl">NVIDIA (cURL)</TabsTrigger>
             </TabsList>
-            <TabsContent value="openai-python" className="mt-4">
-              <pre className="bg-muted p-4 rounded-lg text-sm overflow-x-auto">
-                <code>{`from openai import OpenAI
+            {[
+              {
+                value: 'openai-python',
+                code: `from openai import OpenAI
 
 client = OpenAI(
     base_url="${proxyUrl}",
@@ -778,12 +809,11 @@ client = OpenAI(
     default_headers={
         "X-Preto-Key": "YOUR_PRETO_KEY"
     }
-)`}</code>
-              </pre>
-            </TabsContent>
-            <TabsContent value="openai-node" className="mt-4">
-              <pre className="bg-muted p-4 rounded-lg text-sm overflow-x-auto">
-                <code>{`import OpenAI from 'openai';
+)`,
+              },
+              {
+                value: 'openai-node',
+                code: `import OpenAI from 'openai';
 
 const client = new OpenAI({
   baseURL: '${proxyUrl}',
@@ -791,12 +821,11 @@ const client = new OpenAI({
   defaultHeaders: {
     'X-Preto-Key': 'YOUR_PRETO_KEY'
   }
-});`}</code>
-              </pre>
-            </TabsContent>
-            <TabsContent value="anthropic-python" className="mt-4">
-              <pre className="bg-muted p-4 rounded-lg text-sm overflow-x-auto">
-                <code>{`import anthropic
+});`,
+              },
+              {
+                value: 'anthropic-python',
+                code: `import anthropic
 
 client = anthropic.Anthropic(
     base_url="${proxyUrl.replace('/openai', '/anthropic')}",
@@ -804,18 +833,33 @@ client = anthropic.Anthropic(
     default_headers={
         "X-Preto-Key": "YOUR_PRETO_KEY"
     }
-)`}</code>
-              </pre>
-            </TabsContent>
-            <TabsContent value="nvidia-curl" className="mt-4">
-              <pre className="bg-muted p-4 rounded-lg text-sm overflow-x-auto">
-                <code>{`curl ${proxyUrl.replace('/openai', '/nvidia')}/chat/completions \\
+)`,
+              },
+              {
+                value: 'nvidia-curl',
+                code: `curl ${proxyUrl.replace('/openai', '/nvidia')}/chat/completions \\
   -H "Authorization: Bearer YOUR_NVIDIA_KEY" \\
   -H "X-Preto-Key: YOUR_PRETO_KEY" \\
   -H "Content-Type: application/json" \\
-  -d '{"model": "meta/llama-3.1-8b-instruct", "messages": [...]}'`}</code>
-              </pre>
-            </TabsContent>
+  -d '{"model": "meta/llama-3.1-8b-instruct", "messages": [...]}'`,
+              },
+            ].map(({ value, code }) => (
+              <TabsContent key={value} value={value} className="mt-4">
+                <div className="relative">
+                  <pre className="bg-muted p-4 pr-12 rounded-lg text-sm overflow-x-auto">
+                    <code>{code}</code>
+                  </pre>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="absolute top-2 right-2 h-8 w-8"
+                    onClick={() => copyToClipboard(code)}
+                  >
+                    <Copy className="w-4 h-4" />
+                  </Button>
+                </div>
+              </TabsContent>
+            ))}
           </Tabs>
         </CardContent>
       </Card>

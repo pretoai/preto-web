@@ -19,7 +19,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
-import { AlertTriangle, Trash2, Info, Calendar, Clock, Monitor, Sun, Moon } from 'lucide-react';
+import { AlertTriangle, Trash2, Info, Calendar, Clock, Monitor, Sun, Moon, Copy, Check } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
@@ -37,7 +37,11 @@ interface WorkspaceSettings extends Workspace {
   deletion_grace_until?: string | null;
 }
 
-export default function SettingsGeneral() {
+interface SettingsGeneralProps {
+  onDirtyChange?: (dirty: boolean) => void;
+}
+
+export default function SettingsGeneral({ onDirtyChange }: SettingsGeneralProps) {
   const { toast } = useToast();
   const { workspace: currentWorkspace, profile, refreshProfile } = useAuth();
   const ph = usePostHog();
@@ -47,6 +51,7 @@ export default function SettingsGeneral() {
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const [copiedId, setCopiedId] = useState(false);
 
   const [workspace, setWorkspace] = useState<WorkspaceSettings | null>(null);
   const [originalWorkspace, setOriginalWorkspace] = useState<WorkspaceSettings | null>(null);
@@ -77,10 +82,20 @@ export default function SettingsGeneral() {
       workspace.timezone !== originalWorkspace.timezone ||
       workspace.currency !== originalWorkspace.currency ||
       workspace.date_format !== originalWorkspace.date_format ||
-      workspace.monthly_budget !== originalWorkspace.monthly_budget ||
-      workspace.budget_alert_enabled !== originalWorkspace.budget_alert_enabled ||
       workspace.weekly_report_enabled !== originalWorkspace.weekly_report_enabled ||
       workspace.weekly_report_email !== originalWorkspace.weekly_report_email);
+
+  useEffect(() => {
+    onDirtyChange?.(!!hasChanges);
+  }, [hasChanges, onDirtyChange]);
+
+  const copyWorkspaceId = () => {
+    if (!workspace) return;
+    navigator.clipboard.writeText(workspace.id);
+    setCopiedId(true);
+    toast({ title: 'Copied!', description: 'Workspace ID copied to clipboard' });
+    setTimeout(() => setCopiedId(false), 2000);
+  };
 
   const handleSave = async () => {
     if (!workspace || !currentWorkspace) return;
@@ -238,13 +253,10 @@ export default function SettingsGeneral() {
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="workspace-slug">Workspace Slug</Label>
-            <Input
-              id="workspace-slug"
-              value={workspace.slug || ''}
-              disabled
-              className="bg-muted"
-            />
+            <Label>Workspace Slug</Label>
+            <div className="flex items-center gap-2 px-3 py-2 rounded-md bg-muted/50 border border-dashed border-border">
+              <code className="text-sm text-muted-foreground">{workspace.slug || ''}</code>
+            </div>
             <p className="text-xs text-muted-foreground">
               Auto-generated from workspace name. Contact support to change.
             </p>
@@ -266,8 +278,18 @@ export default function SettingsGeneral() {
             </div>
             <div className="space-y-2">
               <Label>Workspace ID</Label>
-              <div className="text-sm font-mono text-muted-foreground">
-                {workspace.id.substring(0, 12)}...
+              <div className="flex items-center gap-2">
+                <code className="text-sm font-mono text-muted-foreground bg-muted px-2 py-1 rounded border border-border">
+                  {workspace.id}
+                </code>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7 shrink-0"
+                  onClick={copyWorkspaceId}
+                >
+                  {copiedId ? <Check className="w-3.5 h-3.5 text-green-500" /> : <Copy className="w-3.5 h-3.5" />}
+                </Button>
               </div>
             </div>
           </div>
@@ -350,57 +372,6 @@ export default function SettingsGeneral() {
         </CardContent>
       </Card>
 
-      {/* Budget Settings */}
-      <Card className="border-border">
-        <CardHeader>
-          <CardTitle>Budget Settings</CardTitle>
-          <CardDescription>Set spending alerts and limits</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex items-center justify-between pb-4 border-b border-border">
-            <div className="space-y-0.5">
-              <Label htmlFor="budget-alert">Monthly Budget Alert</Label>
-              <p className="text-sm text-muted-foreground">
-                Get notified when approaching your monthly budget
-              </p>
-            </div>
-            <Switch
-              id="budget-alert"
-              checked={workspace.budget_alert_enabled}
-              onCheckedChange={(checked) =>
-                setWorkspace({ ...workspace, budget_alert_enabled: checked })
-              }
-            />
-          </div>
-
-          {workspace.budget_alert_enabled && (
-            <div className="space-y-2">
-              <Label htmlFor="monthly-budget">Monthly Budget ($)</Label>
-              <Input
-                id="monthly-budget"
-                type="number"
-                min="0"
-                step="100"
-                value={workspace.monthly_budget}
-                onChange={(e) =>
-                  setWorkspace({ ...workspace, monthly_budget: Number(e.target.value) })
-                }
-              />
-              <p className="text-xs text-muted-foreground">
-                You'll receive an alert at 80% and 100% of this amount
-              </p>
-            </div>
-          )}
-
-          <Alert>
-            <Info className="h-4 w-4" />
-            <AlertDescription>
-              Budget alerts are informational only. They do not automatically stop API requests.
-            </AlertDescription>
-          </Alert>
-        </CardContent>
-      </Card>
-
       {/* Email Reports */}
       <Card className="border-border">
         <CardHeader>
@@ -451,7 +422,7 @@ export default function SettingsGeneral() {
           <CardDescription>Choose how Preto.ai looks to you.</CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="flex gap-3">
+          <div className="flex gap-2">
             {([
               { value: 'system', label: 'System', icon: Monitor },
               { value: 'light', label: 'Light', icon: Sun },
@@ -460,33 +431,48 @@ export default function SettingsGeneral() {
               <button
                 key={value}
                 onClick={() => setTheme(value)}
-                className={`flex-1 flex flex-col items-center gap-2 rounded-lg border-2 p-4 text-sm font-medium transition-colors ${
+                className={`flex items-center gap-2 rounded-lg border-2 px-4 py-2.5 text-sm font-medium transition-colors ${
                   theme === value
                     ? 'border-primary bg-primary/5 text-primary'
                     : 'border-border text-muted-foreground hover:border-primary/50 hover:text-foreground'
                 }`}
               >
-                <Icon className="w-5 h-5" />
+                <Icon className="w-4 h-4" />
                 {label}
               </button>
             ))}
           </div>
           {theme === 'system' && (
-            <p className="mt-3 text-xs text-muted-foreground">
+            <p className="mt-2 text-xs text-muted-foreground">
               Follows your operating system preference.
             </p>
           )}
         </CardContent>
       </Card>
 
-      {/* Save Button */}
-      <div className="flex justify-end">
-        <Button onClick={handleSave} disabled={saving || !hasChanges}>
-          {saving ? 'Saving...' : 'Save Changes'}
-        </Button>
-      </div>
+      {/* Sticky Save Bar */}
+      {hasChanges && (
+        <div className="sticky bottom-0 z-10 -mx-6 px-6 py-3 bg-background/95 backdrop-blur border-t border-border flex items-center justify-between">
+          <p className="text-sm text-muted-foreground">You have unsaved changes</p>
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setWorkspace(originalWorkspace ? { ...originalWorkspace } : null)}
+            >
+              Discard
+            </Button>
+            <Button size="sm" onClick={handleSave} disabled={saving}>
+              {saving ? 'Saving...' : 'Save Changes'}
+            </Button>
+          </div>
+        </div>
+      )}
 
       {/* Danger Zone */}
+      {isOwner && !isDeletionScheduled && (
+        <div className="mt-12" />
+      )}
       {isOwner && !isDeletionScheduled && (
         <Card className="border-destructive">
           <CardHeader>

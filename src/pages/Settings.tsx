@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useCallback } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import AppLayout from '@/components/layouts/AppLayout';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -9,6 +9,17 @@ import SettingsBilling from './settings/SettingsBilling';
 import SettingsPrivacy from './settings/SettingsPrivacy';
 import SettingsBudget from './settings/SettingsBudget';
 import SettingsRouting from './settings/SettingsRouting';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { useState } from 'react';
 
 const HIDDEN_TABS = ['guardrails', 'webhooks', 'integrations', 'caching'];
 const VALID_TABS = ['general', 'api-keys', 'team', 'billing', 'privacy', 'budget', 'routing'];
@@ -17,6 +28,8 @@ export default function Settings() {
   const navigate = useNavigate();
   const location = useLocation();
   const currentTab = location.pathname.split('/').pop() || 'general';
+  const [pendingTab, setPendingTab] = useState<string | null>(null);
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
 
   // Redirect hidden tabs to general
   useEffect(() => {
@@ -26,8 +39,24 @@ export default function Settings() {
   }, [currentTab, navigate]);
 
   const handleTabChange = (value: string) => {
-    navigate(`/settings/${value}`);
+    if (hasUnsavedChanges && currentTab === 'general') {
+      setPendingTab(value);
+    } else {
+      navigate(`/settings/${value}`);
+    }
   };
+
+  const handleConfirmTabChange = () => {
+    if (pendingTab) {
+      setHasUnsavedChanges(false);
+      navigate(`/settings/${pendingTab}`);
+      setPendingTab(null);
+    }
+  };
+
+  const handleDirtyChange = useCallback((dirty: boolean) => {
+    setHasUnsavedChanges(dirty);
+  }, []);
 
   return (
     <AppLayout>
@@ -51,7 +80,7 @@ export default function Settings() {
           </div>
 
           <TabsContent value="general">
-            <SettingsGeneral />
+            <SettingsGeneral onDirtyChange={handleDirtyChange} />
           </TabsContent>
 
           <TabsContent value="api-keys">
@@ -78,6 +107,23 @@ export default function Settings() {
             <SettingsRouting />
           </TabsContent>
         </Tabs>
+
+        <AlertDialog open={!!pendingTab} onOpenChange={() => setPendingTab(null)}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Unsaved changes</AlertDialogTitle>
+              <AlertDialogDescription>
+                You have unsaved changes on this tab. If you leave now, your changes will be lost.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Stay on this tab</AlertDialogCancel>
+              <AlertDialogAction onClick={handleConfirmTabChange}>
+                Discard changes
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
     </AppLayout>
   );
