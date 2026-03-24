@@ -3,12 +3,15 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { http } from "@/lib/http/client";
+import { useToast } from "@/components/ui/use-toast";
 
 const integrationsSchema = z.object({
   langfuse_public_key: z.string().max(255).optional().or(z.literal("")),
   langfuse_secret_key: z.string().max(255).optional().or(z.literal("")),
   langfuse_host: z.string().url("Must be a valid URL").max(512).optional().or(z.literal("")),
   otel_endpoint: z.string().max(512).optional().or(z.literal("")),
+  slack_webhook_url: z.string().url("Must be a valid URL").max(512).optional().or(z.literal("")),
+  pagerduty_integration_key: z.string().max(255).optional().or(z.literal("")),
 });
 
 type IntegrationsFormValues = z.infer<typeof integrationsSchema>;
@@ -16,16 +19,45 @@ type IntegrationsFormValues = z.infer<typeof integrationsSchema>;
 export default function SettingsIntegrations() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [testingSlack, setTestingSlack] = useState(false);
+  const [testingPD, setTestingPD] = useState(false);
+  const { toast } = useToast();
 
-  const { register, handleSubmit, formState: { errors } } = useForm<IntegrationsFormValues>({
+  const { register, handleSubmit, getValues, formState: { errors } } = useForm<IntegrationsFormValues>({
     resolver: zodResolver(integrationsSchema),
     defaultValues: {
       langfuse_public_key: "",
       langfuse_secret_key: "",
       langfuse_host: "https://cloud.langfuse.com",
       otel_endpoint: "",
+      slack_webhook_url: "",
+      pagerduty_integration_key: "",
     },
   });
+
+  async function testSlack() {
+    setTestingSlack(true);
+    try {
+      await http.post("/settings/integrations/test-slack", { slack_webhook_url: getValues("slack_webhook_url") });
+      toast({ title: "Test message sent to Slack" });
+    } catch {
+      toast({ title: "Slack test failed", variant: "destructive" });
+    } finally {
+      setTestingSlack(false);
+    }
+  }
+
+  async function testPagerDuty() {
+    setTestingPD(true);
+    try {
+      await http.post("/settings/integrations/test-pagerduty", { pagerduty_integration_key: getValues("pagerduty_integration_key") });
+      toast({ title: "Test incident sent to PagerDuty" });
+    } catch {
+      toast({ title: "PagerDuty test failed", variant: "destructive" });
+    } finally {
+      setTestingPD(false);
+    }
+  }
 
   async function onSubmit(data: IntegrationsFormValues) {
     setSaving(true);
@@ -126,6 +158,71 @@ export default function SettingsIntegrations() {
               gRPC endpoint for the OpenTelemetry Collector or compatible backend.
             </p>
           </div>
+        </div>
+
+        {/* Slack */}
+        <div className="space-y-4 p-5 rounded-lg border border-border bg-muted/50">
+          <div>
+            <h3 className="text-sm font-semibold text-foreground">Slack</h3>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Receive budget alerts and daily digests in a Slack channel via an Incoming Webhook.
+            </p>
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-sm font-medium text-foreground">Incoming Webhook URL</label>
+            <input
+              {...register("slack_webhook_url")}
+              placeholder="https://hooks.slack.com/services/..."
+              className="w-full bg-background border border-border rounded-md px-3 py-2 text-sm text-foreground font-mono focus:outline-none focus:border-blue-500"
+            />
+            {errors.slack_webhook_url && (
+              <p className="text-xs text-red-400">{errors.slack_webhook_url.message}</p>
+            )}
+            <p className="text-xs text-muted-foreground">
+              Create a webhook at <span className="font-mono">api.slack.com/apps</span> → Incoming Webhooks.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={testSlack}
+            disabled={testingSlack}
+            className="px-3 py-1.5 text-xs border border-border rounded-md hover:bg-accent disabled:opacity-50 transition-colors"
+          >
+            {testingSlack ? "Sending..." : "Send Test Message"}
+          </button>
+        </div>
+
+        {/* PagerDuty */}
+        <div className="space-y-4 p-5 rounded-lg border border-border bg-muted/50">
+          <div>
+            <h3 className="text-sm font-semibold text-foreground">PagerDuty</h3>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Create PagerDuty incidents for critical budget and error rate alerts.
+            </p>
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-sm font-medium text-foreground">Integration Key</label>
+            <input
+              {...register("pagerduty_integration_key")}
+              type="password"
+              placeholder="PagerDuty Events API v2 integration key"
+              className="w-full bg-background border border-border rounded-md px-3 py-2 text-sm text-foreground font-mono focus:outline-none focus:border-blue-500"
+            />
+            {errors.pagerduty_integration_key && (
+              <p className="text-xs text-red-400">{errors.pagerduty_integration_key.message}</p>
+            )}
+            <p className="text-xs text-muted-foreground">
+              Found in PagerDuty → Services → Integrations → Events API v2.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={testPagerDuty}
+            disabled={testingPD}
+            className="px-3 py-1.5 text-xs border border-border rounded-md hover:bg-accent disabled:opacity-50 transition-colors"
+          >
+            {testingPD ? "Sending..." : "Send Test Incident"}
+          </button>
         </div>
 
         <div className="flex items-center gap-3">

@@ -122,12 +122,13 @@ export interface Recommendation {
   implementation_guide?: string;
 }
 
-export type AlertType = 
+export type AlertType =
   | 'budget_threshold'
   | 'spend_spike'
   | 'daily_limit'
   | 'error_rate'
-  | 'new_savings';
+  | 'new_savings'
+  | 'predictive_budget';
 
 export type AlertSeverity = 'critical' | 'warning' | 'info';
 

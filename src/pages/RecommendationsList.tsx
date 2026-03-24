@@ -55,7 +55,7 @@ export default function RecommendationsList() {
 
   const [activeTab, setActiveTab] = useState<'active' | 'implemented' | 'dismissed' | 'snoozed'>('active');
   const [filter, setFilter] = useState<'all' | 'high' | 'medium' | 'low'>('all');
-  const [sortBy, setSortBy] = useState<'savings' | 'effort'>('savings');
+  const [sortBy, setSortBy] = useState<'savings' | 'effort' | 'confidence'>('savings');
 
   const [recommendations, setRecommendations] = useState<Recommendation[]>([]);
   const [summary, setSummary] = useState<{ active_count: number; total_savings: number } | null>(null);
@@ -117,16 +117,50 @@ export default function RecommendationsList() {
     }).format(amount);
   };
 
+  const CATEGORY_MAP: Record<string, string> = {
+    model_downgrade: 'Model Optimization',
+    model_version_lag: 'Model Optimization',
+    cross_provider_savings: 'Model Optimization',
+    tts_model_downgrade: 'Model Optimization',
+    duplicate_caching: 'Caching',
+    semantic_caching: 'Caching',
+    prompt_template_dedup: 'Caching',
+    tts_duplicate: 'Caching',
+    rate_limit_waste: 'Waste Detection',
+    retry_storm: 'Waste Detection',
+    token_waste: 'Waste Detection',
+    streaming_waste: 'Waste Detection',
+    context_window_waste: 'Waste Detection',
+    context_stuffing: 'Waste Detection',
+    agent_run_anomaly: 'Waste Detection',
+    off_peak_batch: 'Cost Allocation',
+    cheaper_embeddings: 'Cost Allocation',
+    embedding_dimension_reduction: 'Cost Allocation',
+    prompt_optimization: 'Cost Allocation',
+  };
+
+  const CATEGORY_ORDER = ['Model Optimization', 'Caching', 'Waste Detection', 'Cost Allocation'];
+  const CONFIDENCE_ORDER: Record<string, number> = { high: 0, medium: 1, low: 2 };
+  const EFFORT_ORDER: Record<string, number> = { easy: 1, low: 1, medium: 2, hard: 3 };
+
   const filteredRecs = recommendations
     .filter(rec => filter === 'all' || rec.severity === filter)
     .sort((a, b) => {
-      if (sortBy === 'savings') {
-        return b.monthly_savings - a.monthly_savings;
-      }
-      // Sort by effort: easy < medium < hard
-      const effortOrder: Record<string, number> = { easy: 1, medium: 2, hard: 3 };
-      return (effortOrder[a.effort] || 2) - (effortOrder[b.effort] || 2);
+      if (sortBy === 'savings') return b.monthly_savings - a.monthly_savings;
+      if (sortBy === 'confidence') return (CONFIDENCE_ORDER[a.severity] ?? 1) - (CONFIDENCE_ORDER[b.severity] ?? 1);
+      return (EFFORT_ORDER[a.effort] || 2) - (EFFORT_ORDER[b.effort] || 2);
     });
+
+  // Separate experimental (low confidence) from main list
+  const mainRecs = filteredRecs.filter(r => r.severity !== 'low');
+  const experimentalRecs = filteredRecs.filter(r => r.severity === 'low');
+
+  // Group by category
+  const groupedRecs = CATEGORY_ORDER.reduce((acc, cat) => {
+    const recs = mainRecs.filter(r => (CATEGORY_MAP[r.type] ?? 'Model Optimization') === cat);
+    if (recs.length > 0) acc[cat] = recs;
+    return acc;
+  }, {} as Record<string, typeof mainRecs>);
 
   const getRecommendationIcon = (type: string) => {
     return RECOMMENDATION_ICONS[type] || Lightbulb;
@@ -217,7 +251,8 @@ export default function RecommendationsList() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="savings">Sort by Savings</SelectItem>
-                    <SelectItem value="ease">Sort by Ease</SelectItem>
+                    <SelectItem value="confidence">Sort by Confidence</SelectItem>
+                    <SelectItem value="effort">Sort by Ease</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -225,78 +260,155 @@ export default function RecommendationsList() {
 
             {/* Recommendations List */}
             {filteredRecs.length > 0 ? (
-              <div className="space-y-4">
-                {filteredRecs.map((rec) => {
-                  const IconComponent = getRecommendationIcon(rec.type);
-                  const hasSavings = rec.monthly_savings > 0;
-                  return (
-                    <Card
-                      key={rec.id}
-                      className="border-border hover:border-brand-primary transition-colors cursor-pointer group"
-                      onClick={() => navigate(`/recommendations/${rec.id}`)}
-                    >
-                      <CardContent className="pt-6">
-                        <div className="flex items-start justify-between">
-                          <div className="flex items-start space-x-4 flex-1">
-                            <div className="p-2.5 rounded-lg bg-muted group-hover:bg-muted/80 transition-colors">
-                              <IconComponent className="w-5 h-5 text-muted-foreground" />
-                            </div>
-                            <div className="flex-1">
-                              <div className="flex items-center space-x-2 mb-2">
-                                <Badge
-                                  className={
-                                    rec.severity === 'high'
-                                      ? 'bg-danger text-white'
-                                      : rec.severity === 'medium'
-                                      ? 'bg-warning text-white'
-                                      : 'bg-info text-white'
-                                  }
-                                >
-                                  {rec.severity} impact
-                                </Badge>
-                                <Badge variant="outline">{rec.effort} effort</Badge>
-                                <Badge variant="outline">{rec.risk_level} risk</Badge>
-                              </div>
-                              <h3 className="text-xl font-semibold text-foreground mb-2 group-hover:text-brand-primary transition-colors">
-                                {rec.title}
-                              </h3>
-                              <p className="text-muted-foreground mb-3">{rec.description}</p>
-                              <div className="flex items-center space-x-4 text-sm text-muted-foreground">
-                                <span>{rec.affected_requests.toLocaleString()} requests affected</span>
-                                {rec.remind_at && (
-                                  <span className="text-warning">Snoozed until {new Date(rec.remind_at).toLocaleDateString()}</span>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-                          <div className="text-right ml-6 flex-shrink-0">
-                            {hasSavings ? (
-                              <>
-                                <div className="flex items-center space-x-2 mb-1">
-                                  <TrendingDown className="w-5 h-5 text-success" />
-                                  <span className="text-2xl font-bold text-success tabular-nums">
-                                    {formatCurrency(rec.monthly_savings)}
-                                  </span>
+              <div className="space-y-8">
+                {/* Grouped main recommendations */}
+                {Object.entries(groupedRecs).map(([category, recs]) => (
+                  <div key={category} className="space-y-4">
+                    <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">{category}</h3>
+                    {recs.map((rec) => {
+                      const IconComponent = getRecommendationIcon(rec.type);
+                      const hasSavings = rec.monthly_savings > 0;
+                      return (
+                        <Card
+                          key={rec.id}
+                          className="border-border hover:border-brand-primary transition-colors cursor-pointer group"
+                          onClick={() => navigate(`/recommendations/${rec.id}`)}
+                        >
+                          <CardContent className="pt-6">
+                            <div className="flex items-start justify-between">
+                              <div className="flex items-start space-x-4 flex-1">
+                                <div className="p-2.5 rounded-lg bg-muted group-hover:bg-muted/80 transition-colors">
+                                  <IconComponent className="w-5 h-5 text-muted-foreground" />
                                 </div>
-                                <p className="text-xs text-muted-foreground mb-4">per month</p>
-                              </>
-                            ) : (
-                              <p className="text-sm text-muted-foreground mb-4">Savings TBD</p>
-                            )}
-                            <Button
-                              size="sm"
-                              className="group-hover:bg-brand-primary group-hover:text-white transition-colors"
-                              onClick={(e) => { e.stopPropagation(); navigate(`/recommendations/${rec.id}`); }}
-                            >
-                              View Details
-                              <ArrowRight className="w-4 h-4 ml-2" />
-                            </Button>
-                          </div>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  );
-                })}
+                                <div className="flex-1">
+                                  <div className="flex items-center space-x-2 mb-2">
+                                    <Badge
+                                      className={
+                                        rec.severity === 'high'
+                                          ? 'bg-danger text-white'
+                                          : rec.severity === 'medium'
+                                          ? 'bg-warning text-white'
+                                          : 'bg-info text-white'
+                                      }
+                                    >
+                                      {rec.severity} impact
+                                    </Badge>
+                                    <Badge variant="outline">{rec.effort} effort</Badge>
+                                    <Badge variant="outline">{rec.risk_level} risk</Badge>
+                                    {(rec as any).is_ml_enhanced && (
+                                      <Badge className="bg-violet-600 text-white text-xs">ML</Badge>
+                                    )}
+                                  </div>
+                                  <h3 className="text-xl font-semibold text-foreground mb-2 group-hover:text-brand-primary transition-colors">
+                                    {rec.title}
+                                  </h3>
+                                  <p className="text-muted-foreground mb-3">{rec.description}</p>
+                                  <div className="flex items-center space-x-4 text-sm text-muted-foreground">
+                                    <span>{rec.affected_requests.toLocaleString()} requests affected</span>
+                                    {rec.remind_at && (
+                                      <span className="text-warning">Snoozed until {new Date(rec.remind_at).toLocaleDateString()}</span>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+                              <div className="text-right ml-6 flex-shrink-0">
+                                {hasSavings ? (
+                                  <>
+                                    <div className="flex items-center space-x-2 mb-1">
+                                      <TrendingDown className="w-5 h-5 text-success" />
+                                      <span className="text-2xl font-bold text-success tabular-nums">
+                                        {formatCurrency(rec.monthly_savings)}
+                                      </span>
+                                    </div>
+                                    <p className="text-xs text-muted-foreground mb-4">per month</p>
+                                  </>
+                                ) : (
+                                  <p className="text-sm text-muted-foreground mb-4">Savings TBD</p>
+                                )}
+                                <Button
+                                  size="sm"
+                                  className="group-hover:bg-brand-primary group-hover:text-white transition-colors"
+                                  onClick={(e) => { e.stopPropagation(); navigate(`/recommendations/${rec.id}`); }}
+                                >
+                                  View Details
+                                  <ArrowRight className="w-4 h-4 ml-2" />
+                                </Button>
+                              </div>
+                            </div>
+                          </CardContent>
+                        </Card>
+                      );
+                    })}
+                  </div>
+                ))}
+
+                {/* Experimental section — low-confidence recommendations */}
+                {experimentalRecs.length > 0 && (
+                  <div className="space-y-4">
+                    <div>
+                      <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Experimental</h3>
+                      <p className="text-xs text-muted-foreground mt-1">Lower confidence — treat as exploratory insights</p>
+                    </div>
+                    {experimentalRecs.map((rec) => {
+                      const IconComponent = getRecommendationIcon(rec.type);
+                      const hasSavings = rec.monthly_savings > 0;
+                      return (
+                        <Card
+                          key={rec.id}
+                          className="border-border border-dashed hover:border-brand-primary transition-colors cursor-pointer group opacity-80"
+                          onClick={() => navigate(`/recommendations/${rec.id}`)}
+                        >
+                          <CardContent className="pt-6">
+                            <div className="flex items-start justify-between">
+                              <div className="flex items-start space-x-4 flex-1">
+                                <div className="p-2.5 rounded-lg bg-muted group-hover:bg-muted/80 transition-colors">
+                                  <IconComponent className="w-5 h-5 text-muted-foreground" />
+                                </div>
+                                <div className="flex-1">
+                                  <div className="flex items-center space-x-2 mb-2">
+                                    <Badge className="bg-info text-white">low impact</Badge>
+                                    <Badge variant="outline">{rec.effort} effort</Badge>
+                                    <Badge variant="outline">{rec.risk_level} risk</Badge>
+                                  </div>
+                                  <h3 className="text-xl font-semibold text-foreground mb-2 group-hover:text-brand-primary transition-colors">
+                                    {rec.title}
+                                  </h3>
+                                  <p className="text-muted-foreground mb-3">{rec.description}</p>
+                                  <div className="flex items-center space-x-4 text-sm text-muted-foreground">
+                                    <span>{rec.affected_requests.toLocaleString()} requests affected</span>
+                                  </div>
+                                </div>
+                              </div>
+                              <div className="text-right ml-6 flex-shrink-0">
+                                {hasSavings ? (
+                                  <>
+                                    <div className="flex items-center space-x-2 mb-1">
+                                      <TrendingDown className="w-5 h-5 text-success" />
+                                      <span className="text-2xl font-bold text-success tabular-nums">
+                                        {formatCurrency(rec.monthly_savings)}
+                                      </span>
+                                    </div>
+                                    <p className="text-xs text-muted-foreground mb-4">per month</p>
+                                  </>
+                                ) : (
+                                  <p className="text-sm text-muted-foreground mb-4">Savings TBD</p>
+                                )}
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={(e) => { e.stopPropagation(); navigate(`/recommendations/${rec.id}`); }}
+                                >
+                                  View Details
+                                  <ArrowRight className="w-4 h-4 ml-2" />
+                                </Button>
+                              </div>
+                            </div>
+                          </CardContent>
+                        </Card>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             ) : recommendations.length === 0 && activeTab === 'active' ? (
               totalRequests !== null && totalRequests < 100 ? (

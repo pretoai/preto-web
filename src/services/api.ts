@@ -150,6 +150,10 @@ export const exportUsageCSV = USE_MOCK
 // Alias for backward compatibility
 export const getDailySpend = getUsageByDay;
 
+export const getDailySpendByModel = USE_MOCK
+  ? async (_params?: any) => []
+  : RealAPI.getDailySpendByModel;
+
 // ============================================================================
 // RECOMMENDATION OPERATIONS
 // ============================================================================

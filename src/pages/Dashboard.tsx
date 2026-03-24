@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { usePostHog } from 'posthog-js/react';
 import { Events } from '@/lib/analytics/events';
@@ -12,7 +12,7 @@ import { TrendingUp, TrendingDown, DollarSign, Activity, Zap, Lightbulb, Clock, 
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis, Cell, Pie, PieChart, Bar, BarChart } from 'recharts';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
 import { useDashboard } from '@/hooks/useDashboard';
-import { getUsageByModel, getUsageByFeature, getRecommendations, getRequests, generateRecommendations, getBillingInfo, getDashboardSavings, getBudgetSettings } from '@/services/api';
+import { getUsageByModel, getUsageByFeature, getRecommendations, getRequests, generateRecommendations, getBillingInfo, getDashboardSavings, getBudgetSettings, getDailySpendByModel, getForecast, getBudgetProjection } from '@/services/api';
 import { DashboardKPISkeleton, ChartSkeleton } from '@/components/common/SkeletonLoader';
 import ErrorMessage from '@/components/common/ErrorMessage';
 import FilterBanner from '@/components/dashboard/FilterBanner';
@@ -74,6 +74,8 @@ export default function Dashboard() {
   const [billingInfo, setBillingInfo] = useState<{ usage: number; limit: number; plan: string } | null>(null);
   const [savings, setSavings] = useState<{ total_usd: number; this_month_usd: number; routing_usd: number; caching_usd: number; recommendation_usd: number; routed_requests_today: number } | null>(null);
   const [budgetStatus, setBudgetStatus] = useState<{ enforcement_mode: string; monthly_spend_cap: number | null; current_month_spend_usd: number } | null>(null);
+  const [forecast, setForecast] = useState<{ dates: string[]; point: number[]; lower: number[]; upper: number[] } | null>(null);
+  const [budgetProjection, setBudgetProjection] = useState<{ projected_monthly_spend: number | null; exhaustion_date: string | null } | null>(null);
 
   const { onboardingComplete } = useAuth();
   const navigate = useNavigate();
@@ -115,11 +117,17 @@ export default function Dashboard() {
     getBudgetSettings().then((data) => setBudgetStatus(data)).catch(() => {});
   }, []);
 
+  // Fetch forecast and budget projection (mount-only, forward-looking)
+  useEffect(() => {
+    getForecast(30).then((res) => setForecast(res?.forecast ?? null)).catch(() => {});
+    getBudgetProjection().then((res) => setBudgetProjection(res)).catch(() => {});
+  }, []);
+
   // Fetch additional dashboard data
   useEffect(() => {
     const fetchDashboardData = async () => {
       try {
-        const [models, features, recs, requests] = await Promise.all([
+        const [models, features, recs, requests, dailyByModel] = await Promise.all([
           getUsageByModel({ start_date: startDate, end_date: endDate }),
           getUsageByFeature({ start_date: startDate, end_date: endDate }),
           getRecommendations('active'),
@@ -128,12 +136,14 @@ export default function Dashboard() {
             start_date: startDate,
             end_date: endDate,
           }),
+          getDailySpendByModel({ start_date: startDate, end_date: endDate }),
         ]);
 
         setModelBreakdown(models);
         setFeatureBreakdown(features);
         setRecommendations(recs || []);
         setRecentRequests(requests.items || []);
+        setDailySpend(dailyByModel || []);
       } catch (err) {
         console.error('Error fetching dashboard data:', err);
       }
@@ -196,6 +206,19 @@ export default function Dashboard() {
   };
 
   const CHART_COLORS = ['hsl(var(--chart-1))', 'hsl(var(--chart-2))', 'hsl(var(--chart-3))', 'hsl(var(--chart-4))', 'hsl(var(--chart-5))'];
+
+  // Merge historical spend with forecast for the Spend Over Time chart
+  const chartData = useMemo(() => {
+    const hist = dailySpend.map(d => ({ ...d }));
+    if (!forecast || !forecast.dates.length) return hist;
+    const todayStr = toLocalDateStr(new Date());
+    forecast.dates.forEach((date, i) => {
+      if (date > todayStr) {
+        hist.push({ date, forecast: forecast.point[i] });
+      }
+    });
+    return hist;
+  }, [dailySpend, forecast]);
   const PROVIDER_COLORS: Record<string, string> = {
     openai: '#10b981',
     anthropic: '#8b5cf6',
@@ -299,6 +322,21 @@ export default function Dashboard() {
           return null;
         })()}
 
+        {/* Budget Forecast Intersection Callout */}
+        {budgetProjection?.exhaustion_date && (
+          <div className="bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800 rounded-lg p-4 flex items-center gap-3">
+            <AlertTriangle className="h-5 w-5 text-amber-600 dark:text-amber-400 flex-shrink-0" />
+            <p className="text-sm text-amber-800 dark:text-amber-300 flex-1">
+              At current rate, you'll hit your budget on{' '}
+              <strong>{new Date(budgetProjection.exhaustion_date).toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}</strong>.
+              Projected month-end spend: <strong>{budgetProjection.projected_monthly_spend != null ? `$${budgetProjection.projected_monthly_spend.toFixed(2)}` : '—'}</strong>.
+            </p>
+            <Button size="sm" variant="outline" className="border-amber-400 text-amber-700 hover:bg-amber-100 shrink-0" onClick={() => navigate('/settings/budget')}>
+              Adjust Budget
+            </Button>
+          </div>
+        )}
+
         {/* Hero Savings Banner */}
         <Card className="border-green-200 dark:border-green-800 bg-gradient-to-r from-green-50 to-emerald-50 dark:from-green-950/20 dark:to-emerald-950/20">
           <CardContent className="pt-6 pb-6">
@@ -377,6 +415,22 @@ export default function Dashboard() {
                     {((savings.routing_usd / savings.total_usd) * 100).toFixed(0)}% of total savings
                   </p>
                 )}
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Projected Month-End KPI Card */}
+        {budgetProjection?.projected_monthly_spend != null && (
+          <Card className="border-indigo-100 dark:border-indigo-900 bg-gradient-to-r from-indigo-50 to-purple-50 dark:from-indigo-950/30 dark:to-purple-950/30">
+            <CardContent className="p-4 flex items-center gap-4">
+              <div className="p-2 bg-indigo-100 dark:bg-indigo-900/40 rounded-lg">
+                <TrendingUp className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Projected Month-End</p>
+                <p className="text-xl font-bold text-indigo-700 dark:text-indigo-300">{formatCurrency(budgetProjection.projected_monthly_spend)}</p>
+                <p className="text-xs text-muted-foreground">30-day AI cost forecast</p>
               </div>
             </CardContent>
           </Card>
@@ -495,7 +549,7 @@ export default function Dashboard() {
             <CardDescription>Daily cost breakdown by model</CardDescription>
           </CardHeader>
           <CardContent>
-            {dailySpend.length > 0 ? (
+            {chartData.length > 0 ? (
               <ChartContainer
                 config={{
                   spend: {
@@ -506,7 +560,7 @@ export default function Dashboard() {
                 className="h-[300px]"
               >
                 <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={dailySpend}>
+                  <AreaChart data={chartData}>
                     <XAxis
                       dataKey="date"
                       tickFormatter={(value) => new Date(value).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
@@ -519,7 +573,7 @@ export default function Dashboard() {
                       fontSize={12}
                     />
                     <ChartTooltip content={<ChartTooltipContent />} />
-                    {Object.keys(dailySpend[0] || {}).filter(k => k !== 'date').map((model, idx) => (
+                    {Object.keys(dailySpend[0] || {}).filter(k => k !== 'date' && k !== 'forecast').map((model, idx) => (
                       <Area
                         key={model}
                         type="monotone"
@@ -530,6 +584,18 @@ export default function Dashboard() {
                         fillOpacity={0.6}
                       />
                     ))}
+                    {forecast && (
+                      <Area
+                        type="monotone"
+                        dataKey="forecast"
+                        stroke="#6366f1"
+                        strokeDasharray="5 5"
+                        fill="none"
+                        dot={false}
+                        name="Forecast"
+                        connectNulls
+                      />
+                    )}
                   </AreaChart>
                 </ResponsiveContainer>
               </ChartContainer>

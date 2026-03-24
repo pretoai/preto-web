@@ -391,6 +391,23 @@ export async function exportUsageCSV(params: {
 // Alias for backward compatibility
 export const getDailySpend = getUsageByDay;
 
+// Per-model daily spend pivot (for "Spend Over Time" chart)
+export async function getDailySpendByModel(params: {
+  start_date?: string;
+  end_date?: string;
+}): Promise<DailySpend[]> {
+  const response = await http.get<{ trend: any[]; summary: any[] }>('/usage/by-model', { params });
+  const trend = response.trend || [];
+  const byDate: Record<string, Record<string, number>> = {};
+  for (const row of trend) {
+    if (!byDate[row.date]) byDate[row.date] = {};
+    byDate[row.date][row.model] = (byDate[row.date][row.model] || 0) + (row.cost_cents || 0) / 100;
+  }
+  return Object.entries(byDate)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([date, models]) => ({ date, ...models }));
+}
+
 // ============================================================================
 // RECOMMENDATION OPERATIONS
 // ============================================================================

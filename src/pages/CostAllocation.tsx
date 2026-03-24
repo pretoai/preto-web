@@ -27,6 +27,13 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet';
+import {
   Table,
   TableBody,
   TableCell,
@@ -34,9 +41,24 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import {
+  AreaChart,
+  Area,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+  Legend,
+} from 'recharts';
 import LoadingSpinner from '@/components/common/LoadingSpinner';
 import ErrorMessage from '@/components/common/ErrorMessage';
 import { http } from '@/lib/http/client';
+
+const CHART_COLORS = [
+  '#6366f1', '#f59e0b', '#10b981', '#3b82f6', '#ef4444',
+  '#8b5cf6', '#ec4899', '#14b8a6', '#f97316', '#84cc16',
+];
 
 interface CostCenterMapping {
   match_type: string;
@@ -67,6 +89,26 @@ interface AllocationReport {
   allocations: Allocation[];
 }
 
+interface TimeSeries {
+  period: string;
+  cost_centers: string[];
+  series: Array<Record<string, string | number>>;
+}
+
+interface BreakdownItem {
+  model: string;
+  cost_usd: number;
+  request_count: number;
+  percentage: number;
+}
+
+interface Breakdown {
+  cost_center_id: number;
+  cost_center_name: string;
+  period: string;
+  breakdown: BreakdownItem[];
+}
+
 const MATCH_TYPES = [
   { value: 'feature', label: 'Feature' },
   { value: 'user', label: 'User' },
@@ -90,6 +132,10 @@ function useCostAllocation() {
   const { toast } = useToast();
   const [costCenters, setCostCenters] = useState<CostCenter[]>([]);
   const [report, setReport] = useState<AllocationReport | null>(null);
+  const [timeSeries, setTimeSeries] = useState<TimeSeries | null>(null);
+  const [breakdown, setBreakdown] = useState<Breakdown | null>(null);
+  const [breakdownLoading, setBreakdownLoading] = useState(false);
+  const [selectedAlloc, setSelectedAlloc] = useState<Allocation | null>(null);
   const [loading, setLoading] = useState(true);
   const [reportLoading, setReportLoading] = useState(false);
   const [error, setError] = useState<Error | null>(null);
@@ -126,12 +172,31 @@ function useCostAllocation() {
   const fetchReport = useCallback(async () => {
     try {
       setReportLoading(true);
-      const data = await http.get<AllocationReport>(`/cost-centers/report?period=${selectedPeriod}`);
-      setReport(data);
+      const [reportData, tsData] = await Promise.all([
+        http.get<AllocationReport>(`/cost-centers/report?period=${selectedPeriod}`),
+        http.get<TimeSeries>(`/cost-centers/time-series?period=${selectedPeriod}`).catch(() => null),
+      ]);
+      setReport(reportData);
+      setTimeSeries(tsData);
     } catch (err) {
       console.error('Failed to fetch report:', err);
     } finally {
       setReportLoading(false);
+    }
+  }, [selectedPeriod]);
+
+  const fetchBreakdown = useCallback(async (alloc: Allocation) => {
+    if (alloc.cost_center_id === null) return;
+    setSelectedAlloc(alloc);
+    setBreakdown(null);
+    setBreakdownLoading(true);
+    try {
+      const data = await http.get<Breakdown>(`/cost-centers/${alloc.cost_center_id}/breakdown?period=${selectedPeriod}`);
+      setBreakdown(data);
+    } catch (err) {
+      console.error('Failed to fetch breakdown:', err);
+    } finally {
+      setBreakdownLoading(false);
     }
   }, [selectedPeriod]);
 
@@ -216,6 +281,12 @@ function useCostAllocation() {
   return {
     costCenters,
     report,
+    timeSeries,
+    breakdown,
+    breakdownLoading,
+    selectedAlloc,
+    setSelectedAlloc,
+    fetchBreakdown,
     loading,
     reportLoading,
     error,
@@ -251,6 +322,12 @@ function useCostAllocation() {
 function CostAllocationUI({
   costCenters,
   report,
+  timeSeries,
+  breakdown,
+  breakdownLoading,
+  selectedAlloc,
+  setSelectedAlloc,
+  fetchBreakdown,
   reportLoading,
   selectedPeriod,
   setSelectedPeriod,
@@ -280,6 +357,12 @@ function CostAllocationUI({
 }: {
   costCenters: CostCenter[];
   report: AllocationReport | null;
+  timeSeries: TimeSeries | null;
+  breakdown: Breakdown | null;
+  breakdownLoading: boolean;
+  selectedAlloc: Allocation | null;
+  setSelectedAlloc: (v: Allocation | null) => void;
+  fetchBreakdown: (alloc: Allocation) => void;
   reportLoading: boolean;
   selectedPeriod: string;
   setSelectedPeriod: (v: string) => void;
@@ -529,12 +612,55 @@ function CostAllocationUI({
         </div>
       )}
 
+      {/* Stacked Area Chart */}
+      {timeSeries && timeSeries.series.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Cost Trend by Center</CardTitle>
+            <CardDescription>Daily spend breakdown for {timeSeries.period}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ResponsiveContainer width="100%" height={260}>
+              <AreaChart data={timeSeries.series} margin={{ top: 4, right: 16, left: 0, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                <XAxis
+                  dataKey="date"
+                  tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }}
+                  tickFormatter={(v) => v.slice(5)}
+                />
+                <YAxis
+                  tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }}
+                  tickFormatter={(v) => `$${v}`}
+                  width={50}
+                />
+                <Tooltip
+                  formatter={(value: number, name: string) => [`$${value.toFixed(2)}`, name]}
+                  contentStyle={{ backgroundColor: 'hsl(var(--background))', border: '1px solid hsl(var(--border))' }}
+                />
+                <Legend />
+                {timeSeries.cost_centers.map((name, i) => (
+                  <Area
+                    key={name}
+                    type="monotone"
+                    dataKey={name}
+                    stackId="1"
+                    stroke={CHART_COLORS[i % CHART_COLORS.length]}
+                    fill={CHART_COLORS[i % CHART_COLORS.length]}
+                    fillOpacity={0.6}
+                  />
+                ))}
+              </AreaChart>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
+      )}
+
       {/* Allocation Table */}
       {report && (
         <Card>
           <CardHeader>
             <CardTitle>Allocation Breakdown</CardTitle>
-            <CardDescription>Cost allocation for {report.period}</CardDescription>
+            <CardDescription>Cost allocation for {report.period} — click a row to see model breakdown</CardDescription>
           </CardHeader>
           <CardContent>
             {reportLoading ? (
@@ -552,13 +678,20 @@ function CostAllocationUI({
                 </TableHeader>
                 <TableBody>
                   {report.allocations.map((alloc, idx) => (
-                    <TableRow key={idx}>
+                    <TableRow
+                      key={idx}
+                      className={alloc.cost_center_id !== null ? 'cursor-pointer hover:bg-muted/50' : ''}
+                      onClick={() => { if (alloc.cost_center_id !== null) fetchBreakdown(alloc); }}
+                    >
                       <TableCell className="font-medium">
                         {alloc.cost_center_name}
                         {alloc.cost_center_name === 'Unassigned' && (
                           <Badge variant="secondary" className="ml-2">
                             Unassigned
                           </Badge>
+                        )}
+                        {alloc.cost_center_id !== null && (
+                          <ArrowRight className="inline ml-1 h-3 w-3 text-muted-foreground opacity-0 group-hover:opacity-100" />
                         )}
                       </TableCell>
                       <TableCell>{alloc.owner_email || '\u2014'}</TableCell>
@@ -577,6 +710,44 @@ function CostAllocationUI({
           </CardContent>
         </Card>
       )}
+
+      {/* Drill-down Sheet */}
+      <Sheet open={!!selectedAlloc} onOpenChange={(open) => { if (!open) setSelectedAlloc(null); }}>
+        <SheetContent className="w-[480px] sm:w-[540px]">
+          <SheetHeader>
+            <SheetTitle>{selectedAlloc?.cost_center_name} — Model Breakdown</SheetTitle>
+            <SheetDescription>{selectedPeriod}</SheetDescription>
+          </SheetHeader>
+          <div className="mt-6">
+            {breakdownLoading ? (
+              <LoadingSpinner />
+            ) : breakdown && breakdown.breakdown.length > 0 ? (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Model</TableHead>
+                    <TableHead className="text-right">Cost</TableHead>
+                    <TableHead className="text-right">Requests</TableHead>
+                    <TableHead className="text-right">Share</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {breakdown.breakdown.map((item, i) => (
+                    <TableRow key={i}>
+                      <TableCell className="font-mono text-xs">{item.model}</TableCell>
+                      <TableCell className="text-right tabular-nums">${item.cost_usd.toFixed(2)}</TableCell>
+                      <TableCell className="text-right tabular-nums">{item.request_count.toLocaleString()}</TableCell>
+                      <TableCell className="text-right tabular-nums">{item.percentage}%</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            ) : (
+              <p className="text-sm text-muted-foreground text-center py-8">No data for this period</p>
+            )}
+          </div>
+        </SheetContent>
+      </Sheet>
 
       {/* Cost Centers List */}
       <Card>

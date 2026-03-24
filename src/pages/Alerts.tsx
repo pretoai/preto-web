@@ -57,6 +57,7 @@ const ALERT_TYPES: { value: AlertType; label: string; description: string }[] = 
   { value: 'daily_limit', label: 'Daily Limit', description: 'Alert when daily spend hits limit' },
   { value: 'error_rate', label: 'Error Rate', description: 'Monitor API error rates' },
   { value: 'new_savings', label: 'New Savings', description: 'New cost optimization found' },
+  { value: 'predictive_budget', label: 'Predictive Budget', description: 'AI forecast warns before budget is exceeded' },
 ];
 
 const ALERT_TEMPLATES = [
@@ -73,6 +74,7 @@ const ALERT_TYPE_COLORS: Record<string, string> = {
   error_rate: 'border-l-red-500',
   daily_limit: 'border-l-yellow-500',
   new_savings: 'border-l-blue-500',
+  predictive_budget: 'border-l-purple-500',
 };
 
 // Plan tier requirements for notification channels
