@@ -23,6 +23,15 @@ interface Webhook {
   created_at: string;
 }
 
+interface DeliveryLog {
+  event_type: string;
+  status_code: number | null;
+  attempts: number;
+  success: boolean;
+  error: string | null;
+  delivered_at: string;
+}
+
 const EVENT_TYPES = [
   { value: "budget_alert", label: "Budget Alerts" },
   { value: "spend_spike", label: "Spend Spikes" },
@@ -39,6 +48,9 @@ export default function SettingsWebhooks() {
   const [testing, setTesting] = useState<number | null>(null);
   const [testResult, setTestResult] = useState<{ id: number; success: boolean; message: string } | null>(null);
   const [saving, setSaving] = useState(false);
+  const [expandedDeliveries, setExpandedDeliveries] = useState<number | null>(null);
+  const [deliveries, setDeliveries] = useState<DeliveryLog[]>([]);
+  const [deliveriesLoading, setDeliveriesLoading] = useState(false);
 
   const { register, handleSubmit, reset, setValue, watch, formState: { errors } } = useForm<WebhookFormValues>({
     resolver: zodResolver(webhookSchema),
@@ -126,6 +138,24 @@ export default function SettingsWebhooks() {
     }
   }
 
+  async function toggleDeliveries(id: number) {
+    if (expandedDeliveries === id) {
+      setExpandedDeliveries(null);
+      return;
+    }
+    setExpandedDeliveries(id);
+    setDeliveries([]);
+    setDeliveriesLoading(true);
+    try {
+      const data = await http.get<{ deliveries: DeliveryLog[] }>(`/webhooks/${id}/deliveries`);
+      setDeliveries(data.deliveries);
+    } catch {
+      setDeliveries([]);
+    } finally {
+      setDeliveriesLoading(false);
+    }
+  }
+
   function toggleEvent(event: string) {
     const current = selectedEvents || [];
     if (current.includes(event)) {
@@ -179,6 +209,12 @@ export default function SettingsWebhooks() {
                 </div>
                 <div className="flex items-center gap-2">
                   <button
+                    onClick={() => toggleDeliveries(webhook.id)}
+                    className="px-3 py-1 text-xs border border-border rounded-md text-muted-foreground hover:text-foreground hover:border-border/70 transition-colors"
+                  >
+                    {expandedDeliveries === webhook.id ? "Hide Log" : "Delivery Log"}
+                  </button>
+                  <button
                     onClick={() => handleTest(webhook.id)}
                     disabled={testing === webhook.id}
                     className="px-3 py-1 text-xs border border-border rounded-md text-muted-foreground hover:text-foreground hover:border-border/70 disabled:opacity-50 transition-colors"
@@ -210,6 +246,47 @@ export default function SettingsWebhooks() {
               {testResult && testResult.id === webhook.id && (
                 <div className={`text-xs px-3 py-2 rounded-md ${testResult.success ? "bg-green-500/10 text-green-400" : "bg-red-500/10 text-red-400"}`}>
                   {testResult.message}
+                </div>
+              )}
+
+              {/* Delivery Log */}
+              {expandedDeliveries === webhook.id && (
+                <div className="border-t border-border pt-3 space-y-2">
+                  <p className="text-xs font-medium text-muted-foreground">Recent Deliveries</p>
+                  {deliveriesLoading ? (
+                    <p className="text-xs text-muted-foreground">Loading...</p>
+                  ) : deliveries.length === 0 ? (
+                    <p className="text-xs text-muted-foreground italic">No deliveries yet.</p>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-xs">
+                        <thead>
+                          <tr className="text-muted-foreground">
+                            <th className="text-left py-1 pr-3 font-medium">Event</th>
+                            <th className="text-left py-1 pr-3 font-medium">Status</th>
+                            <th className="text-left py-1 pr-3 font-medium">Attempts</th>
+                            <th className="text-left py-1 font-medium">Time</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {deliveries.map((d, i) => (
+                            <tr key={i} className="border-t border-border/50">
+                              <td className="py-1.5 pr-3 font-mono text-foreground">{d.event_type}</td>
+                              <td className="py-1.5 pr-3">
+                                <span className={`px-1.5 py-0.5 rounded text-xs font-medium ${d.success ? "bg-green-500/10 text-green-400" : "bg-red-500/10 text-red-400"}`}>
+                                  {d.status_code ?? (d.success ? "200" : "ERR")}
+                                </span>
+                              </td>
+                              <td className="py-1.5 pr-3 text-muted-foreground">{d.attempts}</td>
+                              <td className="py-1.5 text-muted-foreground">
+                                {new Date(d.delivered_at).toLocaleString()}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
                 </div>
               )}
             </div>

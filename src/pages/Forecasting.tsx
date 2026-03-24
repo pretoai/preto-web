@@ -4,7 +4,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Progress } from '@/components/ui/progress';
-import { TrendingUp, TrendingDown, AlertTriangle, Calendar, DollarSign, BarChart3, Bell, Target } from 'lucide-react';
+import { Tooltip as UITooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { TrendingUp, TrendingDown, AlertTriangle, Calendar, DollarSign, BarChart3, Bell, Target, Info } from 'lucide-react';
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis, ReferenceLine } from 'recharts';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
 import { getForecast, getForecastAnomalies, getBudgetProjection } from '@/services/api';
@@ -123,7 +124,21 @@ export default function Forecasting() {
         {/* Header */}
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-bold text-foreground">Cost Forecasting</h1>
+            <div className="flex items-center gap-2">
+              <h1 className="text-2xl font-bold text-foreground">Cost Forecasting</h1>
+              <TooltipProvider>
+                <UITooltip>
+                  <TooltipTrigger>
+                    <Info className="h-4 w-4 text-muted-foreground" />
+                  </TooltipTrigger>
+                  <TooltipContent className="max-w-xs text-xs">
+                    Forecasts use exponential smoothing on up to 90 days of historical data.
+                    Accuracy may be lower with less than 30 days of history or highly irregular usage.
+                    We recommend A/B testing before making provider or model switches.
+                  </TooltipContent>
+                </UITooltip>
+              </TooltipProvider>
+            </div>
             <p className="text-muted-foreground mt-1">
               {isInsufficientData
                 ? 'Building your forecast model — more data needed'
