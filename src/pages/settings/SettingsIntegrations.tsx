@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -23,7 +23,7 @@ export default function SettingsIntegrations() {
   const [testingPD, setTestingPD] = useState(false);
   const { toast } = useToast();
 
-  const { register, handleSubmit, getValues, formState: { errors } } = useForm<IntegrationsFormValues>({
+  const { register, handleSubmit, getValues, reset, formState: { errors } } = useForm<IntegrationsFormValues>({
     resolver: zodResolver(integrationsSchema),
     defaultValues: {
       langfuse_public_key: "",
@@ -34,6 +34,12 @@ export default function SettingsIntegrations() {
       pagerduty_integration_key: "",
     },
   });
+
+  useEffect(() => {
+    http.get<IntegrationsFormValues>("/settings/integrations")
+      .then((data) => reset(data))
+      .catch(() => {});
+  }, [reset]);
 
   async function testSlack() {
     setTestingSlack(true);
