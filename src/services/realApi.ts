@@ -183,6 +183,7 @@ export async function getRequests(params: {
       id: log.request_id,
       workspace_id: log.workspace_id ?? '',
       timestamp: log.timestamp,
+      provider: log.provider,
       model: log.model,
       input_tokens: log.prompt_tokens,
       output_tokens: log.completion_tokens,
@@ -213,6 +214,7 @@ export async function getRequest(requestId: string): Promise<Request> {
     id: log.request_id,
     workspace_id: log.workspace_id ?? '',
     timestamp: log.timestamp,
+    provider: log.provider,
     model: log.model,
     input_tokens: log.prompt_tokens,
     output_tokens: log.completion_tokens,
@@ -300,6 +302,22 @@ export async function getUsageByModel(params: {
   const totalCost = summary.reduce((sum: number, item: any) => sum + (item.cost_cents || 0), 0);
   return summary.map((item: any) => ({
     name: item.model,
+    requests: item.request_count,
+    tokens: item.total_tokens,
+    cost: (item.cost_cents || 0) / 100,
+    percentage: totalCost > 0 ? ((item.cost_cents || 0) / totalCost) * 100 : 0,
+  }));
+}
+
+export async function getUsageByProvider(params: {
+  start_date?: string;
+  end_date?: string;
+}): Promise<UsageBreakdown[]> {
+  const response = await http.get<{ breakdown: any[] }>('/usage/by-provider', { params });
+  const breakdown = response.breakdown || [];
+  const totalCost = breakdown.reduce((sum: number, item: any) => sum + (item.cost_cents || 0), 0);
+  return breakdown.map((item: any) => ({
+    name: item.provider,
     requests: item.request_count,
     tokens: item.total_tokens,
     cost: (item.cost_cents || 0) / 100,
@@ -865,6 +883,15 @@ export async function updateRoutingConfig(data: Partial<RoutingConfig>): Promise
 
 export async function enableLiveRouting(): Promise<RoutingConfig> {
   return http.post<RoutingConfig>('/routing/config/enable-live');
+}
+
+export async function getDryRunSavings(): Promise<{
+  simulated_requests: number;
+  projected_savings_usd: number;
+  baseline_cost_usd: number;
+  projection_period_days: number;
+}> {
+  return http.get('/routing/dry-run-savings');
 }
 
 export async function getRoutingRules(): Promise<RoutingRule[]> {

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import {
   getUsageByModel,
+  getUsageByProvider,
   getUsageByFeature,
   getUsageByUser,
   getUsageByDay,
@@ -8,7 +9,7 @@ import {
 } from '@/services/api';
 import type { UsageBreakdown, DailySpend } from '@/types';
 
-type ViewType = 'model' | 'feature' | 'user' | 'day' | 'hour';
+type ViewType = 'model' | 'provider' | 'feature' | 'user' | 'day' | 'hour';
 
 interface UseUsageParams {
   view: ViewType;
@@ -35,6 +36,9 @@ export function useUsage({ view, startDate, endDate }: UseUsageParams) {
       switch (view) {
         case 'model':
           result = await getUsageByModel(params);
+          break;
+        case 'provider':
+          result = await getUsageByProvider(params);
           break;
         case 'feature':
           result = await getUsageByFeature(params);

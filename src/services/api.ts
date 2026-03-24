@@ -123,6 +123,10 @@ export const getUsageByModel = USE_MOCK
   ? MockDataService.getUsageByModel.bind(MockDataService)
   : RealAPI.getUsageByModel;
 
+export const getUsageByProvider = USE_MOCK
+  ? async () => []
+  : RealAPI.getUsageByProvider;
+
 export const getUsageByFeature = USE_MOCK
   ? MockDataService.getUsageByFeature.bind(MockDataService)
   : RealAPI.getUsageByFeature;
@@ -389,6 +393,10 @@ export const updateRoutingConfig = USE_MOCK
 export const enableLiveRouting = USE_MOCK
   ? async () => ({ enabled: true, dry_run: false, dry_run_override: false, confidence_threshold: 0.6, mode: 'rule_based', paused_reason: null, simulation_ready: false })
   : RealAPI.enableLiveRouting;
+
+export const getDryRunSavings = USE_MOCK
+  ? async () => ({ simulated_requests: 0, projected_savings_usd: 0, baseline_cost_usd: 0, projection_period_days: 0 })
+  : RealAPI.getDryRunSavings;
 
 export const getRoutingRules = USE_MOCK
   ? async () => []

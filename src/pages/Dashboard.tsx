@@ -8,11 +8,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { TrendingUp, TrendingDown, DollarSign, Activity, Zap, Lightbulb, Clock, Tag, Wrench, X, AlertTriangle, PiggyBank, Shuffle, Copy, CheckCircle, ArrowRight, Rocket } from 'lucide-react';
+import { TrendingUp, TrendingDown, DollarSign, Activity, Zap, Lightbulb, Clock, Tag, Wrench, X, AlertTriangle, PiggyBank, Shuffle, Copy, CheckCircle, ArrowRight, Rocket, Gauge } from 'lucide-react';
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis, Cell, Pie, PieChart, Bar, BarChart } from 'recharts';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
 import { useDashboard } from '@/hooks/useDashboard';
-import { getUsageByModel, getUsageByFeature, getRecommendations, getRequests, generateRecommendations, getBillingInfo, getDashboardSavings } from '@/services/api';
+import { getUsageByModel, getUsageByFeature, getRecommendations, getRequests, generateRecommendations, getBillingInfo, getDashboardSavings, getBudgetSettings } from '@/services/api';
 import { DashboardKPISkeleton, ChartSkeleton } from '@/components/common/SkeletonLoader';
 import ErrorMessage from '@/components/common/ErrorMessage';
 import FilterBanner from '@/components/dashboard/FilterBanner';
@@ -73,6 +73,7 @@ export default function Dashboard() {
   const [generatingRecs, setGeneratingRecs] = useState(false);
   const [billingInfo, setBillingInfo] = useState<{ usage: number; limit: number; plan: string } | null>(null);
   const [savings, setSavings] = useState<{ total_usd: number; this_month_usd: number; routing_usd: number; caching_usd: number; recommendation_usd: number; routed_requests_today: number } | null>(null);
+  const [budgetStatus, setBudgetStatus] = useState<{ enforcement_mode: string; monthly_spend_cap: number | null; current_month_spend_usd: number } | null>(null);
 
   const { onboardingComplete } = useAuth();
   const navigate = useNavigate();
@@ -107,6 +108,11 @@ export default function Dashboard() {
   // Fetch savings summary for hero card
   useEffect(() => {
     getDashboardSavings().then((data) => setSavings(data)).catch(() => {});
+  }, []);
+
+  // Fetch budget settings for progress card and banners
+  useEffect(() => {
+    getBudgetSettings().then((data) => setBudgetStatus(data)).catch(() => {});
   }, []);
 
   // Fetch additional dashboard data
@@ -249,6 +255,41 @@ export default function Dashboard() {
           </Select>
         </div>
 
+        {/* Budget Status Banners — shown when budget enforcement is active */}
+        {budgetStatus && budgetStatus.enforcement_mode !== 'none' && budgetStatus.monthly_spend_cap && (() => {
+          const pct = budgetStatus.current_month_spend_usd / budgetStatus.monthly_spend_cap;
+          const cap = budgetStatus.monthly_spend_cap;
+          const spend = budgetStatus.current_month_spend_usd;
+          const isHard = budgetStatus.enforcement_mode === 'hard';
+          if (spend >= cap && isHard) {
+            return (
+              <div className="bg-red-600 text-white px-4 py-3 rounded-lg flex items-center gap-3">
+                <AlertTriangle className="w-5 h-5 flex-shrink-0" />
+                <p className="text-sm font-medium flex-1">
+                  Monthly budget reached — new requests are being blocked. {formatCurrency(spend)} spent of {formatCurrency(cap)} cap.
+                </p>
+                <Button size="sm" variant="secondary" className="bg-white text-red-600 hover:bg-red-50 shrink-0" onClick={() => navigate('/settings/budget')}>
+                  Adjust Budget
+                </Button>
+              </div>
+            );
+          }
+          if (pct >= 0.9) {
+            return (
+              <div className="bg-yellow-50 dark:bg-yellow-950/20 border border-yellow-200 dark:border-yellow-800 px-4 py-3 rounded-lg flex items-center gap-3">
+                <AlertTriangle className="w-5 h-5 text-yellow-600 dark:text-yellow-400 flex-shrink-0" />
+                <p className="text-sm font-medium text-yellow-800 dark:text-yellow-300 flex-1">
+                  Approaching your {formatCurrency(cap)} monthly budget — {Math.round(pct * 100)}% used ({formatCurrency(spend)} spent).
+                </p>
+                <Button size="sm" variant="outline" className="border-yellow-400 text-yellow-700 hover:bg-yellow-100 shrink-0" onClick={() => navigate('/settings/budget')}>
+                  View Budget
+                </Button>
+              </div>
+            );
+          }
+          return null;
+        })()}
+
         {/* Hero Savings Banner */}
         <Card className="border-green-200 dark:border-green-800 bg-gradient-to-r from-green-50 to-emerald-50 dark:from-green-950/20 dark:to-emerald-950/20">
           <CardContent className="pt-6 pb-6">
@@ -372,6 +413,45 @@ export default function Dashboard() {
 
         {/* Dashboard body — only show when there are requests */}
         {kpiData && !loading && !error && kpiData.total_requests > 0 && <KPICards data={kpiData} />}
+
+        {/* Budget Progress Card — shown when cap is set, regardless of request count */}
+        {budgetStatus && budgetStatus.enforcement_mode !== 'none' && budgetStatus.monthly_spend_cap && (() => {
+          const pct = Math.min(budgetStatus.current_month_spend_usd / budgetStatus.monthly_spend_cap, 1.1);
+          const pctDisplay = Math.round(Math.min(pct, 1) * 100);
+          const isHard = budgetStatus.enforcement_mode === 'hard';
+          const barColor = pct >= 1 ? 'bg-red-500' : pct >= 0.9 ? 'bg-yellow-500' : 'bg-blue-500';
+          const now = new Date();
+          const resetDate = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+          const resetStr = resetDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+          return (
+            <Card className="border-border">
+              <CardContent className="pt-4 pb-4">
+                <div className="flex items-center gap-4">
+                  <div className="p-2 bg-muted rounded-lg">
+                    <Gauge className="w-5 h-5 text-muted-foreground" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-sm font-medium text-foreground">
+                        {formatCurrency(budgetStatus.current_month_spend_usd)} / {formatCurrency(budgetStatus.monthly_spend_cap)} budget used
+                      </span>
+                      <span className="text-sm font-semibold text-muted-foreground">{pctDisplay}%</span>
+                    </div>
+                    <div className="w-full bg-muted rounded-full h-2">
+                      <div className={`h-2 rounded-full transition-all ${barColor}`} style={{ width: `${pctDisplay}%` }} />
+                    </div>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      {isHard ? 'Hard cap' : 'Soft cap'} · resets {resetStr}
+                    </p>
+                  </div>
+                  <Button size="sm" variant="ghost" className="shrink-0 text-xs" onClick={() => navigate('/settings/budget')}>
+                    Manage
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          );
+        })()}
 
         {/* All charts & widgets hidden when zero requests */}
         {(!kpiData || kpiData.total_requests > 0) && (() => {

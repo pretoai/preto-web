@@ -9,6 +9,7 @@ import {
   deleteRoutingRule,
   getRoutingPresets,
   applyRoutingPreset,
+  getDryRunSavings,
 } from "@/services/api";
 import type { RoutingConfig, RoutingRule } from "@/services/realApi";
 import type { RoutingPreset } from "@/types";
@@ -25,6 +26,7 @@ export default function SettingsRouting() {
   const [ruleForm, setRuleForm] = useState({ name: "", max_tokens: "", target_model: "", target_provider: "openai" });
   const [presets, setPresets] = useState<RoutingPreset[]>([]);
   const [applyingPreset, setApplyingPreset] = useState<string | null>(null);
+  const [dryRunSavings, setDryRunSavings] = useState<{ projected_savings_usd: number; simulated_requests: number; projection_period_days: number } | null>(null);
 
   useEffect(() => {
     Promise.all([fetchConfig(), fetchRules(), fetchPresets()]).finally(() => setLoading(false));
@@ -34,6 +36,9 @@ export default function SettingsRouting() {
     try {
       const data = await getRoutingConfig();
       setConfig(data);
+      if (data.enabled && data.dry_run_override) {
+        getDryRunSavings().then(setDryRunSavings).catch(() => {});
+      }
     } catch {
       setConfig({ enabled: false, dry_run: true, dry_run_override: true, confidence_threshold: 0.6, mode: "rule_based", paused_reason: null, simulation_ready: false });
     }
@@ -159,8 +164,18 @@ export default function SettingsRouting() {
             <div>
               <p className="text-sm text-blue-400 font-medium">Simulation Mode Active</p>
               <p className="text-xs text-blue-300/80 mt-1">
-                Auto-routing is in simulation mode for the first 14 days. No actual model substitution is happening.
+                Auto-routing is observing traffic for the first 14 days. No actual model substitution is happening.
               </p>
+              {dryRunSavings && dryRunSavings.simulated_requests > 0 && (
+                <p className="text-xs text-blue-300 mt-2 font-medium">
+                  If routing were live this month, you would have saved an estimated{' '}
+                  <span className="text-blue-200 font-bold">
+                    ${dryRunSavings.projected_savings_usd.toFixed(2)}
+                  </span>{' '}
+                  across {dryRunSavings.simulated_requests.toLocaleString()} simulated requests
+                  {dryRunSavings.projection_period_days > 0 && ` over ${dryRunSavings.projection_period_days} days`}.
+                </p>
+              )}
             </div>
           </div>
           {config.simulation_ready && (

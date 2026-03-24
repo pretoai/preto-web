@@ -499,8 +499,9 @@ export default function RequestLogs() {
                     <TableHeader>
                       <TableRow>
                         <TableHead>Timestamp</TableHead>
-                        <TableHead>Model</TableHead>
-                        {hasRoutingData && <TableHead>Routing</TableHead>}
+                        <TableHead>Provider</TableHead>
+                        <TableHead>Requested Model</TableHead>
+                        {hasRoutingData && <TableHead>Routed Model</TableHead>}
                         <TableHead className="text-right">Input</TableHead>
                         <TableHead className="text-right">Output</TableHead>
                         <TableHead className="text-right">Cost</TableHead>
@@ -521,14 +522,19 @@ export default function RequestLogs() {
                             {formatShortTimestamp(req.timestamp)}
                           </TableCell>
                           <TableCell>
+                            <Badge variant="secondary" className="bg-muted text-foreground text-xs capitalize">
+                              {req.provider || '—'}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>
                             <TooltipProvider>
                               <Tooltip>
                                 <TooltipTrigger asChild>
-                                  <span className="text-sm text-foreground truncate block max-w-[240px]">
+                                  <span className="text-sm text-foreground truncate block max-w-[200px]">
                                     {req.model}
                                   </span>
                                 </TooltipTrigger>
-                                {req.model.length > 30 && (
+                                {req.model.length > 25 && (
                                   <TooltipContent>
                                     <p>{req.model}</p>
                                   </TooltipContent>
@@ -539,10 +545,19 @@ export default function RequestLogs() {
                           {hasRoutingData && (
                             <TableCell>
                               {req.model_routed && req.model_routed !== req.model ? (
-                                <Badge variant="outline" className="border-blue-500/50 text-blue-500 text-xs">
-                                  <ArrowRight className="w-3 h-3 mr-1" />
-                                  {req.model_routed}
-                                </Badge>
+                                <TooltipProvider>
+                                  <Tooltip>
+                                    <TooltipTrigger asChild>
+                                      <Badge variant="outline" className="border-blue-500/50 text-blue-500 text-xs truncate max-w-[160px]">
+                                        <ArrowRight className="w-3 h-3 mr-1 flex-shrink-0" />
+                                        {req.model_routed}
+                                      </Badge>
+                                    </TooltipTrigger>
+                                    <TooltipContent>
+                                      <p>Routed to: {req.model_routed}</p>
+                                    </TooltipContent>
+                                  </Tooltip>
+                                </TooltipProvider>
                               ) : (
                                 <span className="text-muted-foreground text-sm">—</span>
                               )}

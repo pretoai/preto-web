@@ -21,7 +21,7 @@ import ErrorMessage from '@/components/common/ErrorMessage';
 import EmptyState from '@/components/common/EmptyState';
 import type { UsageBreakdown, DailySpend, AgentRunSummary, AgentRunStatsResponse } from '@/types';
 
-type ViewType = 'model' | 'feature' | 'user' | 'day' | 'hour' | 'agent-run';
+type ViewType = 'model' | 'provider' | 'feature' | 'user' | 'day' | 'hour' | 'agent-run';
 
 export default function UsageExplorer() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -61,7 +61,7 @@ export default function UsageExplorer() {
 
   // Fetch usage data (for non-agent-run tabs)
   const { data, loading, error, refresh } = useUsage({
-    view: activeTab === 'agent-run' ? 'model' : activeTab,
+    view: activeTab === 'agent-run' ? 'model' : (activeTab as 'model' | 'provider' | 'feature' | 'user' | 'day' | 'hour'),
     startDate: start_date,
     endDate: end_date,
   });
@@ -415,6 +415,12 @@ export default function UsageExplorer() {
               By Model
             </TabsTrigger>
             <TabsTrigger
+              value="provider"
+              className="data-[state=active]:bg-background data-[state=active]:border-b-2 data-[state=active]:border-brand-primary"
+            >
+              By Provider
+            </TabsTrigger>
+            <TabsTrigger
               value="feature"
               className="data-[state=active]:bg-background data-[state=active]:border-b-2 data-[state=active]:border-brand-primary"
             >
@@ -452,6 +458,17 @@ export default function UsageExplorer() {
               <CardHeader>
                 <CardTitle>Model Breakdown</CardTitle>
                 <CardDescription>Detailed metrics by AI model</CardDescription>
+              </CardHeader>
+              <CardContent>{renderBreakdownTable(data as UsageBreakdown[])}</CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* Provider Tab */}
+          <TabsContent value="provider" className="space-y-6">
+            <Card className="border-border">
+              <CardHeader>
+                <CardTitle>Provider Breakdown</CardTitle>
+                <CardDescription>Cost and usage by AI provider (OpenAI, Anthropic, NVIDIA, etc.)</CardDescription>
               </CardHeader>
               <CardContent>{renderBreakdownTable(data as UsageBreakdown[])}</CardContent>
             </Card>

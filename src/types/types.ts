@@ -58,6 +58,7 @@ export interface Request {
   id: string;
   workspace_id: string;
   timestamp: string;
+  provider?: string;
   model: string;
   input_tokens: number;
   output_tokens: number;
