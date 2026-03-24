@@ -472,6 +472,7 @@ function mapRec(rec: any): Recommendation {
     created_at: rec.created_at,
     implementation_guide: rec.implementation_guide,
     evidence: evidenceToRows(evidence),
+    raw_evidence: evidence,
   } as any;
 }
 

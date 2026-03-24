@@ -9,19 +9,30 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Download, Tag, AlertTriangle, Bot } from 'lucide-react';
+import { Download, Tag, AlertTriangle, Bot, Mic } from 'lucide-react';
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { ChartContainer, ChartTooltipContent } from '@/components/ui/chart';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useUsage } from '@/hooks/useUsage';
 import { exportUsageCSV, getAgentRuns, getAgentRunStats } from '@/services/api';
+import { http } from '@/lib/http/client';
 import { useToast } from '@/hooks/use-toast';
 import LoadingSpinner from '@/components/common/LoadingSpinner';
 import ErrorMessage from '@/components/common/ErrorMessage';
 import EmptyState from '@/components/common/EmptyState';
 import type { UsageBreakdown, DailySpend, AgentRunSummary, AgentRunStatsResponse } from '@/types';
 
-type ViewType = 'model' | 'provider' | 'feature' | 'user' | 'day' | 'hour' | 'agent-run';
+type ViewType = 'model' | 'provider' | 'feature' | 'user' | 'day' | 'hour' | 'agent-run' | 'tts';
+
+interface TtsBreakdownRow {
+  provider: string;
+  model: string;
+  voice_id: string;
+  total_chars: number;
+  request_count: number;
+  total_cost_cents: number;
+  estimated_audio_seconds: number;
+}
 
 export default function UsageExplorer() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -59,9 +70,9 @@ export default function UsageExplorer() {
 
   const { start_date, end_date } = getDateRange();
 
-  // Fetch usage data (for non-agent-run tabs)
+  // Fetch usage data (for non-agent-run, non-tts tabs)
   const { data, loading, error, refresh } = useUsage({
-    view: activeTab === 'agent-run' ? 'model' : (activeTab as 'model' | 'provider' | 'feature' | 'user' | 'day' | 'hour'),
+    view: (activeTab === 'agent-run' || activeTab === 'tts') ? 'model' : (activeTab as 'model' | 'provider' | 'feature' | 'user' | 'day' | 'hour'),
     startDate: start_date,
     endDate: end_date,
   });
@@ -71,6 +82,28 @@ export default function UsageExplorer() {
   const [agentRunStats, setAgentRunStats] = useState<AgentRunStatsResponse | null>(null);
   const [agentRunLoading, setAgentRunLoading] = useState(false);
   const [agentRunError, setAgentRunError] = useState<Error | null>(null);
+
+  // TTS state
+  const [ttsData, setTtsData] = useState<TtsBreakdownRow[]>([]);
+  const [ttsLoading, setTtsLoading] = useState(false);
+  const [ttsError, setTtsError] = useState<Error | null>(null);
+
+  useEffect(() => {
+    if (activeTab !== 'tts') return;
+    const fetchTts = async () => {
+      try {
+        setTtsLoading(true);
+        setTtsError(null);
+        const rows = await http.get<TtsBreakdownRow[]>(`/usage/tts?start_date=${start_date}&end_date=${end_date}`);
+        setTtsData(rows);
+      } catch (err) {
+        setTtsError(err as Error);
+      } finally {
+        setTtsLoading(false);
+      }
+    };
+    fetchTts();
+  }, [activeTab, start_date, end_date]);
 
   useEffect(() => {
     if (activeTab !== 'agent-run') return;
@@ -450,6 +483,12 @@ export default function UsageExplorer() {
             >
               By Agent Run
             </TabsTrigger>
+            <TabsTrigger
+              value="tts"
+              className="data-[state=active]:bg-background data-[state=active]:border-b-2 data-[state=active]:border-brand-primary"
+            >
+              TTS / Audio
+            </TabsTrigger>
           </TabsList>
 
           {/* Model Tab */}
@@ -619,6 +658,64 @@ export default function UsageExplorer() {
                   </CardContent>
                 </Card>
               </>
+            )}
+          </TabsContent>
+
+          {/* TTS / Audio Tab */}
+          <TabsContent value="tts" className="space-y-6">
+            {ttsLoading ? (
+              <div className="py-12"><LoadingSpinner /></div>
+            ) : ttsError ? (
+              <ErrorMessage message={ttsError.message} onRetry={() => setTtsError(null)} />
+            ) : ttsData.length === 0 ? (
+              <EmptyState
+                icon={<Mic className="w-8 h-8 text-muted-foreground" />}
+                title="No TTS usage found"
+                description="TTS/Audio breakdown appears when you have ElevenLabs or Deepgram requests with character billing."
+              />
+            ) : (
+              <Card className="border-border">
+                <CardHeader>
+                  <CardTitle>TTS / Audio Breakdown</CardTitle>
+                  <CardDescription>Usage by provider, model, and voice</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Provider</TableHead>
+                        <TableHead>Model</TableHead>
+                        <TableHead>Voice</TableHead>
+                        <TableHead className="text-right">Characters</TableHead>
+                        <TableHead className="text-right">~Duration</TableHead>
+                        <TableHead className="text-right">Requests</TableHead>
+                        <TableHead className="text-right">Cost</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {ttsData.map((row, i) => (
+                        <TableRow key={i}>
+                          <TableCell className="font-medium capitalize">{row.provider}</TableCell>
+                          <TableCell className="font-mono text-xs">{row.model}</TableCell>
+                          <TableCell className="font-mono text-xs text-muted-foreground">
+                            {row.voice_id || '—'}
+                          </TableCell>
+                          <TableCell className="text-right">{row.total_chars.toLocaleString()}</TableCell>
+                          <TableCell className="text-right text-muted-foreground">
+                            {row.estimated_audio_seconds >= 60
+                              ? `${Math.round(row.estimated_audio_seconds / 60)}m`
+                              : `${row.estimated_audio_seconds}s`}
+                          </TableCell>
+                          <TableCell className="text-right">{row.request_count.toLocaleString()}</TableCell>
+                          <TableCell className="text-right font-medium">
+                            {formatCurrency(row.total_cost_cents / 100)}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </CardContent>
+              </Card>
             )}
           </TabsContent>
         </Tabs>

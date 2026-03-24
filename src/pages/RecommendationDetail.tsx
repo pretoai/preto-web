@@ -28,6 +28,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import LoadingSpinner from '@/components/common/LoadingSpinner';
 import ErrorMessage from '@/components/common/ErrorMessage';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { getRecommendation, updateRecommendationStatus } from '@/services/api';
 import type { Recommendation } from '@/types/types';
 
@@ -362,21 +363,105 @@ export default function RecommendationDetail() {
             </Card>
 
             {/* Implementation Guide */}
-            {hasImplementationGuide && (
-              <Card className="border-border">
-                <CardHeader>
-                  <CardTitle>Implementation Guide</CardTitle>
-                  <CardDescription>Code examples to implement this optimization</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="bg-gray-900 p-4 rounded-lg overflow-x-auto">
-                    <pre className="text-sm text-gray-100 font-mono">
-                      <code>{recommendation.implementation_guide}</code>
-                    </pre>
-                  </div>
-                </CardContent>
-              </Card>
-            )}
+            {hasImplementationGuide && (() => {
+              const guide = recommendation.implementation_guide!;
+              // Parse fenced code blocks by language: ```python ... ``` etc.
+              const extractBlock = (lang: string) => {
+                const aliases = lang === 'nodejs' ? ['javascript', 'js', 'nodejs', 'node'] : [lang];
+                for (const alias of aliases) {
+                  const re = new RegExp('```' + alias + '\\s*\\n([\\s\\S]*?)```', 'i');
+                  const m = guide.match(re);
+                  if (m) return m[1].trim();
+                }
+                return null;
+              };
+              const pythonBlock = extractBlock('python');
+              const nodeBlock = extractBlock('nodejs');
+              const goBlock = extractBlock('go');
+              const hasLangBlocks = pythonBlock || nodeBlock || goBlock;
+
+              return (
+                <Card className="border-border">
+                  <CardHeader>
+                    <CardTitle>Implementation Guide</CardTitle>
+                    <CardDescription>Code examples to implement this optimization</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    {hasLangBlocks ? (
+                      <Tabs defaultValue={pythonBlock ? 'python' : nodeBlock ? 'nodejs' : 'go'}>
+                        <TabsList className="mb-3">
+                          {pythonBlock && <TabsTrigger value="python">Python</TabsTrigger>}
+                          {nodeBlock && <TabsTrigger value="nodejs">Node.js</TabsTrigger>}
+                          {goBlock && <TabsTrigger value="go">Go</TabsTrigger>}
+                        </TabsList>
+                        {pythonBlock && (
+                          <TabsContent value="python">
+                            <div className="bg-gray-900 p-4 rounded-lg overflow-x-auto">
+                              <pre className="text-sm text-gray-100 font-mono"><code>{pythonBlock}</code></pre>
+                            </div>
+                          </TabsContent>
+                        )}
+                        {nodeBlock && (
+                          <TabsContent value="nodejs">
+                            <div className="bg-gray-900 p-4 rounded-lg overflow-x-auto">
+                              <pre className="text-sm text-gray-100 font-mono"><code>{nodeBlock}</code></pre>
+                            </div>
+                          </TabsContent>
+                        )}
+                        {goBlock && (
+                          <TabsContent value="go">
+                            <div className="bg-gray-900 p-4 rounded-lg overflow-x-auto">
+                              <pre className="text-sm text-gray-100 font-mono"><code>{goBlock}</code></pre>
+                            </div>
+                          </TabsContent>
+                        )}
+                      </Tabs>
+                    ) : (
+                      <div className="bg-gray-900 p-4 rounded-lg overflow-x-auto">
+                        <pre className="text-sm text-gray-100 font-mono">
+                          <code>{guide}</code>
+                        </pre>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              );
+            })()}
+
+            {/* Semantic Caching — Cluster Details */}
+            {recommendation.type === 'semantic_caching' && (() => {
+              const clusters = recommendation.raw_evidence?.clusters as Array<{
+                size: number;
+                similarity: number;
+                monthly_cost_cents: number;
+                representative_prompt: string;
+                cache_strategy: string;
+              }> | undefined;
+              if (!clusters || clusters.length === 0) return null;
+              return (
+                <Card className="border-border">
+                  <CardHeader>
+                    <CardTitle>Detected Clusters ({clusters.length})</CardTitle>
+                    <CardDescription>Similar prompt groups found in your traffic</CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-1">
+                    {clusters.map((cluster, i) => (
+                      <details key={i} className="border-b border-border py-2">
+                        <summary className="cursor-pointer text-sm font-medium text-foreground">
+                          Cluster {i + 1} — {cluster.size} requests ·{' '}
+                          {(cluster.similarity * 100).toFixed(0)}% similarity ·{' '}
+                          ${(cluster.monthly_cost_cents / 100).toFixed(2)}/mo ·{' '}
+                          <span className="text-blue-400">{cluster.cache_strategy} cache</span>
+                        </summary>
+                        <pre className="text-xs text-muted-foreground mt-2 pl-4 truncate">
+                          {cluster.representative_prompt}
+                        </pre>
+                      </details>
+                    ))}
+                  </CardContent>
+                </Card>
+              );
+            })()}
 
             {/* Evidence Table */}
             {hasEvidence && (

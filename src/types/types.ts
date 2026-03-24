@@ -120,6 +120,7 @@ export interface Recommendation {
   remind_at?: string;
   created_at: string;
   implementation_guide?: string;
+  raw_evidence?: Record<string, any>;
 }
 
 export type AlertType =
