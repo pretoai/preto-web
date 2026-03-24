@@ -193,9 +193,9 @@ const routes: RouteConfig[] = [
     visible: false,
   },
   {
-    name: 'Settings - Webhooks Redirect',
+    name: 'Settings - Webhooks',
     path: '/settings/webhooks',
-    element: <Navigate to="/settings/general" replace />,
+    element: <Settings />,
     visible: false,
   },
   {
