@@ -196,6 +196,15 @@ export default function Dashboard() {
   };
 
   const CHART_COLORS = ['hsl(var(--chart-1))', 'hsl(var(--chart-2))', 'hsl(var(--chart-3))', 'hsl(var(--chart-4))', 'hsl(var(--chart-5))'];
+  const PROVIDER_COLORS: Record<string, string> = {
+    openai: '#10b981',
+    anthropic: '#8b5cf6',
+    nvidia: '#3b82f6',
+    elevenlabs: '#f59e0b',
+    deepgram: '#ef4444',
+  };
+  const getProviderColor = (provider: string | undefined, index: number) =>
+    PROVIDER_COLORS[(provider ?? '').toLowerCase()] ?? CHART_COLORS[index % CHART_COLORS.length];
 
   return (
     <AppLayout>
@@ -352,6 +361,26 @@ export default function Dashboard() {
             )}
           </CardContent>
         </Card>
+
+        {/* Routing Savings Card */}
+        {savings && savings.routing_usd > 0 && (
+          <Card className="border-0 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-950/40 dark:to-indigo-950/40">
+            <CardContent className="p-6 flex items-center gap-4">
+              <div className="p-3 bg-blue-100 dark:bg-blue-900/40 rounded-xl">
+                <Shuffle className="h-6 w-6 text-blue-600 dark:text-blue-400" />
+              </div>
+              <div>
+                <p className="text-sm text-gray-500 dark:text-gray-400">AI Routing Savings This Month</p>
+                <p className="text-2xl font-bold text-blue-700 dark:text-blue-300">{formatCurrency(savings.routing_usd)}</p>
+                {savings.total_usd > 0 && (
+                  <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5">
+                    {((savings.routing_usd / savings.total_usd) * 100).toFixed(0)}% of total savings
+                  </p>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
         {/* KPI Cards */}
         {loading && <DashboardKPISkeleton />}
@@ -552,7 +581,7 @@ export default function Dashboard() {
                             {modelBreakdown.map((entry, index) => (
                               <Cell
                                 key={`cell-${index}`}
-                                fill={CHART_COLORS[index % CHART_COLORS.length]}
+                                fill={getProviderColor(entry.provider, index)}
                                 className="cursor-pointer hover:opacity-80"
                                 onClick={() => handleModelClick(entry.name)}
                               />
@@ -774,8 +803,8 @@ export default function Dashboard() {
                         outerRadius={80}
                         onClick={(data) => handleModelClick(data.name)}
                       >
-                        {modelBreakdown.slice(0, 5).map((_, index) => (
-                          <Cell key={`driver-${index}`} fill={CHART_COLORS[index % CHART_COLORS.length]} className="cursor-pointer hover:opacity-80" />
+                        {modelBreakdown.slice(0, 5).map((entry, index) => (
+                          <Cell key={`driver-${index}`} fill={getProviderColor(entry.provider, index)} className="cursor-pointer hover:opacity-80" />
                         ))}
                       </Pie>
                       <Tooltip formatter={(value: number) => formatCurrency(value)} />
@@ -794,7 +823,7 @@ export default function Dashboard() {
                         onClick={() => handleModelClick(model.name)}
                       >
                         <div className="flex items-center gap-3">
-                          <div className="w-3 h-3 rounded-full" style={{ backgroundColor: CHART_COLORS[index % CHART_COLORS.length] }} />
+                          <div className="w-3 h-3 rounded-full" style={{ backgroundColor: getProviderColor(model.provider, index) }} />
                           <span className="text-sm font-medium text-foreground">{model.name}</span>
                         </div>
                         <div className="text-right">

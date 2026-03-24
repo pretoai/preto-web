@@ -302,6 +302,7 @@ export async function getUsageByModel(params: {
   const totalCost = summary.reduce((sum: number, item: any) => sum + (item.cost_cents || 0), 0);
   return summary.map((item: any) => ({
     name: item.model,
+    provider: item.provider,
     requests: item.request_count,
     tokens: item.total_tokens,
     cost: (item.cost_cents || 0) / 100,

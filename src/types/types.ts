@@ -177,6 +177,7 @@ export interface UsageBreakdown {
   tokens: number;
   cost: number;
   percentage: number;
+  provider?: string;
 }
 
 export interface DailySpend {
