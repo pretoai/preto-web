@@ -19,8 +19,12 @@ import LoadingSpinner from './LoadingSpinner';
 
 // Map plan tier to display name
 const getPlanDisplayName = (workspace: Workspace): string => {
-  // You can add plan tier to Workspace type if needed, for now default to 'Free'
-  return 'Free Plan';
+  switch (workspace.plan) {
+    case 'pro': return 'Pro Plan';
+    case 'business': return 'Business Plan';
+    case 'scale': return 'Scale Plan';
+    default: return 'Free Plan';
+  }
 };
 
 export default function WorkspaceSwitcher() {

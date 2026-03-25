@@ -21,6 +21,7 @@ export interface Workspace {
   id: string;
   name: string;
   owner_id: string;
+  plan?: string;
   timezone: string;
   currency: string;
   weekly_report_enabled: boolean;

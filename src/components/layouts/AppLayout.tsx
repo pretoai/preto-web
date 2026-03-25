@@ -118,7 +118,7 @@ function Sidebar({ collapsed, onToggleCollapse }: { collapsed: boolean; onToggle
       try {
         const info = await getBillingInfo();
         setBillingInfo({
-          plan: info.plan === 'free' ? 'Free Plan' : info.plan === 'pro' ? 'Pro Plan' : 'Business Plan',
+          plan: info.plan === 'free' ? 'Free Plan' : info.plan === 'pro' ? 'Pro Plan' : info.plan === 'scale' ? 'Scale Plan' : 'Business Plan',
           usage: info.usage,
           limit: info.limit,
         });
