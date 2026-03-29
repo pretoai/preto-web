@@ -569,7 +569,7 @@ export async function createAlert(data: Partial<Alert>): Promise<Alert> {
   const payload = {
     name: data.name,
     type: data.type,
-    threshold_config: { threshold: data.threshold },
+    threshold_config: { budget_cents: data.threshold, period: 'monthly' },
     channels: (data.notification_channels || []).map((c: any) => c.type),
     email_recipients: (data.notification_channels || []).filter((c: any) => c.type === 'email').map((c: any) => c.value),
     is_active: data.status === 'active',
@@ -581,7 +581,7 @@ export async function createAlert(data: Partial<Alert>): Promise<Alert> {
 export async function updateAlert(id: string, data: Partial<Alert>): Promise<Alert> {
   const payload: any = {};
   if (data.name !== undefined) payload.name = data.name;
-  if (data.threshold !== undefined) payload.threshold_config = { threshold: data.threshold };
+  if (data.threshold !== undefined) payload.threshold_config = { budget_cents: data.threshold, period: 'monthly' };
   if (data.status !== undefined) payload.is_active = data.status === 'active';
   if (data.notification_channels !== undefined) {
     payload.channels = data.notification_channels.map((c: any) => c.type);

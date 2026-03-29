@@ -172,12 +172,12 @@ function Sidebar({ collapsed, onToggleCollapse }: { collapsed: boolean; onToggle
             <span className="flex-1">{item.name}</span>
             {item.external && <ArrowUpRight className="w-3 h-3 text-sidebar-foreground/40" />}
             {item.badge && (
-              <Badge variant="secondary" className="ml-auto text-xs h-5 px-2 bg-brand-primary/10 text-brand-primary">
+              <Badge variant="secondary" className="ml-auto text-[10px] h-5 px-1.5 rounded-full bg-brand-primary/10 text-brand-primary font-medium">
                 {item.badge}
               </Badge>
             )}
             {badgeCount > 0 && (
-              <Badge variant={badgeVariant} className="ml-auto text-xs h-5 px-2">
+              <Badge variant={badgeVariant} className="ml-auto text-[10px] h-5 px-1.5 rounded-full font-medium">
                 {badgeCount > 9 ? '9+' : badgeCount}
               </Badge>
             )}
@@ -303,6 +303,34 @@ function Sidebar({ collapsed, onToggleCollapse }: { collapsed: boolean; onToggle
         </div>
       )}
 
+      {/* Workspace Switcher — top of sidebar */}
+      {!collapsed && (
+        <div className="px-4 pt-3 pb-1">
+          <WorkspaceSwitcher />
+        </div>
+      )}
+
+      {/* Collapsed: Workspace initial */}
+      {collapsed && (
+        <div className="px-2 py-2 flex justify-center">
+          <TooltipProvider delayDuration={0}>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Link
+                  to="/settings/general"
+                  className="flex items-center justify-center w-10 h-10 rounded-lg bg-sidebar-accent text-sidebar-foreground/70 hover:bg-sidebar-accent/80 transition-colors"
+                >
+                  <Building2 className="w-4 h-4" />
+                </Link>
+              </TooltipTrigger>
+              <TooltipContent side="right" sideOffset={8}>
+                {workspace?.name || 'Workspace'}
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+        </div>
+      )}
+
       {/* Navigation */}
       <nav className="flex-1 p-4 space-y-4 overflow-y-auto">
         {navGroups.map((group) => (
@@ -371,34 +399,6 @@ function Sidebar({ collapsed, onToggleCollapse }: { collapsed: boolean; onToggle
               </Link>
             </div>
           </div>
-        </div>
-      )}
-
-      {/* Workspace Switcher */}
-      {!collapsed && (
-        <div className="px-4 pb-3">
-          <WorkspaceSwitcher />
-        </div>
-      )}
-
-      {/* Collapsed: Workspace initial */}
-      {collapsed && (
-        <div className="px-2 pb-3 flex justify-center">
-          <TooltipProvider delayDuration={0}>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Link
-                  to="/settings/general"
-                  className="flex items-center justify-center w-10 h-10 rounded-lg bg-sidebar-accent text-sidebar-foreground/70 hover:bg-sidebar-accent/80 transition-colors"
-                >
-                  <Building2 className="w-4 h-4" />
-                </Link>
-              </TooltipTrigger>
-              <TooltipContent side="right" sideOffset={8}>
-                {workspace?.name || 'Workspace'}
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
         </div>
       )}
 

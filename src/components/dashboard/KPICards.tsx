@@ -1,15 +1,17 @@
 import { memo } from 'react';
+import { Link } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { DollarSign, Activity, Zap, Lightbulb, TrendingUp, TrendingDown } from 'lucide-react';
+import { DollarSign, Activity, Zap, Lightbulb, TrendingUp, TrendingDown, ArrowRight } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { staggerContainerVariants, staggerItemVariants } from '@/lib/animations';
 import type { KPIData } from '@/types';
 
 interface KPICardsProps {
   data: KPIData;
+  recommendationCount?: number;
 }
 
-const KPICards = memo(function KPICards({ data }: KPICardsProps) {
+const KPICards = memo(function KPICards({ data, recommendationCount = 0 }: KPICardsProps) {
   const hasPricingData = data.total_spend > 0 || data.avg_cost_per_request > 0;
 
   const formatCurrency = (amount: number) => {
@@ -31,6 +33,9 @@ const KPICards = memo(function KPICards({ data }: KPICardsProps) {
     return `${sign}${num.toFixed(1)}%`;
   };
 
+  // Issue 5: Hide misleading percentage when previous period was 0
+  const isNewThisPeriod = (change: number) => change === 100;
+
   const cards = [
     {
       title: 'Total Requests',
@@ -39,33 +44,39 @@ const KPICards = memo(function KPICards({ data }: KPICardsProps) {
       icon: Activity,
       isIncreaseBad: false,
       highlight: !hasPricingData,
+      isNew: isNewThisPeriod(data.requests_change),
     },
     {
       title: 'Total Spend',
       value: hasPricingData ? formatCurrency(data.total_spend) : 'Pending',
-      subtitle: !hasPricingData ? 'Pricing data coming soon' : undefined,
-      change: data.spend_change,
       icon: DollarSign,
       isIncreaseBad: true,
       hideChange: !hasPricingData,
+      change: data.spend_change,
+      actionLink: !hasPricingData ? '/settings/general' : undefined,
+      actionText: !hasPricingData ? 'Set up pricing →' : undefined,
     },
     {
       title: 'Avg Cost/Request',
       value: hasPricingData ? formatCurrency(data.avg_cost_per_request) : 'Pending',
-      subtitle: !hasPricingData ? 'Requires pricing data' : undefined,
-      change: data.avg_cost_change,
       icon: Zap,
       isIncreaseBad: true,
       hideChange: !hasPricingData,
+      change: data.avg_cost_change,
+      actionLink: !hasPricingData ? '/settings/general' : undefined,
+      actionText: !hasPricingData ? 'Set up pricing →' : undefined,
     },
     {
       title: 'Available Savings',
       value: hasPricingData ? formatCurrency(data.available_savings) : '—',
-      subtitle: !hasPricingData ? 'Implement recommendations to save' : undefined,
-      change: 0,
       icon: Lightbulb,
       isIncreaseBad: false,
       hideChange: true,
+      change: 0,
+      actionLink: '/recommendations',
+      actionText: recommendationCount > 0
+        ? `${recommendationCount} recommendation${recommendationCount > 1 ? 's' : ''} available →`
+        : !hasPricingData ? 'View recommendations →' : undefined,
     },
   ];
 
@@ -76,7 +87,7 @@ const KPICards = memo(function KPICards({ data }: KPICardsProps) {
       initial="hidden"
       animate="visible"
     >
-      {cards.map((card, index) => {
+      {cards.map((card) => {
         const Icon = card.icon;
         const isNegative = card.isIncreaseBad ? card.change >= 0 : card.change < 0;
 
@@ -93,21 +104,27 @@ const KPICards = memo(function KPICards({ data }: KPICardsProps) {
             </CardHeader>
             <CardContent>
               <div className={`text-2xl font-bold tabular-nums ${card.value === 'Pending' || card.value === '—' ? 'text-muted-foreground' : 'text-foreground'}`}>{card.value}</div>
-              {card.subtitle && (
-                <p className="text-xs text-muted-foreground mt-1">{card.subtitle}</p>
+              {card.actionLink && card.actionText && (
+                <Link to={card.actionLink} className="inline-flex items-center gap-1 text-xs text-brand-primary hover:underline mt-1">
+                  {card.actionText}
+                </Link>
               )}
               {!card.hideChange && (
-                <div className="flex items-center mt-1 text-xs">
-                  {card.change >= 0 ? (
-                    <TrendingUp className={`w-3 h-3 mr-1 ${isNegative ? 'text-danger' : 'text-success'}`} />
-                  ) : (
-                    <TrendingDown className={`w-3 h-3 mr-1 ${isNegative ? 'text-danger' : 'text-success'}`} />
-                  )}
-                  <span className={isNegative ? 'text-danger' : 'text-success'}>
-                    {formatPercentage(card.change)}
-                  </span>
-                  <span className="text-muted-foreground ml-1">vs last period</span>
-                </div>
+                card.isNew ? (
+                  <p className="text-xs text-muted-foreground mt-1">New this period</p>
+                ) : (
+                  <div className="flex items-center mt-1 text-xs">
+                    {card.change >= 0 ? (
+                      <TrendingUp className={`w-3 h-3 mr-1 ${isNegative ? 'text-danger' : 'text-success'}`} />
+                    ) : (
+                      <TrendingDown className={`w-3 h-3 mr-1 ${isNegative ? 'text-danger' : 'text-success'}`} />
+                    )}
+                    <span className={isNegative ? 'text-danger' : 'text-success'}>
+                      {formatPercentage(card.change)}
+                    </span>
+                    <span className="text-muted-foreground ml-1">vs last period</span>
+                  </div>
+                )
               )}
             </CardContent>
           </Card>

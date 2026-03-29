@@ -13,7 +13,7 @@ import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis, Cell, Pie,
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
 import { useDashboard } from '@/hooks/useDashboard';
 import { getUsageByModel, getUsageByFeature, getRecommendations, getRequests, generateRecommendations, getBillingInfo, getDashboardSavings, getBudgetSettings, getDailySpendByModel, getForecast, getBudgetProjection } from '@/services/api';
-import { DashboardKPISkeleton, ChartSkeleton } from '@/components/common/SkeletonLoader';
+import { DashboardKPISkeleton, ChartCardSkeleton, RecommendationsSkeleton, ActivityFeedSkeleton } from '@/components/common/SkeletonLoader';
 import ErrorMessage from '@/components/common/ErrorMessage';
 import FilterBanner from '@/components/dashboard/FilterBanner';
 import KPICards from '@/components/dashboard/KPICards';
@@ -62,6 +62,9 @@ export default function Dashboard() {
   const initialRange = (searchParams.get('range') as DateRangePreset) || 'month';
   const [dateRange, setDateRange] = useState<DateRangePreset>(initialRange);
   const [showBanner, setShowBanner] = useState(true);
+  const [showSavingsBanner, setShowSavingsBanner] = useState(
+    () => localStorage.getItem('preto_dismiss_savings_banner') !== 'true'
+  );
   const [modelFilter, setModelFilter] = useState<string | null>(null);
   const [selectedRequestId, setSelectedRequestId] = useState<string | null>(null);
   const [showSlideOver, setShowSlideOver] = useState(false);
@@ -71,6 +74,7 @@ export default function Dashboard() {
   const [recentRequests, setRecentRequests] = useState<any[]>([]);
   const [dailySpend, setDailySpend] = useState<any[]>([]);
   const [generatingRecs, setGeneratingRecs] = useState(false);
+  const [chartsLoading, setChartsLoading] = useState(true);
   const [billingInfo, setBillingInfo] = useState<{ usage: number; limit: number; plan: string } | null>(null);
   const [savings, setSavings] = useState<{ total_usd: number; this_month_usd: number; routing_usd: number; caching_usd: number; recommendation_usd: number; routed_requests_today: number } | null>(null);
   const [budgetStatus, setBudgetStatus] = useState<{ enforcement_mode: string; monthly_spend_cap: number | null; current_month_spend_usd: number } | null>(null);
@@ -126,6 +130,7 @@ export default function Dashboard() {
   // Fetch additional dashboard data
   useEffect(() => {
     const fetchDashboardData = async () => {
+      setChartsLoading(true);
       try {
         const [models, features, recs, requests, dailyByModel] = await Promise.all([
           getUsageByModel({ start_date: startDate, end_date: endDate }),
@@ -146,6 +151,8 @@ export default function Dashboard() {
         setDailySpend(dailyByModel || []);
       } catch (err) {
         console.error('Error fetching dashboard data:', err);
+      } finally {
+        setChartsLoading(false);
       }
     };
 
@@ -205,7 +212,8 @@ export default function Dashboard() {
     return `${sign}${num.toFixed(1)}%`;
   };
 
-  const CHART_COLORS = ['hsl(var(--chart-1))', 'hsl(var(--chart-2))', 'hsl(var(--chart-3))', 'hsl(var(--chart-4))', 'hsl(var(--chart-5))'];
+  // Tableau 10 palette — perceptually distinct for charts
+  const CHART_COLORS = ['#4e79a7', '#f28e2b', '#e15759', '#76b7b2', '#59a14f', '#edc948', '#b07aa1', '#ff9da7', '#9c755f', '#bab0ac'];
 
   // Merge historical spend with forecast for the Spend Over Time chart
   const chartData = useMemo(() => {
@@ -338,7 +346,8 @@ export default function Dashboard() {
         )}
 
         {/* Hero Savings Banner */}
-        <Card className="border-green-200 dark:border-green-800 bg-gradient-to-r from-green-50 to-emerald-50 dark:from-green-950/20 dark:to-emerald-950/20">
+        {showSavingsBanner && (
+        <Card className="border-green-200 dark:border-green-800 bg-gradient-to-r from-green-50 to-emerald-50 dark:from-green-950/20 dark:to-emerald-950/20 relative">
           <CardContent className="pt-6 pb-6">
             {savings && savings.total_usd > 0 ? (
               <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
@@ -390,7 +399,7 @@ export default function Dashboard() {
                     View Recommendations
                     <ArrowRight className="w-4 h-4 ml-2" />
                   </Button>
-                  <Button variant="outline" className="border-green-300 text-green-700 hover:bg-green-100 dark:border-green-700 dark:text-green-400" onClick={() => navigate('/settings/routing')}>
+                  <Button className="bg-green-600 text-white hover:bg-green-700 dark:bg-green-700 dark:hover:bg-green-600" onClick={() => navigate('/settings/routing')}>
                     Enable Auto-Routing
                     <ArrowRight className="w-4 h-4 ml-2" />
                   </Button>
@@ -398,7 +407,19 @@ export default function Dashboard() {
               </div>
             )}
           </CardContent>
+          {/* Dismiss button */}
+          <button
+            onClick={() => {
+              setShowSavingsBanner(false);
+              localStorage.setItem('preto_dismiss_savings_banner', 'true');
+            }}
+            className="absolute top-3 right-3 p-1 rounded-md text-green-600/60 hover:text-green-800 hover:bg-green-100 dark:hover:bg-green-900/40 transition-colors"
+            aria-label="Dismiss banner"
+          >
+            <X className="w-4 h-4" />
+          </button>
         </Card>
+        )}
 
         {/* Routing Savings Card */}
         {savings && savings.routing_usd > 0 && (
@@ -494,8 +515,42 @@ export default function Dashboard() {
           </Card>
         )}
 
+        {/* Progressive onboarding — show checklist when data is sparse */}
+        {kpiData && !loading && !error && kpiData.total_requests > 0 && kpiData.total_requests < 50 && (
+          <Card className="border-brand-primary/30 bg-brand-primary/5">
+            <CardContent className="pt-4 pb-4">
+              <p className="text-sm font-semibold text-foreground mb-3">Getting started checklist</p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                {[
+                  { label: 'Send requests', done: kpiData.total_requests > 0, href: '/integration-guide' },
+                  { label: 'Tag features', done: featureBreakdown.length > 0, href: '/integration-guide' },
+                  { label: 'Configure pricing', done: kpiData.total_spend > 0 || kpiData.avg_cost_per_request > 0, href: '/settings/general' },
+                  { label: 'Review recommendations', done: recommendations.some(r => r.status === 'implemented'), href: '/recommendations' },
+                ].map((step) => (
+                  <button
+                    key={step.label}
+                    onClick={() => !step.done && navigate(step.href)}
+                    className={`flex items-center gap-2 px-3 py-2 rounded-md text-sm transition-colors ${
+                      step.done
+                        ? 'text-green-700 dark:text-green-400 bg-green-50 dark:bg-green-950/30'
+                        : 'text-muted-foreground hover:bg-accent cursor-pointer'
+                    }`}
+                  >
+                    {step.done ? (
+                      <CheckCircle className="w-4 h-4 text-green-600 dark:text-green-400 flex-shrink-0" />
+                    ) : (
+                      <div className="w-4 h-4 rounded-full border-2 border-muted-foreground/40 flex-shrink-0" />
+                    )}
+                    <span className={step.done ? 'line-through' : ''}>{step.label}</span>
+                  </button>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
         {/* Dashboard body — only show when there are requests */}
-        {kpiData && !loading && !error && kpiData.total_requests > 0 && <KPICards data={kpiData} />}
+        {kpiData && !loading && !error && kpiData.total_requests > 0 && <KPICards data={kpiData} recommendationCount={recommendations.length} />}
 
         {/* Budget Progress Card — shown when cap is set, regardless of request count */}
         {budgetStatus && budgetStatus.enforcement_mode !== 'none' && budgetStatus.monthly_spend_cap && (() => {
@@ -536,8 +591,22 @@ export default function Dashboard() {
           );
         })()}
 
+        {/* Skeleton loading for charts */}
+        {chartsLoading && kpiData && kpiData.total_requests > 0 && (
+          <>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <ChartCardSkeleton />
+              <ChartCardSkeleton />
+            </div>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <RecommendationsSkeleton />
+              <ActivityFeedSkeleton />
+            </div>
+          </>
+        )}
+
         {/* All charts & widgets hidden when zero requests */}
-        {(!kpiData || kpiData.total_requests > 0) && (() => {
+        {!chartsLoading && (!kpiData || kpiData.total_requests > 0) && (() => {
           const hasPricingData = kpiData ? (kpiData.total_spend > 0 || kpiData.avg_cost_per_request > 0) : true;
           return <>
 
@@ -546,7 +615,12 @@ export default function Dashboard() {
         <Card className="border-border">
           <CardHeader>
             <CardTitle>Spend Over Time</CardTitle>
-            <CardDescription>Daily cost breakdown by model</CardDescription>
+            <CardDescription>
+              Daily cost breakdown by model
+              {startDate && endDate && (
+                <span className="text-muted-foreground/70"> · {new Date(startDate + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} – {new Date(endDate + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
+              )}
+            </CardDescription>
           </CardHeader>
           <CardContent>
             {chartData.length > 0 ? (
@@ -610,56 +684,79 @@ export default function Dashboard() {
 
         {/* Charts Row - Cost by Model and Cost by Feature */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Cost by Model */}
+          {/* Cost/Requests by Model */}
           <Card className="border-border">
             <CardHeader>
-              <CardTitle>Cost by Model</CardTitle>
-              <CardDescription>Spend distribution across AI models</CardDescription>
+              {(() => {
+                const allCostsZero = modelBreakdown.every(m => m.cost === 0);
+                return (
+                  <>
+                    <CardTitle>{allCostsZero ? 'Requests by Model' : 'Cost by Model'}</CardTitle>
+                    <CardDescription>
+                      {allCostsZero ? 'Request distribution across AI models' : 'Spend distribution across AI models'}
+                      {startDate && endDate && (
+                        <span className="text-muted-foreground/70"> · {new Date(startDate + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} – {new Date(endDate + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
+                      )}
+                    </CardDescription>
+                  </>
+                );
+              })()}
             </CardHeader>
             <CardContent>
               {modelBreakdown.length > 0 ? (() => {
                 const allCostsZero = modelBreakdown.every(m => m.cost === 0);
-                const pieDataKey = allCostsZero ? 'requests' : 'cost';
+                const barDataKey = allCostsZero ? 'requests' : 'cost';
                 const totalRequests = modelBreakdown.reduce((s, m) => s + m.requests, 0);
+                const totalCost = modelBreakdown.reduce((s, m) => s + m.cost, 0);
                 return (
-                  <div className="flex flex-col items-center">
+                  <div>
                     <ChartContainer
                       config={{
-                        cost: { label: 'Cost', color: 'hsl(var(--chart-1))' },
+                        [barDataKey]: {
+                          label: allCostsZero ? 'Requests' : 'Cost',
+                          color: CHART_COLORS[0],
+                        },
                       }}
-                      className="h-[260px] w-full"
+                      className="h-[260px]"
                     >
                       <ResponsiveContainer width="100%" height="100%">
-                        <PieChart>
-                          <Pie
-                            data={modelBreakdown}
-                            dataKey={pieDataKey}
-                            nameKey="name"
-                            cx="50%"
-                            cy="50%"
-                            outerRadius={90}
-                            label={(entry) => allCostsZero
-                              ? `${entry.name}: ${totalRequests > 0 ? ((entry.requests / totalRequests) * 100).toFixed(1) : '0'}%`
-                              : `${entry.name}: ${entry.percentage ? entry.percentage.toFixed(1) : '0'}%`
-                            }
+                        <BarChart data={modelBreakdown} layout="vertical" margin={{ top: 0, right: 40, bottom: 0, left: 0 }}>
+                          <XAxis type="number" tickFormatter={allCostsZero ? (v) => v.toLocaleString() : (v) => `$${v.toFixed(2)}`} stroke="hsl(var(--gray-400))" fontSize={12} />
+                          <YAxis type="category" dataKey="name" stroke="hsl(var(--gray-400))" fontSize={12} width={160} tickFormatter={(v) => v.length > 18 ? v.slice(0, 18) + '…' : v} />
+                          <ChartTooltip content={<ChartTooltipContent />} />
+                          <Bar
+                            dataKey={barDataKey}
+                            radius={[0, 4, 4, 0]}
+                            maxBarSize={32}
                             onClick={(data) => handleModelClick(data.name)}
+                            className="cursor-pointer"
                           >
                             {modelBreakdown.map((entry, index) => (
-                              <Cell
-                                key={`cell-${index}`}
-                                fill={getProviderColor(entry.provider, index)}
-                                className="cursor-pointer hover:opacity-80"
-                                onClick={() => handleModelClick(entry.name)}
-                              />
+                              <Cell key={`cell-${index}`} fill={getProviderColor(entry.provider, index)} />
                             ))}
-                          </Pie>
-                          <Tooltip formatter={(value: number) => allCostsZero ? `${value.toLocaleString()} reqs` : formatCurrency(value)} />
-                        </PieChart>
+                          </Bar>
+                        </BarChart>
                       </ResponsiveContainer>
                     </ChartContainer>
-                    {allCostsZero && (
-                      <p className="text-xs text-muted-foreground mt-1">Showing request distribution (cost data unavailable)</p>
-                    )}
+                    {/* Legend table */}
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 mt-3 px-1">
+                      {modelBreakdown.map((entry, index) => {
+                        const pct = allCostsZero
+                          ? (totalRequests > 0 ? ((entry.requests / totalRequests) * 100).toFixed(1) : '0')
+                          : (totalCost > 0 ? ((entry.cost / totalCost) * 100).toFixed(1) : '0');
+                        return (
+                          <button
+                            key={entry.name}
+                            className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
+                            onClick={() => handleModelClick(entry.name)}
+                          >
+                            <div className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ backgroundColor: getProviderColor(entry.provider, index) }} />
+                            <span className="truncate max-w-[140px]" title={entry.name}>{entry.name}</span>
+                            <span className="text-muted-foreground/60 tabular-nums">{pct}%</span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                 );
               })() : (
@@ -671,10 +768,15 @@ export default function Dashboard() {
           </Card>
 
           {/* Cost by Feature */}
-          <Card className="border-border overflow-hidden">
+          <Card className="border-border">
             <CardHeader>
               <CardTitle>{hasPricingData ? 'Cost by Feature' : 'Requests by Feature'}</CardTitle>
-              <CardDescription>{hasPricingData ? 'Spend breakdown by feature tag' : 'Request distribution by feature tag'}</CardDescription>
+              <CardDescription>
+                {hasPricingData ? 'Spend breakdown by feature tag' : 'Request distribution by feature tag'}
+                {startDate && endDate && (
+                  <span className="text-muted-foreground/70"> · {new Date(startDate + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} – {new Date(endDate + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
+                )}
+              </CardDescription>
             </CardHeader>
             <CardContent>
               {featureBreakdown.length > 0 ? (() => {
@@ -692,9 +794,9 @@ export default function Dashboard() {
                       className="h-[300px]"
                     >
                       <ResponsiveContainer width="100%" height="100%">
-                        <BarChart data={featureBreakdown} layout="vertical" margin={{ top: 0, right: 20, bottom: 0, left: 0 }}>
+                        <BarChart data={featureBreakdown} layout="vertical" margin={{ top: 0, right: 40, bottom: 0, left: 0 }}>
                           <XAxis type="number" tickFormatter={allFeatureCostsZero ? (value) => `${value.toLocaleString()}` : (value) => `$${value.toFixed(2)}`} stroke="hsl(var(--gray-400))" fontSize={12} />
-                          <YAxis type="category" dataKey="name" stroke="hsl(var(--gray-400))" fontSize={12} width={120} tickFormatter={(value) => value.length > 14 ? value.slice(0, 14) + '...' : value} />
+                          <YAxis type="category" dataKey="name" stroke="hsl(var(--gray-400))" fontSize={12} width={160} tickFormatter={(value) => value.length > 20 ? value.slice(0, 20) + '…' : value} />
                           <ChartTooltip content={<ChartTooltipContent />} />
                           <Bar
                             dataKey={barDataKey}
@@ -744,44 +846,90 @@ export default function Dashboard() {
               </div>
             </CardHeader>
             <CardContent>
-              {recommendations.length > 0 ? (
-                <div className="space-y-4">
-                  {[...recommendations].sort((a, b) => b.monthly_savings - a.monthly_savings).slice(0, 3).map((rec) => (
-                    <div key={rec.id} className="p-4 rounded-lg border border-border hover:border-brand-primary transition-colors cursor-pointer" onClick={() => handleRecommendationClick(rec.id)}>
-                      <div className="flex items-start justify-between mb-2">
-                        <div className="flex-1">
-                          <div className="flex items-center space-x-2 mb-1">
-                            <Badge
-                              variant={rec.severity === 'high' ? 'destructive' : rec.severity === 'medium' ? 'default' : 'secondary'}
-                              className={
-                                rec.severity === 'high' ? 'bg-danger text-white' :
-                                rec.severity === 'medium' ? 'bg-warning text-white' :
-                                'bg-info text-white'
-                              }
-                            >
-                              {rec.severity}
-                            </Badge>
-                            <span className="text-sm font-semibold text-foreground">{rec.title}</span>
+              {recommendations.length > 0 ? (() => {
+                const sorted = [...recommendations].sort((a, b) => b.monthly_savings - a.monthly_savings).slice(0, 5);
+                const allLackCost = sorted.every(r => r.monthly_savings === 0);
+
+                // Group similar recommendations by type
+                const grouped: { key: string; items: typeof sorted; representative: typeof sorted[0] }[] = [];
+                const seen = new Set<string>();
+                for (const rec of sorted) {
+                  const groupKey = rec.type || rec.id;
+                  if (seen.has(groupKey)) {
+                    const existing = grouped.find(g => g.key === groupKey);
+                    if (existing) existing.items.push(rec);
+                  } else {
+                    seen.add(groupKey);
+                    grouped.push({ key: groupKey, items: [rec], representative: rec });
+                  }
+                }
+                const displayGroups = grouped.slice(0, 3);
+
+                return (
+                  <div className="space-y-3">
+                    {displayGroups.map(({ representative: rec, items }) => {
+                      const severityBorder = rec.severity === 'high' ? 'border-l-red-500' : rec.severity === 'medium' ? 'border-l-yellow-500' : 'border-l-blue-400';
+                      const SeverityIcon = rec.severity === 'high' ? AlertTriangle : rec.severity === 'medium' ? AlertTriangle : Lightbulb;
+                      const totalSavings = items.reduce((s, r) => s + r.monthly_savings, 0);
+                      const totalAffected = items.reduce((s, r) => s + (r.affected_requests || 0), 0);
+
+                      return (
+                        <div
+                          key={rec.id}
+                          className={`p-4 rounded-lg border border-border border-l-4 ${severityBorder} hover:border-brand-primary transition-colors cursor-pointer`}
+                          onClick={() => handleRecommendationClick(rec.id)}
+                        >
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-2 mb-1">
+                                <SeverityIcon className={`w-3.5 h-3.5 flex-shrink-0 ${rec.severity === 'high' ? 'text-red-500' : rec.severity === 'medium' ? 'text-yellow-500' : 'text-blue-400'}`} />
+                                <Badge
+                                  variant={rec.severity === 'high' ? 'destructive' : rec.severity === 'medium' ? 'default' : 'secondary'}
+                                  className={`text-[10px] px-1.5 py-0 ${
+                                    rec.severity === 'high' ? 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400' :
+                                    rec.severity === 'medium' ? 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/40 dark:text-yellow-400' :
+                                    'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-400'
+                                  }`}
+                                >
+                                  {rec.severity}
+                                </Badge>
+                                {items.length > 1 && (
+                                  <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
+                                    {items.length} similar
+                                  </Badge>
+                                )}
+                              </div>
+                              <p className="text-sm font-semibold text-foreground">{rec.title}</p>
+                              {items.length === 1 && (
+                                <p className="text-sm text-muted-foreground mt-0.5 line-clamp-2">{rec.description}</p>
+                              )}
+                              {items.length > 1 && (
+                                <p className="text-xs text-muted-foreground mt-0.5">
+                                  Affects: {items.map(i => i.title.split(' on ')[1] || i.title).slice(0, 3).join(', ')}
+                                </p>
+                              )}
+                            </div>
+                            <div className="text-right flex-shrink-0">
+                              {totalSavings > 0 ? (
+                                <Badge className="bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-400">
+                                  {formatCurrency(totalSavings)}/mo
+                                </Badge>
+                              ) : allLackCost && totalAffected > 0 ? (
+                                <Badge variant="secondary" className="text-xs">
+                                  {totalAffected.toLocaleString()} reqs
+                                </Badge>
+                              ) : null}
+                            </div>
                           </div>
-                          <p className="text-sm text-muted-foreground">{rec.description}</p>
                         </div>
-                        <div className="text-right ml-4">
-                          {rec.monthly_savings > 0 ? (
-                            <Badge className="bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-400">
-                              {formatCurrency(rec.monthly_savings)}/mo
-                            </Badge>
-                          ) : (
-                            <p className="text-xs text-muted-foreground italic">Cost data N/A</p>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                  <Button variant="outline" className="w-full" asChild>
-                    <a href="/recommendations">View All Recommendations</a>
-                  </Button>
-                </div>
-              ) : (
+                      );
+                    })}
+                    <Button variant="outline" className="w-full" asChild>
+                      <a href="/recommendations">View All Recommendations</a>
+                    </Button>
+                  </div>
+                );
+              })() : (
                 <div className="py-8 text-center text-gray-500">
                   <Lightbulb className="w-12 h-12 mx-auto mb-4 text-muted-foreground/40" />
                   <p className="font-semibold text-foreground mb-2">No recommendations yet</p>
@@ -805,36 +953,77 @@ export default function Dashboard() {
               <CardDescription>Latest API requests</CardDescription>
             </CardHeader>
             <CardContent>
-              {recentRequests.length > 0 ? (
-                <div className="space-y-3">
-                  {recentRequests.map((req) => (
-                    <div key={req.id} className="flex items-center justify-between p-3 rounded-lg border border-border hover:border-brand-primary transition-colors">
-                      <div className="flex items-center space-x-3">
-                        <Clock className="w-4 h-4 text-muted-foreground" />
-                        <div>
-                          <p className="text-sm font-medium text-foreground">{req.model}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {new Date(req.timestamp).toLocaleTimeString()} • {req.input_tokens + req.output_tokens} tokens
-                          </p>
+              {recentRequests.length > 0 ? (() => {
+                // Group identical requests by model + feature + time proximity (within 5s)
+                const groups: { key: string; items: typeof recentRequests; representative: any }[] = [];
+                for (const req of recentRequests) {
+                  const ts = new Date(req.timestamp).getTime();
+                  const existing = groups.find(g => {
+                    const gTs = new Date(g.representative.timestamp).getTime();
+                    return g.representative.model === req.model
+                      && (g.representative.feature || '') === (req.feature || '')
+                      && Math.abs(gTs - ts) < 5000;
+                  });
+                  if (existing) {
+                    existing.items.push(req);
+                  } else {
+                    groups.push({ key: req.id, items: [req], representative: req });
+                  }
+                }
+
+                return (
+                  <div className="space-y-3">
+                    {groups.map(({ representative: req, items }) => {
+                      const totalTokens = items.reduce((s, r) => s + (r.input_tokens || 0) + (r.output_tokens || 0), 0);
+                      const totalCost = items.reduce((s, r) => s + (r.cost || 0), 0);
+                      const statusCode = req.status_code || req.response_status || 200;
+                      const isSuccess = statusCode >= 200 && statusCode < 300;
+                      const isRetry = statusCode === 429;
+                      const isError = statusCode >= 400 && !isRetry;
+                      const statusColor = isError ? 'bg-red-500' : isRetry ? 'bg-yellow-500' : 'bg-green-500';
+
+                      return (
+                        <div
+                          key={req.id}
+                          className="flex items-center justify-between p-3 rounded-lg border border-border hover:border-brand-primary transition-colors cursor-pointer"
+                          onClick={() => handleRequestClick(req.id)}
+                        >
+                          <div className="flex items-center space-x-3">
+                            <div className={`w-2 h-2 rounded-full flex-shrink-0 ${statusColor}`} title={isError ? 'Failed' : isRetry ? 'Rate limited' : 'Success'} />
+                            <div>
+                              <p className="text-sm font-medium text-foreground">
+                                {req.model}
+                                {items.length > 1 && (
+                                  <span className="text-muted-foreground font-normal ml-1.5">× {items.length}</span>
+                                )}
+                              </p>
+                              <p className="text-xs text-muted-foreground">
+                                {new Date(req.timestamp).toLocaleTimeString()} · {totalTokens.toLocaleString()} tokens
+                              </p>
+                            </div>
+                          </div>
+                          <div className="text-right flex items-center gap-2">
+                            <div>
+                              <p className={`text-sm font-semibold tabular-nums ${totalCost > 0 ? 'text-foreground' : 'text-muted-foreground'}`}>
+                                {totalCost > 0 ? formatCurrency(totalCost) : '$0.00'}
+                              </p>
+                              {req.feature && (
+                                <Badge variant="secondary" className="text-xs mt-1">
+                                  {req.feature}
+                                </Badge>
+                              )}
+                            </div>
+                            <ArrowRight className="w-3.5 h-3.5 text-muted-foreground/40" />
+                          </div>
                         </div>
-                      </div>
-                      <div className="text-right">
-                        <p className={`text-sm font-semibold tabular-nums ${req.cost > 0 ? 'text-foreground' : 'text-muted-foreground'}`}>
-                          {req.cost > 0 ? formatCurrency(req.cost) : '—'}
-                        </p>
-                        {req.feature && (
-                          <Badge variant="secondary" className="text-xs mt-1">
-                            {req.feature}
-                          </Badge>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                  <Button variant="outline" className="w-full" asChild>
-                    <a href="/logs">View All Logs</a>
-                  </Button>
-                </div>
-              ) : (
+                      );
+                    })}
+                    <Button variant="outline" className="w-full" asChild>
+                      <a href="/logs">View All Logs</a>
+                    </Button>
+                  </div>
+                );
+              })() : (
                 <div className="py-8 text-center text-muted-foreground">
                   No requests yet
                 </div>
