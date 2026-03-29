@@ -5,6 +5,7 @@ export function initSentry() {
     dsn: "https://4847abbcecd522608c828e926533c374@o4511081174466560.ingest.us.sentry.io/4511089642897408",
     environment: import.meta.env.MODE,
     release: "preto-web@0.0.1",
+    sendDefaultPii: true,
     integrations: [
       Sentry.browserTracingIntegration(),
       Sentry.replayIntegration(),
