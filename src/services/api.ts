@@ -177,6 +177,16 @@ export const getRecommendationsSummary = USE_MOCK
   ? async () => ({ active_count: 12, total_savings: 3250 })
   : RealAPI.getRecommendationsSummary;
 
+// These are pure utility functions (no mock needed — they only build filters / call real /logs)
+export const buildLogsFilter = RealAPI.buildLogsFilter;
+export const getAffectedRequests = RealAPI.getAffectedRequests;
+
+// Phase B analytics — always hit real API (no mock variant)
+export const getRecommendationTrend = RealAPI.getRecommendationTrend;
+export const getRecommendationBreakdown = RealAPI.getRecommendationBreakdown;
+export const getRecommendationTracking = RealAPI.getRecommendationTracking;
+export type { TrendPoint, TrendResponse, BreakdownRow, BreakdownResponse, TrackingPoint, TrackingResponse } from './realApi';
+
 // ============================================================================
 // ALERT OPERATIONS
 // ============================================================================

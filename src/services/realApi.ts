@@ -661,16 +661,54 @@ function mapRec(rec: any): Recommendation {
     title: rec.title,
     description: rec.description,
     monthly_savings: (rec.estimated_savings_cents_monthly || 0) / 100,
+    savings_percentage: savingsPct,
     affected_requests,
     effort: rec.implementation_difficulty || 'medium',
     risk_level: 'low',
     status: rec.status,
     remind_at: rec.remind_at || undefined,
+    dismissed_reason: rec.dismissal_reason || undefined,
     created_at: rec.created_at,
     implementation_guide: rec.implementation_guide,
     evidence: evidenceToRows(evidence, rec.type || ''),
     raw_evidence: evidence,
   } as any;
+}
+
+// Builds query params for /logs filtered to the requests that triggered a given recommendation.
+export function buildLogsFilter(rec: Recommendation): Record<string, string | number> {
+  const ev = (rec as any).raw_evidence || {};
+  const model = ev.current_model || ev.model || ev.deprecated_model || undefined;
+  const base: Record<string, string | number> = { limit: 5 };
+  if (model) base.model = model;
+
+  switch (rec.type) {
+    case 'rate_limit_waste':
+    case 'retry_storm':
+      base.status_code = 429;
+      break;
+    case 'context_stuffing':
+      if (ev.feature) { base.feature = ev.feature; delete base.model; }
+      break;
+    case 'duplicate_caching':
+    case 'prompt_template_dedup':
+      if (ev.prompt_hash) base.prompt_hash = ev.prompt_hash;
+      break;
+    case 'tts_model_downgrade':
+    case 'tts_duplicate':
+      if (ev.current_model) base.model = ev.current_model;
+      break;
+    default:
+      break;
+  }
+  return base;
+}
+
+export async function getAffectedRequests(rec: Recommendation): Promise<{ items: any[]; total: number }> {
+  const params = buildLogsFilter(rec);
+  const today = new Date().toISOString().split('T')[0];
+  const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+  return http.get('/logs', { params: { ...params, start_date: sevenDaysAgo, end_date: today } });
 }
 
 export async function getRecommendations(status?: string): Promise<Recommendation[]> {
@@ -1324,4 +1362,40 @@ export async function applyRoutingPreset(presetId: string): Promise<{
   message: string;
 }> {
   return http.post(`/routing/presets/${presetId}/apply`);
+}
+
+// ---------------------------------------------------------------------------
+// Phase B: Recommendation analytics
+// ---------------------------------------------------------------------------
+
+export interface TrendPoint { date: string; value: number; }
+export interface TrendResponse { points: TrendPoint[]; metric_label: string; }
+
+export interface BreakdownRow { label: string; request_count: number; cost_cents: number; pct: number; }
+export interface BreakdownResponse {
+  by_feature: BreakdownRow[];
+  by_model: BreakdownRow[];
+  by_user: BreakdownRow[];
+  by_api_key: BreakdownRow[];
+}
+
+export interface TrackingPoint { date: string; value: number; period: 'before' | 'after'; }
+export interface TrackingResponse {
+  points: TrackingPoint[];
+  implemented_at: string;
+  avg_before: number;
+  avg_after: number;
+  metric_label: string;
+}
+
+export async function getRecommendationTrend(id: number, lookback_days = 30): Promise<TrendResponse> {
+  return http.get(`/recommendations/${id}/trend`, { params: { lookback_days } });
+}
+
+export async function getRecommendationBreakdown(id: number, lookback_days = 30): Promise<BreakdownResponse> {
+  return http.get(`/recommendations/${id}/breakdown`, { params: { lookback_days } });
+}
+
+export async function getRecommendationTracking(id: number): Promise<TrackingResponse> {
+  return http.get(`/recommendations/${id}/tracking`);
 }

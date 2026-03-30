@@ -272,7 +272,7 @@ export default function RecommendationsList() {
                         <Card
                           key={rec.id}
                           className="border-border hover:border-brand-primary transition-colors cursor-pointer group"
-                          onClick={() => navigate(`/recommendations/${rec.id}`)}
+                          onClick={() => navigate(`/recommendations/${rec.id}`, { state: { totalSavings: recommendations.reduce((s, r) => s + r.monthly_savings, 0) } })}
                         >
                           <CardContent className="pt-6">
                             <div className="flex items-start justify-between">
@@ -328,7 +328,7 @@ export default function RecommendationsList() {
                                 <Button
                                   size="sm"
                                   className="group-hover:bg-brand-primary group-hover:text-white transition-colors"
-                                  onClick={(e) => { e.stopPropagation(); navigate(`/recommendations/${rec.id}`); }}
+                                  onClick={(e) => { e.stopPropagation(); navigate(`/recommendations/${rec.id}`, { state: { totalSavings: recommendations.reduce((s, r) => s + r.monthly_savings, 0) } }); }}
                                 >
                                   View Details
                                   <ArrowRight className="w-4 h-4 ml-2" />
@@ -356,7 +356,7 @@ export default function RecommendationsList() {
                         <Card
                           key={rec.id}
                           className="border-border border-dashed hover:border-brand-primary transition-colors cursor-pointer group opacity-80"
-                          onClick={() => navigate(`/recommendations/${rec.id}`)}
+                          onClick={() => navigate(`/recommendations/${rec.id}`, { state: { totalSavings: recommendations.reduce((s, r) => s + r.monthly_savings, 0) } })}
                         >
                           <CardContent className="pt-6">
                             <div className="flex items-start justify-between">
@@ -396,7 +396,7 @@ export default function RecommendationsList() {
                                 <Button
                                   size="sm"
                                   variant="outline"
-                                  onClick={(e) => { e.stopPropagation(); navigate(`/recommendations/${rec.id}`); }}
+                                  onClick={(e) => { e.stopPropagation(); navigate(`/recommendations/${rec.id}`, { state: { totalSavings: recommendations.reduce((s, r) => s + r.monthly_savings, 0) } }); }}
                                 >
                                   View Details
                                   <ArrowRight className="w-4 h-4 ml-2" />

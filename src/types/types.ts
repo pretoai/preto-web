@@ -117,6 +117,7 @@ export interface Recommendation {
   risk_level: string;
   effort: string;
   status: RecommendationStatus;
+  savings_percentage: number;
   dismissed_reason?: string;
   remind_at?: string;
   created_at: string;
