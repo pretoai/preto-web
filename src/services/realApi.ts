@@ -431,10 +431,37 @@ const EVIDENCE_LABELS: Record<string, string> = {
   avg_completion_tokens_ratio: 'Avg Completion Tokens',
   prompt_to_completion_ratio: 'Prompt:Completion Ratio',
   total_prompt_cost_cents: 'Total Prompt Cost',
+  template_groups: 'Template Groups',
+  total_near_duplicate_requests: 'Total Near Duplicate Requests',
+  total_requests: 'Total Requests',
+  cluster_size: 'Cluster Size',
+  cache_hit_rate: 'Cache Hit Rate',
+  cache_strategy: 'Cache Strategy',
 };
 
-function evidenceToRows(evidence: Record<string, any>): Array<{ metric: string; current: string; optimized: string }> {
-  return Object.entries(evidence).map(([key, value]) => {
+// Keys where a lower optimized value makes sense (costs, counts to reduce)
+const REDUCIBLE_KEYS = new Set([
+  'total_cost_cents', 'total_cacheable_cost_cents', 'total_batchable_cost_cents',
+  'total_prompt_cost_cents', 'total_near_duplicate_requests', 'total_requests',
+  'request_count', 'verbose_request_count', 'batchable_requests',
+]);
+
+// Keys that are descriptive / non-numeric — no optimized value applies
+const NON_OPTIMIZABLE_KEYS = new Set([
+  'template_groups', 'cluster_size', 'cache_strategy', 'sample_prompt_preview',
+  'batchable_time_windows', 'avg_requests_per_window', 'is_time_sensitive',
+]);
+
+function evidenceToRows(
+  evidence: Record<string, any>,
+  savingsPct: number = 0,
+): Array<{ metric: string; current: string; optimized: string }> {
+  // Skip complex nested objects (clusters array, etc.)
+  const entries = Object.entries(evidence).filter(
+    ([, v]) => typeof v !== 'object' || v === null,
+  );
+
+  return entries.map(([key, value]) => {
     const label = EVIDENCE_LABELS[key] || key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
     let current: string;
     if (key.endsWith('_cents')) {
@@ -444,7 +471,27 @@ function evidenceToRows(evidence: Record<string, any>): Array<{ metric: string; 
     } else {
       current = String(value);
     }
-    return { metric: label, current, optimized: '—' };
+
+    // Compute optimized value for reducible numeric metrics
+    let optimized = '—';
+    if (!NON_OPTIMIZABLE_KEYS.has(key) && savingsPct > 0 && typeof value === 'number') {
+      const reduction = savingsPct / 100;
+      if (REDUCIBLE_KEYS.has(key)) {
+        const optimizedVal = value * (1 - reduction);
+        if (key.endsWith('_cents')) {
+          optimized = `$${(optimizedVal / 100).toFixed(4)}`;
+        } else {
+          optimized = Math.round(optimizedVal).toLocaleString();
+        }
+      }
+    }
+    // Show target hit rate for cache_hit_rate
+    if (key === 'cache_hit_rate' && typeof value === 'number') {
+      optimized = `${(value * 100).toFixed(0)}%`;
+      current = `0%`;
+    }
+
+    return { metric: label, current, optimized };
   });
 }
 
@@ -455,12 +502,15 @@ function mapRec(rec: any): Recommendation {
     evidence.verbose_request_count ??
     evidence.total_cacheable_requests ??
     evidence.batchable_requests ??
+    evidence.total_near_duplicate_requests ??
+    evidence.total_requests ??
     0;
+  const savingsPct = rec.estimated_savings_percentage || 0;
   return {
     id: rec.id,
     workspace_id: '',
     type: rec.type,
-    severity: rec.estimated_savings_percentage >= 50 ? 'high' : rec.estimated_savings_percentage >= 20 ? 'medium' : 'low',
+    severity: savingsPct >= 50 ? 'high' : savingsPct >= 20 ? 'medium' : 'low',
     title: rec.title,
     description: rec.description,
     monthly_savings: (rec.estimated_savings_cents_monthly || 0) / 100,
@@ -471,7 +521,7 @@ function mapRec(rec: any): Recommendation {
     remind_at: rec.remind_at || undefined,
     created_at: rec.created_at,
     implementation_guide: rec.implementation_guide,
-    evidence: evidenceToRows(evidence),
+    evidence: evidenceToRows(evidence, savingsPct),
     raw_evidence: evidence,
   } as any;
 }
