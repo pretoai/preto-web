@@ -413,84 +413,228 @@ export async function getDailySpendByModel(params: {
 // ============================================================================
 
 const EVIDENCE_LABELS: Record<string, string> = {
+  // Common fields
+  model: 'Model',
+  request_count: 'Request Count',
+  total_cost_cents: 'Total Cost',
+  total_requests: 'Total Requests',
+  // Model downgrade / cheaper embeddings / cross-provider
+  current_model: 'Current Model',
+  suggested_model: 'Suggested Model',
+  savings_pct: 'Savings (%)',
+  risk: 'Risk Level',
+  quality_note: 'Quality Note',
+  avg_total_tokens: 'Avg Total Tokens',
+  current_provider: 'Current Provider',
+  suggested_provider: 'Suggested Provider',
+  // Duplicate caching
   total_cacheable_requests: 'Cacheable Requests',
+  total_cacheable_cost_cents: 'Cacheable Cost',
   unique_repeated_prompts: 'Unique Repeated Prompts',
   estimated_cache_hit_rate: 'Estimated Cache Hit Rate (%)',
-  total_cacheable_cost_cents: 'Cacheable Cost',
+  // Prompt optimization
+  unique_prompt_patterns: 'Unique Prompt Patterns',
+  avg_input_tokens: 'Avg Input Tokens',
+  avg_output_tokens: 'Avg Output Tokens',
+  // Rate limit waste
+  total_429s: 'Total 429 Errors',
+  avg_per_day: 'Avg Errors / Day',
+  severity: 'Severity',
+  lookback_days: 'Lookback Period (days)',
+  // Retry storm
+  retry_rate: 'Retry Rate (%)',
+  retries: 'Retried Requests',
+  total: 'Total Requests',
+  // Token waste
+  ratio: 'Input/Output Ratio',
+  // Off-peak batch
+  coefficient_of_variation: 'Coefficient of Variation',
+  hourly_mean: 'Avg Requests/Hour',
+  hourly_std_dev: 'Hourly Std Dev',
+  // Model version lag
+  deprecated_model: 'Deprecated Model',
+  replacement_model: 'Replacement Model',
+  // Context window waste
+  context_window: 'Context Window',
+  avg_tokens_used: 'Avg Tokens Used',
+  utilization_pct: 'Utilization (%)',
+  // Streaming waste
+  avg_latency_ms: 'Avg Latency (ms)',
+  // Prompt template dedup
+  template_groups: 'Template Groups',
+  total_near_duplicate_requests: 'Near-Duplicate Requests',
+  // Embedding dimension reduction
+  // Semantic caching (Rule 6)
+  cluster_size: 'Cluster Size',
+  cache_hit_rate: 'Cache Hit Rate',
+  cache_strategy: 'Cache Strategy',
+  is_time_sensitive: 'Time-Sensitive',
+  sample_prompt_preview: 'Sample Prompt',
+  // Context stuffing
+  feature: 'Feature',
+  avg_context_utilization_pct: 'Avg Context Utilization (%)',
+  // TTS
+  total_characters: 'Total Characters',
+  // TTS duplicate
+  unique_repeated_texts: 'Unique Repeated Texts',
+  total_duplicate_requests: 'Duplicate Requests',
+  total_wasted_cost_cents: 'Wasted Cost',
+  // Agent run anomaly
+  total_runs: 'Total Runs',
+  anomaly_runs: 'Anomaly Runs',
+  median_cost_cents: 'Median Cost',
+  anomaly_total_cost_cents: 'Anomaly Total Cost',
+  // Batch
   batchable_requests: 'Batchable Requests',
   batchable_time_windows: 'High-Traffic Time Windows',
   avg_requests_per_window: 'Avg Requests per Window',
   total_batchable_cost_cents: 'Batchable Cost',
-  request_count: 'Request Count',
-  avg_tokens_used: 'Avg Tokens Used',
-  max_tokens_available: 'Max Tokens Available',
-  utilization_percentage: 'Context Utilization (%)',
-  avg_completion_tokens: 'Avg Completion Tokens',
+  // Misc
   verbose_request_count: 'Verbose Request Count',
   avg_prompt_tokens: 'Avg Prompt Tokens',
-  avg_completion_tokens_ratio: 'Avg Completion Tokens',
+  avg_completion_tokens: 'Avg Completion Tokens',
   prompt_to_completion_ratio: 'Prompt:Completion Ratio',
   total_prompt_cost_cents: 'Total Prompt Cost',
-  template_groups: 'Template Groups',
-  total_near_duplicate_requests: 'Total Near Duplicate Requests',
-  total_requests: 'Total Requests',
-  cluster_size: 'Cluster Size',
-  cache_hit_rate: 'Cache Hit Rate',
-  cache_strategy: 'Cache Strategy',
+  max_tokens_available: 'Max Tokens Available',
+  utilization_percentage: 'Context Utilization (%)',
+  avg_completion_tokens_ratio: 'Avg Completion Tokens',
+  requires_prompt_logging: 'Requires Prompt Logging',
 };
 
-// Keys where a lower optimized value makes sense (costs, counts to reduce)
-const REDUCIBLE_KEYS = new Set([
-  'total_cost_cents', 'total_cacheable_cost_cents', 'total_batchable_cost_cents',
-  'total_prompt_cost_cents', 'total_near_duplicate_requests', 'total_requests',
-  'request_count', 'verbose_request_count', 'batchable_requests',
+// Per-type optimized value overrides. Maps evidence key → function that
+// produces the optimized cell string given (currentValue, fullEvidence).
+// Keys not listed here show '—'.
+type OptFn = (val: any, ev: Record<string, any>) => string;
+const OPTIMIZED_OVERRIDES: Record<string, Record<string, OptFn>> = {
+  model_downgrade: {
+    current_model: (_v, ev) => ev.suggested_model || '—',
+    request_count: (v) => v.toLocaleString(), // same count, lower cost
+    total_cost_cents: (v, ev) => {
+      const pct = ev.savings_pct || 0;
+      return `$${((v * (1 - pct / 100)) / 100).toFixed(2)}`;
+    },
+  },
+  cheaper_embeddings: {
+    current_model: (_v, ev) => ev.suggested_model || '—',
+    total_cost_cents: (v, ev) => {
+      const pct = ev.savings_pct || 0;
+      return `$${((v * (1 - pct / 100)) / 100).toFixed(2)}`;
+    },
+  },
+  duplicate_caching: {
+    total_cacheable_requests: (v, ev) => {
+      const hitRate = (ev.estimated_cache_hit_rate || 80) / 100;
+      return Math.round(v * (1 - hitRate)).toLocaleString();
+    },
+    total_cacheable_cost_cents: (v, ev) => {
+      const hitRate = (ev.estimated_cache_hit_rate || 80) / 100;
+      return `$${((v * (1 - hitRate)) / 100).toFixed(2)}`;
+    },
+  },
+  prompt_optimization: {
+    avg_input_tokens: (v) => Math.round(v * 0.6).toLocaleString(),
+    total_cost_cents: (v) => `$${((v * 0.72) / 100).toFixed(2)}`,
+  },
+  retry_storm: {
+    retry_rate: () => '< 5%',
+    retries: () => '~0',
+  },
+  rate_limit_waste: {
+    total_429s: () => '~0',
+    avg_per_day: () => '< 1',
+  },
+  token_waste: {
+    ratio: () => '< 5:1',
+    total_cost_cents: (v) => `$${((v * 0.65) / 100).toFixed(2)}`,
+  },
+  off_peak_batch: {
+    total_requests: (v) => `${v.toLocaleString()} (batched)`,
+    total_cost_cents: (v) => `$${((v * 0.5) / 100).toFixed(2)}`,
+  },
+  model_version_lag: {
+    deprecated_model: (_v, ev) => ev.replacement_model || '—',
+    total_cost_cents: (v) => `$${((v * 0.7) / 100).toFixed(2)}`,
+  },
+  context_window_waste: {
+    utilization_pct: () => '> 60%',
+  },
+  streaming_waste: {
+    avg_latency_ms: (v) => `~${Math.round(v * 0.7).toLocaleString()} ms`,
+    total_cost_cents: (v) => `$${((v * 0.92) / 100).toFixed(2)}`,
+  },
+  prompt_template_dedup: {
+    total_near_duplicate_requests: (v) => Math.round(v * 0.8).toLocaleString(),
+    total_cost_cents: (v) => `$${((v * 0.8) / 100).toFixed(2)}`,
+    template_groups: () => '1',
+  },
+  embedding_dimension_reduction: {
+    current_model: (_v, ev) => ev.suggested_model || 'text-embedding-3-small',
+    total_cost_cents: (v) => `$${((v * 0.08) / 100).toFixed(2)}`,
+  },
+  semantic_caching: {
+    cache_hit_rate: (v) => `${Math.round(v * 100)}%`,
+    total_requests: (v, ev) => {
+      const hitRate = ev.cache_hit_rate || 0.85;
+      return Math.round(v * (1 - hitRate)).toLocaleString();
+    },
+  },
+  context_stuffing: {
+    avg_context_utilization_pct: () => '< 50%',
+    total_cost_cents: (v) => `$${((v * 0.7) / 100).toFixed(2)}`,
+  },
+  cross_provider_savings: {
+    current_model: (_v, ev) => ev.suggested_model || '—',
+    current_provider: (_v, ev) => ev.suggested_provider || '—',
+    total_cost_cents: (v, ev) => {
+      const pct = ev.savings_pct || 0;
+      return `$${((v * (1 - pct / 100)) / 100).toFixed(2)}`;
+    },
+  },
+  tts_model_downgrade: {
+    current_model: (_v, ev) => ev.suggested_model || '—',
+    total_cost_cents: (v) => `$${((v * 0.5) / 100).toFixed(2)}`,
+  },
+  tts_duplicate: {
+    total_duplicate_requests: () => '~0 (cached)',
+    total_wasted_cost_cents: () => '$0.00',
+  },
+  agent_run_anomaly: {
+    anomaly_runs: () => '0',
+    anomaly_total_cost_cents: () => '$0.00',
+  },
+};
+
+// Keys to skip in the evidence table (nested objects, preview text, redundant)
+const SKIP_KEYS = new Set([
+  'clusters', 'provider_breakdown', 'models',
 ]);
 
-// Keys that are descriptive / non-numeric — no optimized value applies
-const NON_OPTIMIZABLE_KEYS = new Set([
-  'template_groups', 'cluster_size', 'cache_strategy', 'sample_prompt_preview',
-  'batchable_time_windows', 'avg_requests_per_window', 'is_time_sensitive',
-]);
+function formatEvValue(key: string, value: any): string {
+  if (key.endsWith('_cents')) return `$${((value as number) / 100).toFixed(2)}`;
+  if (key === 'retry_rate' || key === 'utilization_pct' || key === 'avg_context_utilization_pct')
+    return `${value}%`;
+  if (key === 'cache_hit_rate' && typeof value === 'number') return `${Math.round(value * 100)}%`;
+  if (key === 'is_time_sensitive') return value ? 'Yes' : 'No';
+  if (key === 'requires_prompt_logging') return value ? 'Yes' : 'No';
+  if (typeof value === 'number') return Number.isInteger(value) ? value.toLocaleString() : value.toLocaleString(undefined, { maximumFractionDigits: 2 });
+  return String(value);
+}
 
 function evidenceToRows(
   evidence: Record<string, any>,
-  savingsPct: number = 0,
+  recType: string = '',
 ): Array<{ metric: string; current: string; optimized: string }> {
-  // Skip complex nested objects (clusters array, etc.)
   const entries = Object.entries(evidence).filter(
-    ([, v]) => typeof v !== 'object' || v === null,
+    ([k, v]) => !SKIP_KEYS.has(k) && (typeof v !== 'object' || v === null || typeof v === 'boolean'),
   );
+
+  const overrides = OPTIMIZED_OVERRIDES[recType] || {};
 
   return entries.map(([key, value]) => {
     const label = EVIDENCE_LABELS[key] || key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
-    let current: string;
-    if (key.endsWith('_cents')) {
-      current = `$${((value as number) / 100).toFixed(4)}`;
-    } else if (typeof value === 'number') {
-      current = value.toLocaleString();
-    } else {
-      current = String(value);
-    }
-
-    // Compute optimized value for reducible numeric metrics
-    let optimized = '—';
-    if (!NON_OPTIMIZABLE_KEYS.has(key) && savingsPct > 0 && typeof value === 'number') {
-      const reduction = savingsPct / 100;
-      if (REDUCIBLE_KEYS.has(key)) {
-        const optimizedVal = value * (1 - reduction);
-        if (key.endsWith('_cents')) {
-          optimized = `$${(optimizedVal / 100).toFixed(4)}`;
-        } else {
-          optimized = Math.round(optimizedVal).toLocaleString();
-        }
-      }
-    }
-    // Show target hit rate for cache_hit_rate
-    if (key === 'cache_hit_rate' && typeof value === 'number') {
-      optimized = `${(value * 100).toFixed(0)}%`;
-      current = `0%`;
-    }
-
+    const current = formatEvValue(key, value);
+    const optFn = overrides[key];
+    const optimized = optFn ? optFn(value, evidence) : '—';
     return { metric: label, current, optimized };
   });
 }
@@ -499,11 +643,14 @@ function mapRec(rec: any): Recommendation {
   const evidence = rec.evidence || {};
   const affected_requests =
     evidence.request_count ??
-    evidence.verbose_request_count ??
     evidence.total_cacheable_requests ??
-    evidence.batchable_requests ??
     evidence.total_near_duplicate_requests ??
     evidence.total_requests ??
+    evidence.total ?? // retry_storm uses "total"
+    evidence.total_duplicate_requests ??
+    evidence.batchable_requests ??
+    evidence.verbose_request_count ??
+    evidence.total_runs ??
     0;
   const savingsPct = rec.estimated_savings_percentage || 0;
   return {
@@ -521,7 +668,7 @@ function mapRec(rec: any): Recommendation {
     remind_at: rec.remind_at || undefined,
     created_at: rec.created_at,
     implementation_guide: rec.implementation_guide,
-    evidence: evidenceToRows(evidence, savingsPct),
+    evidence: evidenceToRows(evidence, rec.type || ''),
     raw_evidence: evidence,
   } as any;
 }
