@@ -76,7 +76,7 @@ export default function AffectedRequests({ recommendation }: AffectedRequestsPro
           <div>
             <CardTitle className="text-base">Affected Requests</CardTitle>
             <CardDescription>
-              {loading ? 'Loading...' : total !== null && total > 0 ? `${total.toLocaleString()} matching requests in the last 7 days` : 'Recent requests matching this recommendation'}
+              {loading ? 'Loading...' : total !== null && total > 0 ? `${total.toLocaleString()} matching requests in the last 30 days` : 'Recent requests matching this recommendation'}
             </CardDescription>
           </div>
           <Button variant="outline" size="sm" onClick={handleViewAll}>
@@ -94,7 +94,7 @@ export default function AffectedRequests({ recommendation }: AffectedRequestsPro
           </div>
         ) : requests.length === 0 ? (
           <p className="text-sm text-muted-foreground text-center py-4">
-            No matching requests found in the last 7 days.
+            No matching requests found in the last 30 days.
           </p>
         ) : (
           <Table>

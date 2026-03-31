@@ -707,8 +707,8 @@ export function buildLogsFilter(rec: Recommendation): Record<string, string | nu
 export async function getAffectedRequests(rec: Recommendation): Promise<{ items: any[]; total: number }> {
   const params = buildLogsFilter(rec);
   const today = new Date().toISOString().split('T')[0];
-  const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
-  return http.get('/logs', { params: { ...params, start_date: sevenDaysAgo, end_date: today } });
+  const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+  return http.get('/logs', { params: { ...params, start_date: thirtyDaysAgo, end_date: today } });
 }
 
 export async function getRecommendations(status?: string): Promise<Recommendation[]> {
