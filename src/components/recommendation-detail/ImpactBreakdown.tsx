@@ -26,7 +26,22 @@ function DimensionTable({ rows, dimKey, recommendation }: DimensionTableProps) {
   const navigate = useNavigate();
 
   if (rows.length === 0) {
-    return <p className="text-sm text-muted-foreground text-center py-4">No data available.</p>;
+    return (
+      <div className="text-center py-4 space-y-1">
+        <p className="text-sm text-muted-foreground">Breakdown available once requests are logged via the proxy.</p>
+        <button
+          className="text-xs text-primary underline-offset-2 hover:underline"
+          onClick={() => {
+            const filter = buildLogsFilter(recommendation);
+            const params = new URLSearchParams();
+            Object.entries(filter).forEach(([k, v]) => { if (k !== 'limit') params.set(k, String(v)); });
+            navigate(`/logs?${params.toString()}`);
+          }}
+        >
+          View Request Logs →
+        </button>
+      </div>
+    );
   }
 
   const handleRowClick = (label: string) => {

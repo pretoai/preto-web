@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Copy, Check } from 'lucide-react';
+import { Copy, Check, ChevronDown, ChevronUp } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
@@ -35,6 +35,7 @@ function extractBlock(guide: string, lang: LangKey): string | null {
 }
 
 export default function ImplementationGuide({ implementation_guide }: ImplementationGuideProps) {
+  const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [activeTab, setActiveTab] = useState<LangKey>(() => {
     const saved = localStorage.getItem(LANG_STORAGE_KEY) as LangKey | null;
@@ -107,29 +108,42 @@ export default function ImplementationGuide({ implementation_guide }: Implementa
   return (
     <Card className="border-border">
       <CardHeader className="pb-3">
-        <CardTitle>Implementation Guide</CardTitle>
-        <CardDescription>Code examples to implement this optimization</CardDescription>
+        <button
+          className="flex items-center justify-between w-full text-left"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+        >
+          <div>
+            <CardTitle>Implementation Guide</CardTitle>
+            <CardDescription className="mt-0.5">Code examples to implement this optimization</CardDescription>
+          </div>
+          <Button variant="ghost" size="sm" className="h-7 w-7 p-0 flex-shrink-0" tabIndex={-1} asChild>
+            <span>{open ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}</span>
+          </Button>
+        </button>
       </CardHeader>
-      <CardContent>
-        {hasLangBlocks ? (
-          <Tabs value={activeTab} onValueChange={handleTabChange}>
-            <TabsList className="mb-3">
+      {open && (
+        <CardContent>
+          {hasLangBlocks ? (
+            <Tabs value={activeTab} onValueChange={handleTabChange}>
+              <TabsList className="mb-3">
+                {availableLangs.map((lang) => (
+                  <TabsTrigger key={lang} value={lang}>
+                    {LANG_LABELS[lang]}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
               {availableLangs.map((lang) => (
-                <TabsTrigger key={lang} value={lang}>
-                  {LANG_LABELS[lang]}
-                </TabsTrigger>
+                <TabsContent key={lang} value={lang}>
+                  <CodeBlock code={blocks[lang]!} />
+                </TabsContent>
               ))}
-            </TabsList>
-            {availableLangs.map((lang) => (
-              <TabsContent key={lang} value={lang}>
-                <CodeBlock code={blocks[lang]!} />
-              </TabsContent>
-            ))}
-          </Tabs>
-        ) : (
-          <CodeBlock code={implementation_guide} />
-        )}
-      </CardContent>
+            </Tabs>
+          ) : (
+            <CodeBlock code={implementation_guide} />
+          )}
+        </CardContent>
+      )}
     </Card>
   );
 }

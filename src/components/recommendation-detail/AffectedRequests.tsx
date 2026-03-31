@@ -93,9 +93,15 @@ export default function AffectedRequests({ recommendation }: AffectedRequestsPro
             ))}
           </div>
         ) : requests.length === 0 ? (
-          <p className="text-sm text-muted-foreground text-center py-4">
-            No matching requests found in the last 30 days.
-          </p>
+          <div className="text-center py-6 space-y-2">
+            <p className="text-sm text-muted-foreground">
+              No matching requests in the last 30 days. The recommendation was generated from a longer historical window.
+            </p>
+            <Button variant="outline" size="sm" onClick={handleViewAll}>
+              Search all logs
+              <ExternalLink className="w-3.5 h-3.5 ml-1.5" />
+            </Button>
+          </div>
         ) : (
           <Table>
             <TableHeader>

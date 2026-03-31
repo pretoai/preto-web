@@ -8,12 +8,11 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import {
-  AlertCircle, Check, ArrowLeft, Clock, Loader2, X, Share2, ChevronDown,
+  AlertCircle, Check, ArrowLeft, Clock, Loader2, X, Share2,
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import {
   AlertDialog,
@@ -31,7 +30,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import LoadingSpinner from '@/components/common/LoadingSpinner';
 import ErrorMessage from '@/components/common/ErrorMessage';
 import { useAuth } from '@/contexts/AuthContext';
@@ -85,11 +83,7 @@ export default function RecommendationDetail() {
 
   // Dialog open state (controlled, so both header and sticky bar can open them)
   const [showImplementDialog, setShowImplementDialog] = useState(false);
-  const [showSnoozeDialog, setShowSnoozeDialog] = useState(false);
   const [showDismissDialog, setShowDismissDialog] = useState(false);
-
-  // Snooze
-  const [snoozeDays, setSnoozeDays] = useState('7');
 
   // Dismiss with radio buttons
   const [dismissRadio, setDismissRadio] = useState('not_applicable');
@@ -136,22 +130,20 @@ export default function RecommendationDetail() {
     }
   };
 
-  const handleSnooze = async (days?: number) => {
+  const handleSnooze = async (days: number) => {
     if (!id) return;
-    const d = days ?? parseInt(snoozeDays);
     setActionLoading(true);
     try {
       const remindDate = new Date();
-      remindDate.setDate(remindDate.getDate() + d);
+      remindDate.setDate(remindDate.getDate() + days);
       await updateRecommendationStatus(id, 'snoozed', { remind_at: remindDate.toISOString() });
       ph?.capture(Events.RECOMMENDATION_STATUS_UPDATED, { recommendation_id: id, status: 'snoozed' });
-      toast({ title: 'Recommendation snoozed', description: `You'll be reminded in ${d} days.` });
+      toast({ title: 'Recommendation snoozed', description: `You'll be reminded in ${days} days.` });
       navigate('/recommendations');
     } catch (err) {
       toast({ title: 'Error', description: err instanceof Error ? err.message : 'Failed to snooze', variant: 'destructive' });
     } finally {
       setActionLoading(false);
-      setShowSnoozeDialog(false);
     }
   };
 
@@ -245,7 +237,7 @@ export default function RecommendationDetail() {
             </span>
           </div>
 
-          {/* Right: share + actions */}
+          {/* Right: share */}
           <div className="flex items-center gap-2">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -263,45 +255,6 @@ export default function RecommendationDetail() {
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-
-            {recommendation.status === 'active' && (
-              <TooltipProvider>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <span>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="outline" size="sm" disabled={!canAct}>
-                            Actions
-                            <ChevronDown className="w-3.5 h-3.5 ml-1" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem onClick={() => setShowImplementDialog(true)}>
-                            <Check className="w-4 h-4 mr-2" />
-                            Mark as Implemented
-                          </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => setShowSnoozeDialog(true)}>
-                            <Clock className="w-4 h-4 mr-2" />
-                            Snooze
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            onClick={() => setShowDismissDialog(true)}
-                            className="text-destructive focus:text-destructive"
-                          >
-                            <X className="w-4 h-4 mr-2" />
-                            Dismiss
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </span>
-                  </TooltipTrigger>
-                  {!canAct && (
-                    <TooltipContent>Only workspace admins can perform this action.</TooltipContent>
-                  )}
-                </Tooltip>
-              </TooltipProvider>
-            )}
           </div>
         </div>
 
@@ -335,10 +288,15 @@ export default function RecommendationDetail() {
                   : 'bg-blue-600 text-white'
               }
             >
-              {recommendation.severity} impact
+              {recommendation.monthly_savings > 0 ? recommendation.severity : recommendation.severity} impact
             </Badge>
             <Badge variant="outline">{recommendation.effort} effort</Badge>
             <Badge variant="outline">{recommendation.risk_level} risk</Badge>
+            {recommendation.monthly_savings === 0 && (
+              <Badge variant="outline" className="text-muted-foreground border-dashed">
+                savings estimating…
+              </Badge>
+            )}
           </div>
           <h1 className="text-3xl font-bold text-foreground">{recommendation.title}</h1>
           <p className="text-muted-foreground mt-2 max-w-3xl">{recommendation.description}</p>
@@ -360,25 +318,50 @@ export default function RecommendationDetail() {
           total_potential_savings={totalPotentialSavings}
         />
 
-        {/* ── Section 3: What We Found ── */}
-        <Card className="border-border">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base">What We Found</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-foreground leading-relaxed">{recommendation.description}</p>
-          </CardContent>
-        </Card>
+        {/* ── Section 3: Supporting Evidence ── */}
+        {hasEvidence && (
+          <Card className="border-border">
+            <CardHeader>
+              <CardTitle>Supporting Evidence</CardTitle>
+              <CardDescription>Data analysis supporting this recommendation</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Metric</TableHead>
+                    <TableHead>Current</TableHead>
+                    <TableHead>Optimized</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {recommendation.evidence!.map((item, idx) => (
+                    <TableRow key={idx}>
+                      <TableCell className="font-medium">{item.metric}</TableCell>
+                      <TableCell>{item.current === '0' ? '—' : item.current}</TableCell>
+                      <TableCell className="text-green-600 dark:text-green-400 font-semibold">
+                        {item.optimized === '0' ? '—' : item.optimized}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        )}
 
-        {/* ── Section 4: Risks & Tradeoffs ── */}
-        <RisksTradeoffs
-          rec_type={recommendation.type}
-          risk_level={recommendation.risk_level}
-        />
+        {/* ── Section 4: Trend Chart ── */}
+        <TrendChart recommendationId={recommendation.id} />
 
-        {/* ── Section 5: Implementation Guide ── */}
-        {recommendation.implementation_guide && (
-          <ImplementationGuide implementation_guide={recommendation.implementation_guide} />
+        {/* ── Section 5: Impact Breakdown ── */}
+        <ImpactBreakdown recommendation={recommendation} />
+
+        {/* ── Section 6: Affected Requests ── */}
+        <AffectedRequests recommendation={recommendation} />
+
+        {/* ── Section 7: Post-Implementation Tracking (implemented only) ── */}
+        {recommendation.status === 'implemented' && (
+          <PostImplementationChart recommendationId={recommendation.id} />
         )}
 
         {/* ── Semantic Caching: Cluster Details ── */}
@@ -416,50 +399,15 @@ export default function RecommendationDetail() {
           );
         })()}
 
-        {/* ── Section 6: Supporting Evidence ── */}
-        {hasEvidence && (
-          <Card className="border-border">
-            <CardHeader>
-              <CardTitle>Supporting Evidence</CardTitle>
-              <CardDescription>Data analysis supporting this recommendation</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Metric</TableHead>
-                    <TableHead>Current</TableHead>
-                    <TableHead>Optimized</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {recommendation.evidence!.map((item, idx) => (
-                    <TableRow key={idx}>
-                      <TableCell className="font-medium">{item.metric}</TableCell>
-                      <TableCell>{item.current}</TableCell>
-                      <TableCell className="text-green-600 dark:text-green-400 font-semibold">
-                        {item.optimized}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
-        )}
+        {/* ── Section 8: Risks & Tradeoffs (collapsed) ── */}
+        <RisksTradeoffs
+          rec_type={recommendation.type}
+          risk_level={recommendation.risk_level}
+        />
 
-        {/* ── Section 7: Trend Chart ── */}
-        <TrendChart recommendationId={recommendation.id} />
-
-        {/* ── Section 8: Impact Breakdown ── */}
-        <ImpactBreakdown recommendation={recommendation} />
-
-        {/* ── Section 9: Affected Requests ── */}
-        <AffectedRequests recommendation={recommendation} />
-
-        {/* ── Section 10: Post-Implementation Tracking (implemented only) ── */}
-        {recommendation.status === 'implemented' && (
-          <PostImplementationChart recommendationId={recommendation.id} />
+        {/* ── Section 9: Implementation Guide (collapsed) ── */}
+        {recommendation.implementation_guide && (
+          <ImplementationGuide implementation_guide={recommendation.implementation_guide} />
         )}
 
       </div>
@@ -491,39 +439,6 @@ export default function RecommendationDetail() {
               className="bg-green-600 hover:bg-green-700"
             >
               {actionLoading ? 'Updating...' : 'Confirm'}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      {/* ── Snooze Dialog ── */}
-      <AlertDialog open={showSnoozeDialog} onOpenChange={setShowSnoozeDialog}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Snooze Recommendation</AlertDialogTitle>
-            <AlertDialogDescription>
-              Temporarily hide this recommendation and get reminded later.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <div className="py-4">
-            <Label htmlFor="snooze-days">Remind me in:</Label>
-            <Select value={snoozeDays} onValueChange={setSnoozeDays}>
-              <SelectTrigger className="mt-2">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="7">7 days</SelectItem>
-                <SelectItem value="14">14 days</SelectItem>
-                <SelectItem value="30">30 days</SelectItem>
-                <SelectItem value="60">60 days</SelectItem>
-                <SelectItem value="90">90 days</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => handleSnooze()} disabled={actionLoading}>
-              {actionLoading ? 'Snoozing...' : 'Snooze'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

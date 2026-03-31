@@ -39,7 +39,7 @@ interface WhatIfData {
   projected_cost_cents: number;
   savings_cents: number;
   savings_percentage: number;
-  model_mappings: Array<{
+  model_mappings?: Array<{
     from_model: string;
     to_model: string;
     request_count: number;
@@ -173,7 +173,7 @@ export default function Comparison() {
     return () => controller.abort();
   }, [targetProvider]);
 
-  const whatIfChartData = whatIf?.model_mappings.map((m) => ({
+  const whatIfChartData = (whatIf?.model_mappings ?? []).map((m) => ({
     model: m.from_model.length > 20 ? m.from_model.slice(0, 18) + '...' : m.from_model,
     savings: Math.abs(m.cost_delta_cents) / 100,
   })) || [];
@@ -487,7 +487,7 @@ export default function Comparison() {
                       </tr>
                     </thead>
                     <tbody>
-                      {whatIf.model_mappings.map((m, i) => (
+                      {(whatIf.model_mappings ?? []).map((m, i) => (
                         <tr key={i} className="border-t">
                           <td className="p-3 font-medium">{m.from_model}</td>
                           <td className="p-3">
@@ -566,7 +566,7 @@ export function ComparisonContent() {
     return () => controller.abort();
   }, [targetProvider]);
 
-  const whatIfChartData = whatIf?.model_mappings.map((m) => ({
+  const whatIfChartData = (whatIf?.model_mappings ?? []).map((m) => ({
     model: m.from_model.length > 20 ? m.from_model.slice(0, 18) + '...' : m.from_model,
     savings: Math.abs(m.cost_delta_cents) / 100,
   })) || [];

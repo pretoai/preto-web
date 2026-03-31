@@ -50,8 +50,9 @@ export default function TrendChart({ recommendationId }: TrendChartProps) {
         {loading ? (
           <Skeleton className="h-[200px] w-full" />
         ) : !hasData ? (
-          <div className="h-[200px] flex items-center justify-center text-sm text-muted-foreground">
-            No data available for this period.
+          <div className="h-[200px] flex flex-col items-center justify-center gap-1 text-sm text-muted-foreground">
+            <p>No cost data recorded yet for this recommendation.</p>
+            <p className="text-xs">Trend builds as proxy traffic is logged — check back in 24–48 hours.</p>
           </div>
         ) : (
           <ResponsiveContainer width="100%" height={200}>
