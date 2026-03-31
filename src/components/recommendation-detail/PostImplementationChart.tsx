@@ -17,7 +17,7 @@ import { getRecommendationTracking } from '@/services/api';
 import type { TrackingResponse } from '@/services/api';
 
 interface PostImplementationChartProps {
-  recommendationId: number;
+  recommendationId: string | number;
 }
 
 function formatDate(dateStr: string) {

@@ -85,8 +85,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setWorkspace(authData.workspace);
 
       // Store redirect URL from backend
-      if ('redirect' in authData && authData.redirect) {
-        setRedirectUrl(authData.redirect);
+      const redirect = (authData as any).redirect as string | undefined;
+      if (redirect) {
+        setRedirectUrl(redirect);
       }
 
       // Store current workspace ID for header injection
@@ -95,7 +96,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       // For backward compatibility with localStorage-based logic
-      const isOnboardingComplete = authData.redirect === '/dashboard';
+      const isOnboardingComplete = redirect === '/dashboard';
       localStorage.setItem('onboarding_complete', isOnboardingComplete ? 'true' : 'false');
       setOnboardingComplete(isOnboardingComplete);
 
@@ -133,8 +134,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setWorkspace(authData.workspace);
 
       // Store redirect URL from backend
-      if ('redirect' in authData && authData.redirect) {
-        setRedirectUrl(authData.redirect);
+      const redirect = (authData as any).redirect as string | undefined;
+      if (redirect) {
+        setRedirectUrl(redirect);
       }
 
       // Store current workspace ID for header injection
@@ -143,7 +145,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       // For backward compatibility with localStorage-based logic
-      const isOnboardingComplete = authData.redirect === '/dashboard';
+      const isOnboardingComplete = redirect === '/dashboard';
       localStorage.setItem('onboarding_complete', isOnboardingComplete ? 'true' : 'false');
       setOnboardingComplete(isOnboardingComplete);
 

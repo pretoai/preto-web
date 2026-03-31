@@ -23,6 +23,11 @@ const TYPE_LABELS: Record<RecommendationType, string> = {
   cross_provider_savings: 'Cross-Provider',
   prompt_template_dedup: 'Template Dedup',
   embedding_dimension_reduction: 'Embedding Reduction',
+  semantic_caching: 'Semantic Caching',
+  context_stuffing: 'Context Stuffing',
+  tts_model_downgrade: 'TTS Downgrade',
+  tts_duplicate: 'TTS Duplicate',
+  agent_run_anomaly: 'Agent Anomaly',
 };
 
 const CHART_COLORS = [

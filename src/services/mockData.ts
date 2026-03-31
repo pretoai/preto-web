@@ -66,32 +66,29 @@ const MOCK_DATA = {
   apiKeys: [
     {
       id: 'key-001',
-      workspace_id: 'workspace-demo-001',
       name: 'Production API Key',
-      key_preview: 'preto_sk_...abc123',
-      key_hash: 'mock-hash-001',
-      status: 'active',
+      key_prefix: 'preto_sk_',
+      hint: 'abc123',
+      is_active: true,
       created_at: '2026-01-20T12:00:00Z',
     },
     {
       id: 'key-002',
-      workspace_id: 'workspace-demo-001',
       name: 'Development API Key',
-      key_preview: 'preto_sk_...def456',
-      key_hash: 'mock-hash-002',
-      status: 'active',
+      key_prefix: 'preto_sk_',
+      hint: 'def456',
+      is_active: true,
       created_at: '2026-01-18T09:30:00Z',
     },
     {
       id: 'key-003',
-      workspace_id: 'workspace-demo-001',
       name: 'Old API Key',
-      key_preview: 'preto_sk_...xyz789',
-      key_hash: 'mock-hash-003',
-      status: 'revoked',
+      key_prefix: 'preto_sk_',
+      hint: 'xyz789',
+      is_active: false,
       created_at: '2026-01-05T15:20:00Z',
     },
-  ],
+  ] as ApiKey[],
 
   requests: [
     { id: 'req-1', workspace_id: 'workspace-demo-001', timestamp: '2026-02-13T14:32:15Z', model: 'gpt-4', input_tokens: 450, output_tokens: 320, cost: 0.0385, feature: 'chat-completion', status: 200, latency: 1250, environment: 'production' },
@@ -165,6 +162,7 @@ const MOCK_DATA = {
       title: 'Switch simple tasks to GPT-3.5 Turbo',
       description: '8,234 requests with <500 tokens could use a cheaper model',
       monthly_savings: 156.80,
+      savings_percentage: 45,
       affected_requests: 8234,
       risk_level: 'low',
       effort: 'easy',
@@ -179,6 +177,7 @@ const MOCK_DATA = {
       title: 'Cache duplicate prompts',
       description: '2,145 identical prompts detected in the last 7 days',
       monthly_savings: 89.40,
+      savings_percentage: 30,
       affected_requests: 2145,
       risk_level: 'low',
       effort: 'medium',
@@ -193,6 +192,7 @@ const MOCK_DATA = {
       title: 'Optimize bloated prompts',
       description: '1,523 prompts exceed 2000 tokens with repetitive content',
       monthly_savings: 66.30,
+      savings_percentage: 22,
       affected_requests: 1523,
       risk_level: 'medium',
       effort: 'hard',
@@ -284,23 +284,23 @@ export class MockDataService {
   // API Keys operations
   static async getApiKeys(workspaceId: string): Promise<ApiKey[]> {
     await simulateDelay(250);
-    return MOCK_DATA.apiKeys.filter(k => k.workspace_id === workspaceId);
+    void workspaceId;
+    return MOCK_DATA.apiKeys;
   }
 
   static async createApiKey(
-    workspaceId: string,
+    _workspaceId: string,
     name: string,
     keyPreview: string,
-    keyHash: string
+    _keyHash: string
   ): Promise<ApiKey> {
     await simulateDelay(400);
     const newKey: ApiKey = {
       id: `key-${Date.now()}`,
-      workspace_id: workspaceId,
       name,
-      key_preview: keyPreview,
-      key_hash: keyHash,
-      status: 'active',
+      key_prefix: 'preto_sk_',
+      hint: keyPreview.slice(-6),
+      is_active: true,
       created_at: new Date().toISOString(),
     };
     MOCK_DATA.apiKeys.push(newKey);
@@ -311,7 +311,7 @@ export class MockDataService {
     await simulateDelay(300);
     const key = MOCK_DATA.apiKeys.find(k => k.id === keyId);
     if (key) {
-      key.status = 'revoked';
+      key.is_active = false;
     }
   }
 
@@ -479,7 +479,7 @@ export class MockDataService {
     remindAt?: string
   ): Promise<void> {
     await simulateDelay(300);
-    const rec = MOCK_DATA.recommendations.find(r => r.id === id);
+    const rec = MOCK_DATA.recommendations.find(r => r.id === id) as Recommendation | undefined;
     if (rec) {
       rec.status = status as any;
       if (dismissedReason) rec.dismissed_reason = dismissedReason;
@@ -505,7 +505,7 @@ export class MockDataService {
       id: `alert-${Date.now()}`,
       created_at: new Date().toISOString(),
     };
-    MOCK_DATA.alerts.push(newAlert);
+    (MOCK_DATA.alerts as Alert[]).push(newAlert);
     return newAlert;
   }
 
@@ -553,7 +553,7 @@ export class MockDataService {
       invited_by: invitedBy,
       created_at: new Date().toISOString(),
     };
-    MOCK_DATA.teamInvitations.push(newInvitation);
+    MOCK_DATA.teamInvitations.push(newInvitation as any);
     return newInvitation;
   }
 

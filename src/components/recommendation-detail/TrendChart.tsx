@@ -6,7 +6,7 @@ import { getRecommendationTrend } from '@/services/api';
 import type { TrendPoint } from '@/services/api';
 
 interface TrendChartProps {
-  recommendationId: number;
+  recommendationId: string | number;
 }
 
 function formatDate(dateStr: string) {

@@ -42,7 +42,7 @@ export default function OAuthCallback() {
         return;
       }
 
-      const result = await handleOAuthCallback(provider, code, state, errorParam || undefined);
+      const result = await handleOAuthCallback(provider, code, state ?? undefined, errorParam ?? undefined);
 
       if (result.error) {
         ph?.capture(Events.OAUTH_FAILED, { provider, error_message: result.error.message });

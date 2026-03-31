@@ -292,7 +292,7 @@ export default function UsageExplorer() {
     // Transform data to calculate total cost for each day
     const transformedData = dailyData.map((day) => {
       const { date, ...models } = day;
-      const total = Object.values(models).reduce((sum, val) => sum + (typeof val === 'number' ? val : 0), 0);
+      const total = Object.values(models).reduce((sum: number, val) => sum + (typeof val === 'number' ? val : 0), 0);
       return { date, total_cost: total };
     });
 
@@ -669,7 +669,7 @@ export default function UsageExplorer() {
               <ErrorMessage message={ttsError.message} onRetry={() => setTtsError(null)} />
             ) : ttsData.length === 0 ? (
               <EmptyState
-                icon={<Mic className="w-8 h-8 text-muted-foreground" />}
+                icon={Mic}
                 title="No TTS usage found"
                 description="TTS/Audio breakdown appears when you have ElevenLabs or Deepgram requests with character billing."
               />

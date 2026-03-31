@@ -30,23 +30,20 @@ interface ModelComparison {
 interface ComparisonData {
   models: ModelComparison[];
   total_current_cost_cents: number;
-  total_best_alternative_cents: number;
-  potential_savings_cents: number;
-  potential_savings_percentage: number;
+  best_savings_cents: number;
 }
 
 interface WhatIfData {
   target_provider: string;
-  current_total_cents: number;
-  hypothetical_total_cents: number;
+  current_cost_cents: number;
+  projected_cost_cents: number;
   savings_cents: number;
   savings_percentage: number;
-  model_mapping: Array<{
+  model_mappings: Array<{
     from_model: string;
-    to_model: string | null;
-    current_cost_cents: number;
-    hypothetical_cost_cents: number;
-    note?: string;
+    to_model: string;
+    request_count: number;
+    cost_delta_cents: number;
   }>;
 }
 
@@ -176,15 +173,13 @@ export default function Comparison() {
     return () => controller.abort();
   }, [targetProvider]);
 
-  const whatIfChartData = whatIf?.model_mapping.map((m) => ({
+  const whatIfChartData = whatIf?.model_mappings.map((m) => ({
     model: m.from_model.length > 20 ? m.from_model.slice(0, 18) + '...' : m.from_model,
-    current: m.current_cost_cents / 100,
-    alternative: m.hypothetical_cost_cents / 100,
+    savings: Math.abs(m.cost_delta_cents) / 100,
   })) || [];
 
   const chartConfig = {
-    current: { label: 'Current', color: 'hsl(var(--chart-1))' },
-    alternative: { label: targetProvider, color: 'hsl(var(--chart-2))' },
+    savings: { label: 'Savings', color: 'hsl(var(--chart-2))' },
   };
 
   const formatCents = (cents: number) => `$${(cents / 100).toFixed(2)}`;
@@ -325,7 +320,7 @@ export default function Comparison() {
                   <div>
                     <p className="text-sm text-muted-foreground">Best Alternative Cost</p>
                     <p className="text-2xl font-bold text-green-700">
-                      {formatCents(comparison.total_best_alternative_cents)}
+                      {formatCents((comparison.total_current_cost_cents - comparison.best_savings_cents))}
                     </p>
                   </div>
                 </div>
@@ -341,9 +336,9 @@ export default function Comparison() {
                   <div>
                     <p className="text-sm text-muted-foreground">Potential Savings</p>
                     <p className="text-2xl font-bold text-amber-700">
-                      {formatCents(comparison.potential_savings_cents)}
+                      {formatCents(comparison.best_savings_cents)}
                       <span className="text-sm font-normal ml-1">
-                        ({comparison.potential_savings_percentage}%)
+                        ({Math.round(comparison.total_current_cost_cents > 0 ? comparison.best_savings_cents / comparison.total_current_cost_cents * 100 : 0)}%)
                       </span>
                     </p>
                   </div>
@@ -448,12 +443,12 @@ export default function Comparison() {
                 <div className="flex items-center gap-6 p-4 rounded-lg bg-muted/50">
                   <div>
                     <p className="text-sm text-muted-foreground">Current</p>
-                    <p className="text-xl font-bold">{formatCents(whatIf.current_total_cents)}</p>
+                    <p className="text-xl font-bold">{formatCents(whatIf.current_cost_cents)}</p>
                   </div>
                   <ArrowRight className="w-5 h-5 text-muted-foreground" />
                   <div>
                     <p className="text-sm text-muted-foreground">With {PROVIDERS.find(p => p.value === targetProvider)?.label}</p>
-                    <p className="text-xl font-bold">{formatCents(whatIf.hypothetical_total_cents)}</p>
+                    <p className="text-xl font-bold">{formatCents(whatIf.projected_cost_cents)}</p>
                   </div>
                   <div className="ml-auto">
                     <Badge variant={whatIf.savings_cents > 0 ? 'default' : 'secondary'} className="text-sm">
@@ -487,28 +482,23 @@ export default function Comparison() {
                       <tr>
                         <th className="text-left p-3 font-medium">Current Model</th>
                         <th className="text-left p-3 font-medium">Alternative</th>
-                        <th className="text-right p-3 font-medium">Current Cost</th>
-                        <th className="text-right p-3 font-medium">New Cost</th>
+                        <th className="text-right p-3 font-medium">Requests</th>
                         <th className="text-right p-3 font-medium">Savings</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {whatIf.model_mapping.map((m, i) => {
-                        const savings = m.current_cost_cents - m.hypothetical_cost_cents;
-                        return (
-                          <tr key={i} className="border-t">
-                            <td className="p-3 font-medium">{m.from_model}</td>
-                            <td className="p-3">
-                              {m.to_model || <span className="text-muted-foreground italic">No equivalent</span>}
-                            </td>
-                            <td className="p-3 text-right">{formatCents(m.current_cost_cents)}</td>
-                            <td className="p-3 text-right">{formatCents(m.hypothetical_cost_cents)}</td>
-                            <td className={`p-3 text-right font-medium ${savings > 0 ? 'text-green-600' : savings < 0 ? 'text-red-600' : ''}`}>
-                              {savings > 0 ? '+' : ''}{formatCents(Math.abs(savings))}
-                            </td>
-                          </tr>
-                        );
-                      })}
+                      {whatIf.model_mappings.map((m, i) => (
+                        <tr key={i} className="border-t">
+                          <td className="p-3 font-medium">{m.from_model}</td>
+                          <td className="p-3">
+                            {m.to_model || <span className="text-muted-foreground italic">No equivalent</span>}
+                          </td>
+                          <td className="p-3 text-right">{m.request_count.toLocaleString()}</td>
+                          <td className={`p-3 text-right font-medium ${m.cost_delta_cents > 0 ? 'text-green-600' : m.cost_delta_cents < 0 ? 'text-red-600' : ''}`}>
+                            {m.cost_delta_cents > 0 ? '+' : ''}{formatCents(Math.abs(m.cost_delta_cents))}
+                          </td>
+                        </tr>
+                      ))}
                     </tbody>
                   </table>
                 </div>
@@ -576,15 +566,13 @@ export function ComparisonContent() {
     return () => controller.abort();
   }, [targetProvider]);
 
-  const whatIfChartData = whatIf?.model_mapping.map((m) => ({
+  const whatIfChartData = whatIf?.model_mappings.map((m) => ({
     model: m.from_model.length > 20 ? m.from_model.slice(0, 18) + '...' : m.from_model,
-    current: m.current_cost_cents / 100,
-    alternative: m.hypothetical_cost_cents / 100,
+    savings: Math.abs(m.cost_delta_cents) / 100,
   })) || [];
 
   const chartConfig = {
-    current: { label: 'Current', color: 'hsl(var(--chart-1))' },
-    alternative: { label: targetProvider, color: 'hsl(var(--chart-2))' },
+    savings: { label: 'Savings', color: 'hsl(var(--chart-2))' },
   };
 
   const formatCents = (cents: number) => `$${(cents / 100).toFixed(2)}`;
@@ -644,7 +632,7 @@ export function ComparisonContent() {
   }
 
   // Check if what-if data is meaningful (has any non-zero costs)
-  const whatIfHasData = whatIf && (whatIf.current_total_cents > 0 || whatIf.hypothetical_total_cents > 0);
+  const whatIfHasData = whatIf && (whatIf.current_cost_cents > 0 || whatIf.projected_cost_cents > 0);
 
   return (
     <div className="space-y-6">
@@ -683,7 +671,7 @@ export function ComparisonContent() {
                   </div>
                   <div>
                     <p className="text-sm text-muted-foreground">Best Alternative Cost</p>
-                    <p className="text-2xl font-bold text-green-600 dark:text-green-400 tabular-nums">{formatCents(comparison.total_best_alternative_cents)}</p>
+                    <p className="text-2xl font-bold text-green-600 dark:text-green-400 tabular-nums">{formatCents((comparison.total_current_cost_cents - comparison.best_savings_cents))}</p>
                   </div>
                 </div>
               </CardContent>
@@ -697,8 +685,8 @@ export function ComparisonContent() {
                   <div>
                     <p className="text-sm text-muted-foreground">Potential Savings</p>
                     <p className="text-2xl font-bold text-amber-600 dark:text-amber-400 tabular-nums">
-                      {formatCents(comparison.potential_savings_cents)}
-                      <span className="text-sm font-normal ml-1">({comparison.potential_savings_percentage}%)</span>
+                      {formatCents(comparison.best_savings_cents)}
+                      <span className="text-sm font-normal ml-1">({Math.round(comparison.total_current_cost_cents > 0 ? comparison.best_savings_cents / comparison.total_current_cost_cents * 100 : 0)}%)</span>
                     </p>
                   </div>
                 </div>
@@ -781,12 +769,12 @@ export function ComparisonContent() {
               <div className="flex items-center gap-6 p-4 rounded-lg bg-muted/50">
                 <div>
                   <p className="text-sm text-muted-foreground">Current</p>
-                  <p className="text-xl font-bold tabular-nums">{formatCents(whatIf!.current_total_cents)}</p>
+                  <p className="text-xl font-bold tabular-nums">{formatCents(whatIf!.current_cost_cents)}</p>
                 </div>
                 <ArrowRight className="w-5 h-5 text-muted-foreground" />
                 <div>
                   <p className="text-sm text-muted-foreground">With {PROVIDERS.find(p => p.value === targetProvider)?.label}</p>
-                  <p className="text-xl font-bold tabular-nums">{formatCents(whatIf!.hypothetical_total_cents)}</p>
+                  <p className="text-xl font-bold tabular-nums">{formatCents(whatIf!.projected_cost_cents)}</p>
                 </div>
                 <div className="ml-auto">
                   <Badge variant={whatIf!.savings_cents > 0 ? 'default' : 'secondary'} className="text-sm">

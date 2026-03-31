@@ -22,7 +22,7 @@ export const fadeInVariants = {
   hidden: { opacity: 0 },
   visible: {
     opacity: 1,
-    transition: { duration: 0.15, ease: 'easeInOut' },
+    transition: { duration: 0.15, ease: 'easeInOut' as const },
   },
 };
 
@@ -31,12 +31,12 @@ export const slideInFromRightVariants = {
   visible: {
     x: 0,
     opacity: 1,
-    transition: { duration: 0.3, ease: 'easeOut' },
+    transition: { duration: 0.3, ease: 'easeOut' as const },
   },
   exit: {
     x: '100%',
     opacity: 0,
-    transition: { duration: 0.3, ease: 'easeIn' },
+    transition: { duration: 0.3, ease: 'easeIn' as const },
   },
 };
 
@@ -45,12 +45,12 @@ export const slideInFromLeftVariants = {
   visible: {
     x: 0,
     opacity: 1,
-    transition: { duration: 0.3, ease: 'easeOut' },
+    transition: { duration: 0.3, ease: 'easeOut' as const },
   },
   exit: {
     x: '-100%',
     opacity: 0,
-    transition: { duration: 0.3, ease: 'easeIn' },
+    transition: { duration: 0.3, ease: 'easeIn' as const },
   },
 };
 
@@ -59,12 +59,12 @@ export const slideUpVariants = {
   visible: {
     y: 0,
     opacity: 1,
-    transition: { duration: 0.3, ease: 'easeOut' },
+    transition: { duration: 0.3, ease: 'easeOut' as const },
   },
   exit: {
     y: '100%',
     opacity: 0,
-    transition: { duration: 0.3, ease: 'easeIn' },
+    transition: { duration: 0.3, ease: 'easeIn' as const },
   },
 };
 
@@ -73,12 +73,12 @@ export const slideDownVariants = {
   visible: {
     y: 0,
     opacity: 1,
-    transition: { duration: 0.3, ease: 'easeOut' },
+    transition: { duration: 0.3, ease: 'easeOut' as const },
   },
   exit: {
     y: '-100%',
     opacity: 0,
-    transition: { duration: 0.3, ease: 'easeIn' },
+    transition: { duration: 0.3, ease: 'easeIn' as const },
   },
 };
 
@@ -87,12 +87,12 @@ export const scaleVariants = {
   visible: {
     scale: 1,
     opacity: 1,
-    transition: { duration: 0.2, ease: 'easeOut' },
+    transition: { duration: 0.2, ease: 'easeOut' as const },
   },
   exit: {
     scale: 0.8,
     opacity: 0,
-    transition: { duration: 0.2, ease: 'easeIn' },
+    transition: { duration: 0.2, ease: 'easeIn' as const },
   },
 };
 

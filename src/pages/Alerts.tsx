@@ -78,11 +78,11 @@ const ALERT_TYPE_COLORS: Record<string, string> = {
 };
 
 // Plan tier requirements for notification channels
-const CHANNEL_TIERS = {
+const CHANNEL_TIERS: Record<'email' | 'slack' | 'webhook', string> = {
   email: 'free',
   slack: 'pro',
   webhook: 'business',
-} as const;
+};
 
 export default function Alerts() {
   const { toast } = useToast();

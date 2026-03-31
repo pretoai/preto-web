@@ -97,7 +97,7 @@ function createHttpClient(): AxiosInstance {
 
 // Create singleton instance
 const httpClient = createHttpClient();
-const originalRequest = httpClient.request.bind(httpClient);
+const originalRequest = httpClient.request.bind(httpClient) as <T = any>(config: import('axios').AxiosRequestConfig) => Promise<import('axios').AxiosResponse<T>>;
 
 // Typed request function with deduplication and retry
 async function makeRequest<T = any>(config: AxiosRequestConfig): Promise<T> {

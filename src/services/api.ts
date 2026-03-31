@@ -40,7 +40,10 @@ export const updateWorkspace = USE_MOCK
   : RealAPI.updateWorkspace;
 
 export const getWorkspaces = USE_MOCK
-  ? async () => [await MockDataService.getWorkspace('workspace-demo-001')]
+  ? async () => {
+      const ws = await MockDataService.getWorkspace('workspace-demo-001');
+      return ws ? [ws] : [];
+    }
   : RealAPI.getWorkspaces;
 
 export const createWorkspace = USE_MOCK
@@ -234,7 +237,7 @@ export const deleteTeamInvitation = USE_MOCK
   : RealAPI.deleteTeamInvitation;
 
 export const getTeamMembers = USE_MOCK
-  ? async (workspaceId: string) => MockDataService.getWorkspaceProfiles(workspaceId)
+  ? async () => MockDataService.getWorkspaceProfiles('workspace-demo-001')
   : RealAPI.getTeamMembers;
 
 export const removeTeamMember = USE_MOCK
@@ -251,7 +254,7 @@ export const getInviteLink = USE_MOCK
       url: 'https://app.preto.ai/signup?invite=mock-invite-token',
       expires_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
       max_uses: 100,
-      role: 'member' as const,
+      role: 'viewer' as const,
     })
   : RealAPI.getInviteLink;
 

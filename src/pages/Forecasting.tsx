@@ -87,7 +87,7 @@ export default function Forecasting() {
 
         // Handle anomalies and budget independently
         if (anomalyResult.status === 'fulfilled') {
-          setAnomalies(anomalyResult.value.anomalies);
+          setAnomalies(anomalyResult.value.anomalies as Anomaly[]);
         }
         if (budgetResult.status === 'fulfilled') {
           setBudgetProjection(budgetResult.value);
@@ -494,7 +494,7 @@ export function ForecastingContent() {
 
         // Handle anomalies and budget independently
         if (anomalyResult.status === 'fulfilled') {
-          setAnomalies(anomalyResult.value.anomalies);
+          setAnomalies(anomalyResult.value.anomalies as Anomaly[]);
         }
         if (budgetResult.status === 'fulfilled') {
           setBudgetProjection(budgetResult.value);

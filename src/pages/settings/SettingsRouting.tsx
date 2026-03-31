@@ -54,7 +54,7 @@ export default function SettingsRouting() {
   async function fetchPresets() {
     try {
       const data = await getRoutingPresets();
-      setPresets(data);
+      setPresets(data.presets);
     } catch { /* ignore */ }
   }
 

@@ -1388,14 +1388,14 @@ export interface TrackingResponse {
   metric_label: string;
 }
 
-export async function getRecommendationTrend(id: number, lookback_days = 30): Promise<TrendResponse> {
+export async function getRecommendationTrend(id: string | number, lookback_days = 30): Promise<TrendResponse> {
   return http.get(`/recommendations/${id}/trend`, { params: { lookback_days } });
 }
 
-export async function getRecommendationBreakdown(id: number, lookback_days = 30): Promise<BreakdownResponse> {
+export async function getRecommendationBreakdown(id: string | number, lookback_days = 30): Promise<BreakdownResponse> {
   return http.get(`/recommendations/${id}/breakdown`, { params: { lookback_days } });
 }
 
-export async function getRecommendationTracking(id: number): Promise<TrackingResponse> {
+export async function getRecommendationTracking(id: string | number): Promise<TrackingResponse> {
   return http.get(`/recommendations/${id}/tracking`);
 }

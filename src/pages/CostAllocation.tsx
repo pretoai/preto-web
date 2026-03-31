@@ -117,7 +117,7 @@ const MATCH_TYPES = [
 ];
 
 function generatePeriodOptions(): { value: string; label: string }[] {
-  const options = [];
+  const options: { value: string; label: string }[] = [];
   const now = new Date();
   for (let i = 0; i < 12; i++) {
     const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
@@ -937,7 +937,7 @@ export default function CostAllocation() {
   if (state.error) {
     return (
       <AppLayout>
-        <ErrorMessage error={state.error} onRetry={state.fetchCostCenters} />
+        <ErrorMessage message={state.error.message} onRetry={state.fetchCostCenters} />
       </AppLayout>
     );
   }
@@ -956,7 +956,7 @@ export function CostAllocationContent() {
   const state = useCostAllocation();
 
   if (state.loading) return <LoadingSpinner />;
-  if (state.error) return <ErrorMessage error={state.error} onRetry={state.fetchCostCenters} />;
+  if (state.error) return <ErrorMessage message={state.error.message} onRetry={state.fetchCostCenters} />;
 
   return (
     <div className="space-y-6">

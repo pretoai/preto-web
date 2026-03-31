@@ -139,10 +139,10 @@ const useFileUpload = (options: UseFileUploadOptions) => {
       // });
 
       // Mock successful response
-      return { name: file.name, message: undefined }
+      return { name: file.name, message: undefined as string | undefined }
     })
 
-    const responseErrors = responses.filter((x) => x.message !== undefined)
+    const responseErrors = responses.filter((x) => x.message !== undefined) as { name: string; message: string }[]
     setErrors(responseErrors)
 
     const responseSuccesses = responses.filter((x) => x.message === undefined)
