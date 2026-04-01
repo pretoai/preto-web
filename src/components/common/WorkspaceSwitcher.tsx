@@ -109,7 +109,7 @@ export default function WorkspaceSwitcher() {
                 {workspace?.name || 'My Workspace'}
               </p>
               <Badge variant="secondary" className="text-xs capitalize bg-gray-100 text-gray-600 hover:bg-gray-100">
-                {getPlanDisplayName(workspace!)}
+                {workspace ? getPlanDisplayName(workspace) : 'Free Plan'}
               </Badge>
             </div>
           </div>
