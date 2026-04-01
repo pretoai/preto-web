@@ -193,6 +193,7 @@ export interface DailySpend {
 export interface KPIData {
   total_spend: number;
   total_requests: number;
+  all_time_requests: number;
   avg_cost_per_request: number;
   available_savings: number;
   spend_change: number;

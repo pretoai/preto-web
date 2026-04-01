@@ -461,8 +461,8 @@ export default function Dashboard() {
         {loading && <DashboardKPISkeleton />}
         {error && <ErrorMessage message={error.message} onRetry={refetch} />}
 
-        {/* Zero State — show setup guide when no requests */}
-        {kpiData && !loading && !error && kpiData.total_requests === 0 && (
+        {/* Zero State — show setup guide only when workspace has never had any requests */}
+        {kpiData && !loading && !error && kpiData.all_time_requests === 0 && (
           <Card className="border-border">
             <CardContent className="pt-8 pb-8">
               <div className="max-w-lg mx-auto text-center space-y-6">
@@ -509,6 +509,21 @@ export default function Dashboard() {
                 <Button variant="outline" onClick={() => navigate('/integration-guide')}>
                   View Full Integration Guide
                   <ArrowRight className="w-4 h-4 ml-2" />
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* No data for period — user has historical data but nothing in selected range */}
+        {kpiData && !loading && !error && kpiData.all_time_requests > 0 && kpiData.total_requests === 0 && (
+          <Card className="border-border">
+            <CardContent className="pt-8 pb-8">
+              <div className="max-w-sm mx-auto text-center space-y-3">
+                <p className="text-lg font-semibold text-foreground">No data for this period</p>
+                <p className="text-sm text-muted-foreground">There are no requests in the selected date range. Try a wider range.</p>
+                <Button variant="outline" size="sm" onClick={() => handleDateRangeChange('30d')}>
+                  View last 30 days
                 </Button>
               </div>
             </CardContent>

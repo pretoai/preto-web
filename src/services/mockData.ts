@@ -394,6 +394,7 @@ export class MockDataService {
     return {
       total_spend: 1247.83,
       total_requests: 45678,
+      all_time_requests: 45678,
       avg_cost_per_request: 0.0273,
       available_savings: 312.50,
       spend_change: 12.5,

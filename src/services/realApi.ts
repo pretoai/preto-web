@@ -260,6 +260,7 @@ export async function getKPIData(params?: {
       kpis: {
         total_cost_cents: number;
         total_requests: number;
+        all_time_requests: number;
         total_tokens: number;
         avg_latency_ms: number;
         cost_change_percent: number;
@@ -281,6 +282,7 @@ export async function getKPIData(params?: {
   return {
     total_spend: totalSpend,
     total_requests: kpis.total_requests,
+    all_time_requests: kpis.all_time_requests ?? 0,
     avg_cost_per_request: avgCostPerRequest,
     available_savings: (recsSummary.total_estimated_savings_cents_monthly || 0) / 100,
     spend_change: kpis.cost_change_percent,
