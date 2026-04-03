@@ -6,6 +6,11 @@ export function initSentry() {
     environment: import.meta.env.MODE,
     release: "preto-web@0.0.1",
     sendDefaultPii: true,
+    ignoreErrors: [
+      // Browser extension noise — not app errors
+      /Object Not Found Matching Id/,
+      "Non-Error promise rejection captured",
+    ],
     integrations: [
       Sentry.browserTracingIntegration(),
       Sentry.replayIntegration(),
