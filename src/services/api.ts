@@ -443,7 +443,7 @@ export const deleteRoutingRule = USE_MOCK
 // GUARDRAILS OPERATIONS (WS11)
 // ============================================================================
 export const getGuardrailConfig = USE_MOCK
-  ? async () => ({ pii_masking_enabled: false, blocked_topics: null, custom_rules_json: null })
+  ? async () => ({ pii_masking_enabled: false, blocked_topics: null, custom_rules_json: null, document_pii_masking_enabled: false, pii_masking_template: null })
   : RealAPI.getGuardrailConfig;
 
 export const updateGuardrailConfig = USE_MOCK

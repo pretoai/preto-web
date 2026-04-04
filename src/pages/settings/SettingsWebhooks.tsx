@@ -3,18 +3,20 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { http } from "@/lib/http/client";
+import { Switch } from "@/components/ui/switch";
+import { Webhook } from "lucide-react";
 
 const webhookSchema = z.object({
   name: z.string().min(1, "Name is required").max(255),
   url: z.string().url("Must be a valid URL").max(1024),
-  secret: z.string().min(1, "Secret is required").max(512),
+  secret: z.string().max(512).optional(),
   events: z.array(z.string()).min(1, "Select at least one event"),
   is_active: z.boolean(),
 });
 
 type WebhookFormValues = z.infer<typeof webhookSchema>;
 
-interface Webhook {
+interface WebhookItem {
   id: number;
   name: string;
   url: string;
@@ -40,8 +42,10 @@ const EVENT_TYPES = [
   { value: "model_budget", label: "Model Budget Alerts" },
 ];
 
+const DEFAULT_EVENTS = ["budget_alert", "spend_spike"];
+
 export default function SettingsWebhooks() {
-  const [webhooks, setWebhooks] = useState<Webhook[]>([]);
+  const [webhooks, setWebhooks] = useState<WebhookItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [showDialog, setShowDialog] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -58,12 +62,13 @@ export default function SettingsWebhooks() {
       name: "",
       url: "",
       secret: "",
-      events: [],
+      events: DEFAULT_EVENTS,
       is_active: true,
     },
   });
 
   const selectedEvents = watch("events");
+  const isActive = watch("is_active");
 
   useEffect(() => {
     fetchWebhooks();
@@ -71,7 +76,7 @@ export default function SettingsWebhooks() {
 
   async function fetchWebhooks() {
     try {
-      const data = await http.get<Webhook[]>("/webhooks");
+      const data = await http.get<WebhookItem[]>("/webhooks");
       setWebhooks(data);
     } catch {
       setWebhooks([]);
@@ -82,11 +87,11 @@ export default function SettingsWebhooks() {
 
   function openCreateDialog() {
     setEditingId(null);
-    reset({ name: "", url: "", secret: "", events: [], is_active: true });
+    reset({ name: "", url: "", secret: "", events: DEFAULT_EVENTS, is_active: true });
     setShowDialog(true);
   }
 
-  function openEditDialog(webhook: Webhook) {
+  function openEditDialog(webhook: WebhookItem) {
     setEditingId(webhook.id);
     reset({
       name: webhook.name,
@@ -96,6 +101,15 @@ export default function SettingsWebhooks() {
       is_active: webhook.is_active,
     });
     setShowDialog(true);
+  }
+
+  function generateSecret() {
+    const array = new Uint8Array(32);
+    crypto.getRandomValues(array);
+    const secret = Array.from(array)
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("");
+    setValue("secret", secret);
   }
 
   async function onSubmit(data: WebhookFormValues) {
@@ -192,8 +206,21 @@ export default function SettingsWebhooks() {
 
       {/* Webhook List */}
       {webhooks.length === 0 ? (
-        <div className="text-center py-12 text-muted-foreground text-sm border border-dashed border-border rounded-lg">
-          No webhooks configured. Click "Add Webhook" to get started.
+        <div className="border border-dashed border-border rounded-lg py-16 flex flex-col items-center gap-3 text-center">
+          <Webhook className="w-10 h-10 text-muted-foreground opacity-40" />
+          <div>
+            <p className="text-sm font-medium text-foreground">No webhooks configured</p>
+            <p className="text-xs text-muted-foreground mt-1 max-w-xs mx-auto">
+              Get notified in real-time when budget alerts, spend spikes, or error rates trigger in
+              your workspace.
+            </p>
+          </div>
+          <button
+            onClick={openCreateDialog}
+            className="mt-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm rounded-lg font-medium transition-colors"
+          >
+            + Add Webhook
+          </button>
         </div>
       ) : (
         <div className="space-y-3">
@@ -204,7 +231,9 @@ export default function SettingsWebhooks() {
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <span className={`w-2 h-2 rounded-full ${webhook.is_active ? "bg-green-400" : "bg-gray-400"}`} />
+                  <span
+                    className={`w-2 h-2 rounded-full ${webhook.is_active ? "bg-green-400" : "bg-gray-400"}`}
+                  />
                   <span className="text-sm font-medium text-foreground">{webhook.name}</span>
                 </div>
                 <div className="flex items-center gap-2">
@@ -238,13 +267,18 @@ export default function SettingsWebhooks() {
               <div className="text-xs text-muted-foreground font-mono truncate">{webhook.url}</div>
               <div className="flex flex-wrap gap-1.5">
                 {webhook.events.map((event) => (
-                  <span key={event} className="px-2 py-0.5 text-xs bg-blue-500/10 text-blue-400 rounded-full">
+                  <span
+                    key={event}
+                    className="px-2 py-0.5 text-xs bg-blue-500/10 text-blue-400 rounded-full"
+                  >
                     {event}
                   </span>
                 ))}
               </div>
               {testResult && testResult.id === webhook.id && (
-                <div className={`text-xs px-3 py-2 rounded-md ${testResult.success ? "bg-green-500/10 text-green-400" : "bg-red-500/10 text-red-400"}`}>
+                <div
+                  className={`text-xs px-3 py-2 rounded-md ${testResult.success ? "bg-green-500/10 text-green-400" : "bg-red-500/10 text-red-400"}`}
+                >
                   {testResult.message}
                 </div>
               )}
@@ -271,9 +305,13 @@ export default function SettingsWebhooks() {
                         <tbody>
                           {deliveries.map((d, i) => (
                             <tr key={i} className="border-t border-border/50">
-                              <td className="py-1.5 pr-3 font-mono text-foreground">{d.event_type}</td>
+                              <td className="py-1.5 pr-3 font-mono text-foreground">
+                                {d.event_type}
+                              </td>
                               <td className="py-1.5 pr-3">
-                                <span className={`px-1.5 py-0.5 rounded text-xs font-medium ${d.success ? "bg-green-500/10 text-green-400" : "bg-red-500/10 text-red-400"}`}>
+                                <span
+                                  className={`px-1.5 py-0.5 rounded text-xs font-medium ${d.success ? "bg-green-500/10 text-green-400" : "bg-red-500/10 text-red-400"}`}
+                                >
                                   {d.status_code ?? (d.success ? "200" : "ERR")}
                                 </span>
                               </td>
@@ -302,8 +340,12 @@ export default function SettingsWebhooks() {
               {editingId ? "Edit Webhook" : "Create Webhook"}
             </h3>
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+
+              {/* Name */}
               <div className="space-y-1.5">
-                <label className="text-sm font-medium text-foreground">Name</label>
+                <label className="text-sm font-medium text-foreground">
+                  Name <span className="text-red-400">*</span>
+                </label>
                 <input
                   {...register("name")}
                   placeholder="e.g. Slack Budget Alerts"
@@ -312,60 +354,113 @@ export default function SettingsWebhooks() {
                 {errors.name && <p className="text-xs text-red-400">{errors.name.message}</p>}
               </div>
 
+              {/* URL */}
               <div className="space-y-1.5">
-                <label className="text-sm font-medium text-foreground">URL</label>
+                <label className="text-sm font-medium text-foreground">
+                  URL <span className="text-red-400">*</span>
+                </label>
                 <input
                   {...register("url")}
                   placeholder="https://hooks.example.com/webhook"
                   className="w-full bg-background border border-border rounded-md px-3 py-2 text-sm text-foreground font-mono focus:outline-none focus:border-blue-500"
                 />
+                <p className="text-xs text-muted-foreground">Must be a valid HTTPS URL.</p>
                 {errors.url && <p className="text-xs text-red-400">{errors.url.message}</p>}
               </div>
 
+              {/* Signing Secret */}
               <div className="space-y-1.5">
                 <label className="text-sm font-medium text-foreground">
-                  Signing Secret {editingId && <span className="text-muted-foreground font-normal">(leave blank to keep current)</span>}
+                  Signing Secret{" "}
+                  {editingId && (
+                    <span className="text-muted-foreground font-normal">
+                      (leave blank to keep current)
+                    </span>
+                  )}
                 </label>
                 <input
                   {...register("secret")}
                   type="password"
-                  placeholder={editingId ? "********" : "your-signing-secret"}
+                  placeholder={
+                    editingId ? "••••••••" : "Optional — leave blank to skip verification"
+                  }
                   className="w-full bg-background border border-border rounded-md px-3 py-2 text-sm text-foreground font-mono focus:outline-none focus:border-blue-500"
                 />
+                <div className="flex items-center justify-between">
+                  <p className="text-xs text-muted-foreground">
+                    Used to verify webhook authenticity via HMAC-SHA256 signature.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={generateSecret}
+                    className="text-xs text-blue-400 hover:text-blue-300 transition-colors shrink-0 ml-2"
+                  >
+                    Generate
+                  </button>
+                </div>
                 {errors.secret && <p className="text-xs text-red-400">{errors.secret.message}</p>}
               </div>
 
+              {/* Events */}
               <div className="space-y-1.5">
                 <label className="text-sm font-medium text-foreground">Events</label>
-                <div className="grid grid-cols-2 gap-2">
-                  {EVENT_TYPES.map((evt) => (
-                    <button
-                      key={evt.value}
-                      type="button"
-                      onClick={() => toggleEvent(evt.value)}
-                      className={`px-3 py-2 text-xs rounded-md border text-left transition-colors ${
-                        (selectedEvents || []).includes(evt.value)
-                          ? "border-blue-500 bg-blue-500/10 text-blue-400"
-                          : "border-border text-muted-foreground hover:border-border/70"
-                      }`}
-                    >
-                      {evt.label}
-                    </button>
-                  ))}
+                {/* 3-column grid for first 3, 2-column for last 2 */}
+                <div className="space-y-2">
+                  <div className="grid grid-cols-3 gap-2">
+                    {EVENT_TYPES.slice(0, 3).map((evt) => (
+                      <button
+                        key={evt.value}
+                        type="button"
+                        onClick={() => toggleEvent(evt.value)}
+                        className={`px-3 py-2 text-xs rounded-md border text-left transition-colors ${
+                          (selectedEvents || []).includes(evt.value)
+                            ? "border-blue-500 bg-blue-500/10 text-blue-400"
+                            : "border-border text-muted-foreground hover:border-blue-400"
+                        }`}
+                      >
+                        {evt.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    {EVENT_TYPES.slice(3).map((evt) => (
+                      <button
+                        key={evt.value}
+                        type="button"
+                        onClick={() => toggleEvent(evt.value)}
+                        className={`px-3 py-2 text-xs rounded-md border text-left transition-colors ${
+                          (selectedEvents || []).includes(evt.value)
+                            ? "border-blue-500 bg-blue-500/10 text-blue-400"
+                            : "border-border text-muted-foreground hover:border-blue-400"
+                        }`}
+                      >
+                        {evt.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-                {errors.events && <p className="text-xs text-red-400">{errors.events.message}</p>}
+                {errors.events && (
+                  <p className="text-xs text-red-400">{errors.events.message}</p>
+                )}
               </div>
 
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input type="checkbox" {...register("is_active")} className="rounded" />
-                <span className="text-sm text-foreground">Active</span>
-              </label>
+              {/* Active toggle */}
+              <div className="flex items-center gap-3">
+                <Switch
+                  id="is_active"
+                  checked={isActive}
+                  onCheckedChange={(checked) => setValue("is_active", checked)}
+                />
+                <label htmlFor="is_active" className="text-sm text-foreground cursor-pointer">
+                  Active
+                </label>
+              </div>
 
               <div className="flex gap-3 pt-2">
                 <button
                   type="button"
                   onClick={() => setShowDialog(false)}
-                  className="flex-1 px-4 py-2 border border-border text-muted-foreground text-sm rounded-md hover:border-border/70"
+                  className="flex-1 px-4 py-2 border border-border text-muted-foreground text-sm rounded-md hover:border-border/70 hover:bg-muted/30 transition-colors"
                 >
                   Cancel
                 </button>

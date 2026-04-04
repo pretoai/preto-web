@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import {
   getGuardrailConfig,
   updateGuardrailConfig,
@@ -6,7 +6,7 @@ import {
   upsertPIIRule,
 } from "@/services/api";
 import type { GuardrailConfig, PIIMaskingRule, EntityRuleConfig } from "@/services/realApi";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, Info, X, ShieldOff, ChevronDown, ChevronRight } from "lucide-react";
 
 const ENTITY_TYPES = [
   { key: "EMAIL_ADDRESS", label: "Email Address" },
@@ -27,6 +27,16 @@ const ENTITY_TYPES = [
   { key: "IN_VEHICLE_REGISTRATION", label: "Vehicle Registration (India)" },
 ];
 
+const INDIA_ENTITY_KEYS = new Set([
+  "IN_AADHAAR", "IN_PAN", "IN_PASSPORT", "IN_VOTER_ID",
+  "IN_DRIVING_LICENSE", "IN_BANK_ACCOUNT", "IN_GST_NUMBER", "IN_VEHICLE_REGISTRATION",
+]);
+
+const SENSITIVE_ENTITY_KEYS = new Set([
+  "CREDIT_CARD", "IBAN_CODE", "IN_AADHAAR", "IN_PAN", "IN_PASSPORT",
+  "IN_BANK_ACCOUNT", "IN_GST_NUMBER", "PHONE_NUMBER", "EMAIL_ADDRESS",
+]);
+
 const MASKING_ACTIONS = ["detect_only", "redact", "hash", "partial_mask"] as const;
 type MaskingAction = typeof MASKING_ACTIONS[number];
 
@@ -35,6 +45,25 @@ const ACTION_LABELS: Record<MaskingAction, string> = {
   redact: "Redact",
   hash: "Hash",
   partial_mask: "Partial Mask",
+};
+
+const ACTION_DESCRIPTIONS: Record<MaskingAction, { desc: string; example: string }> = {
+  detect_only: {
+    desc: "Log the entity but forward the original value unchanged to the LLM.",
+    example: '"Call John at 9876543210" → "Call John at 9876543210"',
+  },
+  redact: {
+    desc: "Replace with a labeled placeholder. The original value is restored in the response.",
+    example: '"Call John at 9876543210" → "Call [PERSON] at [PHONE_NUMBER]"',
+  },
+  hash: {
+    desc: "Replace with a consistent SHA-256 hash. The same input always produces the same hash, enabling correlation without exposing data.",
+    example: '"john@acme.com" → "[a3f2b1c9d4...]"',
+  },
+  partial_mask: {
+    desc: "Mask the middle characters, preserving the first and last few for context.",
+    example: '"9876543210" → "98****3210"',
+  },
 };
 
 // Presets shown only in Enforce mode
@@ -74,11 +103,41 @@ export default function SettingsGuardrails() {
   const [enforcePreset, setEnforcePreset] = useState<EnforcePreset>("moderate");
   const [documentMaskingEnabled, setDocumentMaskingEnabled] = useState(false);
   const [entityRules, setEntityRules] = useState<EntityRuleMap>(buildDefaultEntityRules());
-  const [blockedTopicsText, setBlockedTopicsText] = useState("");
+  const [blockedTopics, setBlockedTopics] = useState<string[]>([]);
+  const [topicInput, setTopicInput] = useState("");
+  const [showActionHelp, setShowActionHelp] = useState(false);
+  const [indiaExpanded, setIndiaExpanded] = useState(true);
+
+  const topicInputRef = useRef<HTMLInputElement>(null);
+  const isFirstPresetRender = useRef(true);
 
   useEffect(() => {
     loadAll();
   }, []);
+
+  // Sync entity rules when preset changes (skip on initial mount)
+  useEffect(() => {
+    if (isFirstPresetRender.current) {
+      isFirstPresetRender.current = false;
+      return;
+    }
+    if (enforcePreset === "custom") return;
+    setEntityRules((prev) => {
+      const next = { ...prev };
+      for (const key of Object.keys(next)) {
+        if (enforcePreset === "strict") {
+          next[key] = { ...next[key], action: "redact" };
+        } else {
+          // moderate: sensitive → redact, low-risk → detect_only
+          next[key] = {
+            ...next[key],
+            action: SENSITIVE_ENTITY_KEYS.has(key) ? "redact" : "detect_only",
+          };
+        }
+      }
+      return next;
+    });
+  }, [enforcePreset]);
 
   async function loadAll() {
     setLoading(true);
@@ -91,7 +150,11 @@ export default function SettingsGuardrails() {
       setConfig(cfg);
       setPiiEnabled(cfg.pii_masking_enabled);
       setDocumentMaskingEnabled(cfg.document_pii_masking_enabled ?? false);
-      setBlockedTopicsText(cfg.blocked_topics ? cfg.blocked_topics.join(", ") : "");
+      setBlockedTopics(
+        cfg.blocked_topics
+          ? cfg.blocked_topics.map((t) => t.trim()).filter(Boolean)
+          : []
+      );
 
       const { mode: m, preset } = parseTemplate(cfg.pii_masking_template ?? null);
       setMode(m);
@@ -123,23 +186,26 @@ export default function SettingsGuardrails() {
     setEntityRules((prev) => ({ ...prev, [key]: { ...prev[key], enabled } }));
   }, []);
 
+  function addTopic(value: string) {
+    const trimmed = value.trim().replace(/,+$/, "");
+    if (trimmed && !blockedTopics.includes(trimmed)) {
+      setBlockedTopics((prev) => [...prev, trimmed]);
+    }
+    setTopicInput("");
+  }
+
   async function handleSave() {
     setSaving(true);
     setSaveError(null);
     setSaveSuccess(false);
     try {
-      const topics = blockedTopicsText
-        .split(",")
-        .map((t) => t.trim())
-        .filter(Boolean);
-
       const templateValue = mode === "observe" ? "detect_only" : enforcePreset;
 
       const updated = await updateGuardrailConfig({
         pii_masking_enabled: piiEnabled,
         document_pii_masking_enabled: documentMaskingEnabled,
         pii_masking_template: templateValue,
-        blocked_topics: topics.length > 0 ? topics : null,
+        blocked_topics: blockedTopics.length > 0 ? blockedTopics : null,
       });
       setConfig(updated);
 
@@ -167,6 +233,54 @@ export default function SettingsGuardrails() {
       <div className="flex items-center justify-center h-48">
         <div className="text-muted-foreground text-sm">Loading guardrail settings...</div>
       </div>
+    );
+  }
+
+  const standardEntities = ENTITY_TYPES.filter(({ key }) => !INDIA_ENTITY_KEYS.has(key));
+  const indiaEntities = ENTITY_TYPES.filter(({ key }) => INDIA_ENTITY_KEYS.has(key));
+
+  function renderEntityRow(
+    { key, label }: { key: string; label: string },
+    idx: number,
+    observeMode: boolean
+  ) {
+    const rule = entityRules[key] ?? { enabled: true, action: "detect_only" as MaskingAction };
+    return (
+      <tr
+        key={key}
+        className={`border-b border-border last:border-0 ${idx % 2 === 0 ? "" : "bg-muted/20"}`}
+      >
+        <td className="px-4 py-2">
+          <input
+            type="checkbox"
+            checked={rule.enabled}
+            onChange={(e) => setEntityEnabled(key, e.target.checked)}
+            disabled={observeMode}
+            className="h-4 w-4 rounded border-border accent-blue-600 disabled:opacity-40"
+          />
+        </td>
+        <td className="px-4 py-2 text-foreground">{label}</td>
+        <td className="px-4 py-2">
+          {observeMode ? (
+            <span className="text-xs text-muted-foreground px-2 py-1 bg-muted rounded">
+              {ACTION_LABELS[rule.action]}
+            </span>
+          ) : (
+            <select
+              value={rule.action}
+              disabled={!rule.enabled}
+              onChange={(e) => setEntityAction(key, e.target.value as MaskingAction)}
+              className="bg-background border border-border rounded px-2 py-1 text-xs text-foreground focus:outline-none focus:border-blue-500 disabled:opacity-40"
+            >
+              {MASKING_ACTIONS.map((a) => (
+                <option key={a} value={a}>
+                  {ACTION_LABELS[a]}
+                </option>
+              ))}
+            </select>
+          )}
+        </td>
+      </tr>
     );
   }
 
@@ -211,6 +325,18 @@ export default function SettingsGuardrails() {
         </div>
       </div>
 
+      {/* PII disabled callout */}
+      {!piiEnabled && (
+        <div className="border border-dashed border-border rounded-lg p-6 text-center space-y-2">
+          <ShieldOff className="w-8 h-8 mx-auto text-muted-foreground opacity-40" />
+          <p className="text-sm font-medium text-foreground">PII Detection is disabled</p>
+          <p className="text-xs text-muted-foreground">
+            Enable PII Detection above to configure masking mode, entity-level actions, and
+            document scanning.
+          </p>
+        </div>
+      )}
+
       {piiEnabled && (
         <>
           {/* Mode radio */}
@@ -251,9 +377,7 @@ export default function SettingsGuardrails() {
                     />
                     <span
                       className={`text-sm font-medium ${
-                        mode === value
-                          ? "text-blue-700 dark:text-blue-300"
-                          : "text-foreground"
+                        mode === value ? "text-blue-700 dark:text-blue-300" : "text-foreground"
                       }`}
                     >
                       {label}
@@ -265,12 +389,19 @@ export default function SettingsGuardrails() {
             </div>
           </div>
 
+          {/* Warning banner — immediately after mode selector */}
+          <div className="flex items-center gap-2 text-amber-600 bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800 rounded-md px-3 py-2 text-xs">
+            <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+            Changes apply to all future requests immediately.
+          </div>
+
           {/* Enforce preset — only shown in enforce mode */}
           {mode === "enforce" && (
             <div className="space-y-2">
               <label className="text-sm font-medium text-foreground">Masking Preset</label>
               <p className="text-xs text-muted-foreground">
-                Quick presets apply when you save. Choose Custom to configure per-entity actions below.
+                Quick presets apply when you save. Choose Custom to configure per-entity actions
+                below.
               </p>
               <div className="flex gap-3 flex-wrap">
                 {ENFORCE_PRESETS.map(({ value, label, desc }) => (
@@ -299,59 +430,90 @@ export default function SettingsGuardrails() {
               Workspace-level defaults applied when mode is Enforce + Custom preset, or used for
               audit logging in Observe mode.
             </p>
+            {mode === "observe" && (
+              <p className="text-xs text-muted-foreground italic">
+                Actions are used for audit logging only in Observe mode. Switch to Enforce to apply
+                masking.
+              </p>
+            )}
             <div className="rounded-lg border border-border overflow-hidden">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-border bg-muted/50">
-                    <th className="text-left px-4 py-2.5 text-xs font-medium text-muted-foreground w-8">On</th>
-                    <th className="text-left px-4 py-2.5 text-xs font-medium text-muted-foreground">Entity Type</th>
-                    <th className="text-left px-4 py-2.5 text-xs font-medium text-muted-foreground">Action</th>
+                    <th className="text-left px-4 py-2.5 text-xs font-medium text-muted-foreground w-8">
+                      On
+                    </th>
+                    <th className="text-left px-4 py-2.5 text-xs font-medium text-muted-foreground">
+                      Entity Type
+                    </th>
+                    <th className="text-left px-4 py-2.5 text-xs font-medium text-muted-foreground">
+                      <span className="flex items-center gap-1">
+                        Action
+                        <button
+                          type="button"
+                          onClick={() => setShowActionHelp((v) => !v)}
+                          aria-label="Explain action types"
+                          className="text-muted-foreground hover:text-foreground transition-colors"
+                        >
+                          <Info className="w-3.5 h-3.5" />
+                        </button>
+                      </span>
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
-                  {ENTITY_TYPES.map(({ key, label }, idx) => {
-                    const rule = entityRules[key] ?? {
-                      enabled: true,
-                      action: "detect_only" as MaskingAction,
-                    };
-                    return (
-                      <tr
-                        key={key}
-                        className={`border-b border-border last:border-0 ${
-                          idx % 2 === 0 ? "" : "bg-muted/20"
-                        }`}
-                      >
-                        <td className="px-4 py-2">
-                          <input
-                            type="checkbox"
-                            checked={rule.enabled}
-                            onChange={(e) => setEntityEnabled(key, e.target.checked)}
-                            className="h-4 w-4 rounded border-border accent-blue-600"
-                          />
-                        </td>
-                        <td className="px-4 py-2 text-foreground">{label}</td>
-                        <td className="px-4 py-2">
-                          <select
-                            value={rule.action}
-                            disabled={!rule.enabled}
-                            onChange={(e) =>
-                              setEntityAction(key, e.target.value as MaskingAction)
-                            }
-                            className="bg-background border border-border rounded px-2 py-1 text-xs text-foreground focus:outline-none focus:border-blue-500 disabled:opacity-40"
-                          >
-                            {MASKING_ACTIONS.map((a) => (
-                              <option key={a} value={a}>
-                                {ACTION_LABELS[a]}
-                              </option>
-                            ))}
-                          </select>
-                        </td>
-                      </tr>
-                    );
-                  })}
+                  {/* Standard entities */}
+                  {standardEntities.map((entity, idx) =>
+                    renderEntityRow(entity, idx, mode === "observe")
+                  )}
+
+                  {/* India-specific group header */}
+                  <tr
+                    className="border-b border-border bg-muted/40 cursor-pointer hover:bg-muted/60 transition-colors"
+                    onClick={() => setIndiaExpanded((v) => !v)}
+                  >
+                    <td colSpan={3} className="px-4 py-2">
+                      <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                        {indiaExpanded ? (
+                          <ChevronDown className="w-3.5 h-3.5" />
+                        ) : (
+                          <ChevronRight className="w-3.5 h-3.5" />
+                        )}
+                        India-specific ({indiaEntities.length})
+                      </span>
+                    </td>
+                  </tr>
+
+                  {/* India entities — collapsible */}
+                  {indiaExpanded &&
+                    indiaEntities.map((entity, idx) =>
+                      renderEntityRow(entity, idx, mode === "observe")
+                    )}
                 </tbody>
               </table>
             </div>
+
+            {/* Action help panel */}
+            {showActionHelp && (
+              <div className="border border-border rounded-lg p-4 bg-muted/30 space-y-3 text-sm">
+                <p className="font-medium text-foreground text-xs uppercase tracking-wide text-muted-foreground">
+                  Action types explained
+                </p>
+                {MASKING_ACTIONS.map((action) => (
+                  <div key={action}>
+                    <span className="text-sm font-medium text-foreground">
+                      {ACTION_LABELS[action]}:
+                    </span>{" "}
+                    <span className="text-sm text-muted-foreground">
+                      {ACTION_DESCRIPTIONS[action].desc}
+                    </span>
+                    <code className="block mt-1 text-xs text-muted-foreground bg-muted px-2 py-1.5 rounded font-mono">
+                      {ACTION_DESCRIPTIONS[action].example}
+                    </code>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Document Masking */}
@@ -388,28 +550,59 @@ export default function SettingsGuardrails() {
         </>
       )}
 
-      {/* Blocked Topics */}
+      {/* Blocked Topics — chip/tag input */}
       <div className="space-y-2">
         <label className="text-sm font-medium text-foreground">Blocked Topics</label>
-        <textarea
-          value={blockedTopicsText}
-          onChange={(e) => setBlockedTopicsText(e.target.value)}
-          placeholder="e.g. hack, exploit, weapon, illegal"
-          rows={3}
-          className="w-full bg-background border border-border rounded-md px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-blue-500 resize-none"
-        />
+        <div
+          className="flex flex-wrap gap-1.5 p-2 border border-border rounded-md bg-background min-h-[42px] cursor-text focus-within:border-blue-500 transition-colors"
+          onClick={() => topicInputRef.current?.focus()}
+        >
+          {blockedTopics.map((topic) => (
+            <span
+              key={topic}
+              className="flex items-center gap-1 px-2 py-0.5 bg-muted text-sm rounded-full text-foreground"
+            >
+              {topic}
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setBlockedTopics((prev) => prev.filter((t) => t !== topic));
+                }}
+                aria-label={`Remove ${topic}`}
+                className="text-muted-foreground hover:text-foreground transition-colors"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </span>
+          ))}
+          <input
+            ref={topicInputRef}
+            value={topicInput}
+            onChange={(e) => setTopicInput(e.target.value)}
+            onKeyDown={(e) => {
+              if ((e.key === "Enter" || e.key === ",") && topicInput.trim()) {
+                e.preventDefault();
+                addTopic(topicInput);
+              }
+              if (e.key === "Backspace" && !topicInput && blockedTopics.length > 0) {
+                setBlockedTopics((prev) => prev.slice(0, -1));
+              }
+            }}
+            onBlur={() => {
+              if (topicInput.trim()) addTopic(topicInput);
+            }}
+            placeholder={
+              blockedTopics.length === 0 ? "e.g. hack, exploit (press Enter to add)" : ""
+            }
+            className="flex-1 min-w-[160px] bg-transparent outline-none text-sm text-foreground placeholder:text-muted-foreground"
+          />
+        </div>
         <p className="text-xs text-muted-foreground">
-          Comma-separated keywords. Requests containing any of these will be blocked with a 403.
+          Press Enter or comma to add a keyword. Requests containing any of these will be blocked
+          with a 403.
         </p>
       </div>
-
-      {/* Warning banner */}
-      {piiEnabled && (
-        <div className="flex items-start gap-2 p-3 rounded-lg bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800 text-sm text-amber-700 dark:text-amber-300">
-          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-          Changes apply to all future requests immediately.
-        </div>
-      )}
 
       {/* Feedback */}
       {saveError && (
