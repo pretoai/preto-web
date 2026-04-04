@@ -10,10 +10,12 @@ import {
   getRoutingPresets,
   applyRoutingPreset,
   getDryRunSavings,
+  getRoutingModels,
 } from "@/services/api";
 import type { RoutingConfig, RoutingRule } from "@/services/realApi";
 import type { RoutingPreset } from "@/types";
 import { Switch } from "@/components/ui/switch";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { ArrowDownRight, DollarSign, Shield, Zap } from "lucide-react";
 
 export default function SettingsRouting() {
@@ -27,9 +29,10 @@ export default function SettingsRouting() {
   const [presets, setPresets] = useState<RoutingPreset[]>([]);
   const [applyingPreset, setApplyingPreset] = useState<string | null>(null);
   const [dryRunSavings, setDryRunSavings] = useState<{ projected_savings_usd: number; simulated_requests: number; projection_period_days: number } | null>(null);
+  const [availableModels, setAvailableModels] = useState<Record<string, { value: string; label: string }[]>>({});
 
   useEffect(() => {
-    Promise.all([fetchConfig(), fetchRules(), fetchPresets()]).finally(() => setLoading(false));
+    Promise.all([fetchConfig(), fetchRules(), fetchPresets(), fetchModels()]).finally(() => setLoading(false));
   }, []);
 
   async function fetchConfig() {
@@ -55,6 +58,13 @@ export default function SettingsRouting() {
     try {
       const data = await getRoutingPresets();
       setPresets(data.presets);
+    } catch { /* ignore */ }
+  }
+
+  async function fetchModels() {
+    try {
+      const data = await getRoutingModels();
+      setAvailableModels(data);
     } catch { /* ignore */ }
   }
 
@@ -159,17 +169,17 @@ export default function SettingsRouting() {
 
       {/* 14-day simulation banner */}
       {config?.enabled && config.dry_run_override && (
-        <div className="p-4 rounded-lg bg-blue-500/10 border border-blue-500/30 space-y-3">
+        <div className="p-4 rounded-lg bg-amber-500/10 border border-amber-500/30 space-y-3">
           <div className="flex items-start justify-between">
             <div>
-              <p className="text-sm text-blue-400 font-medium">Simulation Mode Active</p>
-              <p className="text-xs text-blue-300/80 mt-1">
+              <p className="text-sm text-amber-600 dark:text-amber-400 font-medium">Simulation Mode Active</p>
+              <p className="text-xs text-amber-700/70 dark:text-amber-300/80 mt-1">
                 Auto-routing is observing traffic for the first 14 days. No actual model substitution is happening.
               </p>
               {dryRunSavings && dryRunSavings.simulated_requests > 0 && (
-                <p className="text-xs text-blue-300 mt-2 font-medium">
+                <p className="text-xs text-amber-700 dark:text-amber-300 mt-2 font-medium">
                   If routing were live this month, you would have saved an estimated{' '}
-                  <span className="text-blue-200 font-bold">
+                  <span className="font-bold">
                     ${dryRunSavings.projected_savings_usd.toFixed(2)}
                   </span>{' '}
                   across {dryRunSavings.simulated_requests.toLocaleString()} simulated requests
@@ -182,7 +192,7 @@ export default function SettingsRouting() {
             <button
               onClick={handleEnableLive}
               disabled={saving}
-              className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium rounded-md"
+              className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-medium rounded-md"
             >
               Enable Live Routing
             </button>
@@ -262,7 +272,18 @@ export default function SettingsRouting() {
                     <div className="flex items-center gap-2">
                       <span className="text-sm font-medium text-foreground">{preset.name}</span>
                       {!preset.applicable && (
-                        <span className="text-xs bg-muted-foreground/20 text-muted-foreground px-1.5 py-0.5 rounded">Not applicable</span>
+                        <TooltipProvider>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <span className="text-xs bg-muted-foreground/20 text-muted-foreground px-1.5 py-0.5 rounded cursor-help">
+                                Not applicable
+                              </span>
+                            </TooltipTrigger>
+                            <TooltipContent side="top" sideOffset={6}>
+                              Requires at least 7 days of traffic data to evaluate applicability.
+                            </TooltipContent>
+                          </Tooltip>
+                        </TooltipProvider>
                       )}
                     </div>
                     <p className="text-xs text-muted-foreground mt-1">{preset.description}</p>
@@ -358,27 +379,34 @@ export default function SettingsRouting() {
                     placeholder="e.g. 500"
                     className="w-full mt-1 bg-background border border-border rounded px-2 py-1.5 text-sm text-foreground"
                   />
-                </div>
-                <div>
-                  <label className="text-xs text-muted-foreground">Target Model</label>
-                  <input
-                    value={ruleForm.target_model}
-                    onChange={(e) => setRuleForm({ ...ruleForm, target_model: e.target.value })}
-                    placeholder="e.g. gpt-4o-mini"
-                    className="w-full mt-1 bg-background border border-border rounded px-2 py-1.5 text-sm text-foreground"
-                  />
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Route requests with estimated prompt tokens below this threshold.
+                  </p>
                 </div>
                 <div>
                   <label className="text-xs text-muted-foreground">Provider</label>
                   <select
                     value={ruleForm.target_provider}
-                    onChange={(e) => setRuleForm({ ...ruleForm, target_provider: e.target.value })}
+                    onChange={(e) => setRuleForm({ ...ruleForm, target_provider: e.target.value, target_model: "" })}
                     className="w-full mt-1 bg-background border border-border rounded px-2 py-1.5 text-sm text-foreground"
                   >
                     <option value="openai">OpenAI</option>
                     <option value="anthropic">Anthropic</option>
                     <option value="nvidia">NVIDIA</option>
                     <option value="gemini">Gemini</option>
+                  </select>
+                </div>
+                <div className="col-span-2">
+                  <label className="text-xs text-muted-foreground">Target Model</label>
+                  <select
+                    value={ruleForm.target_model}
+                    onChange={(e) => setRuleForm({ ...ruleForm, target_model: e.target.value })}
+                    className="w-full mt-1 bg-background border border-border rounded px-2 py-1.5 text-sm text-foreground"
+                  >
+                    <option value="">Select a model…</option>
+                    {(availableModels[ruleForm.target_provider] ?? []).map((m) => (
+                      <option key={m.value} value={m.value}>{m.label}</option>
+                    ))}
                   </select>
                 </div>
               </div>

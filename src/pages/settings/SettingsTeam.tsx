@@ -324,11 +324,17 @@ export default function SettingsTeam() {
                 </div>
               </div>
             ) : (
-              <div className="flex items-center justify-between py-2">
-                <p className="text-sm text-muted-foreground">No active invite link</p>
+              <div className="flex flex-col items-center gap-3 py-8 text-center">
+                <Link2 className="w-8 h-8 text-muted-foreground opacity-40" />
+                <div>
+                  <p className="text-sm font-medium text-foreground">No active invite link</p>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Generate a link to invite multiple people to your workspace at once.
+                  </p>
+                </div>
                 <Dialog open={showGenerateLinkDialog} onOpenChange={setShowGenerateLinkDialog}>
                   <DialogTrigger asChild>
-                    <Button size="sm">
+                    <Button size="sm" className="mt-1">
                       <Plus className="w-4 h-4 mr-2" />
                       Generate Invite Link
                     </Button>
@@ -465,10 +471,12 @@ export default function SettingsTeam() {
                         )}
                       </TableCell>
                       <TableCell className="text-sm text-muted-foreground">
-                        {formatDate(member.created_at)}
+                        {isMemberOwner
+                          ? <span className="text-xs italic">Workspace owner</span>
+                          : formatDate(member.created_at)}
                       </TableCell>
                       <TableCell className="text-right">
-                        {isAdminOrOwner && !isMemberOwner && !isCurrentUser && (
+                        {isAdminOrOwner && !isMemberOwner && !isCurrentUser ? (
                           <Button
                             variant="ghost"
                             size="sm"
@@ -477,7 +485,9 @@ export default function SettingsTeam() {
                             <Trash2 className="w-4 h-4 mr-1" />
                             Remove
                           </Button>
-                        )}
+                        ) : isCurrentUser ? (
+                          <span className="text-xs text-muted-foreground bg-muted px-2 py-0.5 rounded-full">You</span>
+                        ) : null}
                       </TableCell>
                     </TableRow>
                   );

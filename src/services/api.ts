@@ -439,6 +439,32 @@ export const deleteRoutingRule = USE_MOCK
   ? async () => {}
   : RealAPI.deleteRoutingRule;
 
+export const getRoutingModels = USE_MOCK
+  ? async (): Promise<Record<string, { value: string; label: string }[]>> => ({
+      openai: [
+        { value: "gpt-4o", label: "GPT-4o" },
+        { value: "gpt-4o-mini", label: "GPT-4o Mini" },
+        { value: "gpt-4-turbo", label: "GPT-4 Turbo" },
+        { value: "gpt-3.5-turbo", label: "GPT-3.5 Turbo" },
+      ],
+      anthropic: [
+        { value: "claude-opus-4-6", label: "Claude Opus 4.6" },
+        { value: "claude-sonnet-4-6", label: "Claude Sonnet 4.6" },
+        { value: "claude-haiku-4-5-20251001", label: "Claude Haiku 4.5" },
+      ],
+      nvidia: [
+        { value: "meta/llama-3.1-70b-instruct", label: "Llama 3.1 70B Instruct" },
+        { value: "meta/llama-3.1-8b-instruct", label: "Llama 3.1 8B Instruct" },
+        { value: "nvidia/nemotron-4-340b-instruct", label: "Nemotron 4 340B" },
+      ],
+      gemini: [
+        { value: "gemini-2.0-flash", label: "Gemini 2.0 Flash" },
+        { value: "gemini-1.5-pro", label: "Gemini 1.5 Pro" },
+        { value: "gemini-1.5-flash", label: "Gemini 1.5 Flash" },
+      ],
+    })
+  : RealAPI.getRoutingModels;
+
 // ============================================================================
 // GUARDRAILS OPERATIONS (WS11)
 // ============================================================================

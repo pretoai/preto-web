@@ -1,9 +1,15 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { getBudgetSettings, updateBudgetSettings } from "@/services/api";
 import type { BudgetStatus } from "@/services/realApi";
+
+const CAP_HELPER: Record<string, string> = {
+  none: "Cap is tracked for reference only — requests are never blocked.",
+  soft: "Logging stops and you're notified when this amount is exceeded.",
+  hard: "All LLM requests return 429 when this amount is exceeded.",
+};
 
 const budgetSchema = z.object({
   enforcement_mode: z.enum(["none", "soft", "hard"]),
@@ -18,6 +24,8 @@ export default function SettingsBudget() {
   const [saving, setSaving] = useState(false);
   const [showHardBlockModal, setShowHardBlockModal] = useState(false);
   const [pendingMode, setPendingMode] = useState<"none" | "soft" | "hard" | null>(null);
+  const [capRequiredError, setCapRequiredError] = useState(false);
+  const capInputRef = useRef<HTMLInputElement>(null);
   const [initialValues, setInitialValues] = useState<BudgetFormValues>({
     enforcement_mode: "none",
     monthly_spend_cap: null,
@@ -64,9 +72,16 @@ export default function SettingsBudget() {
 
   function handleModeChange(mode: "none" | "soft" | "hard") {
     if (mode === "hard") {
+      if (!currentCap) {
+        setCapRequiredError(true);
+        capInputRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+        capInputRef.current?.focus();
+        return;
+      }
       setPendingMode("hard");
       setShowHardBlockModal(true);
     } else {
+      setCapRequiredError(false);
       setValue("enforcement_mode", mode);
     }
   }
@@ -105,6 +120,7 @@ export default function SettingsBudget() {
       description: "Requests are never blocked, regardless of spend.",
       icon: "○",
       activeColor: "border-border bg-muted/80",
+      inactiveBg: "",
       iconColor: "text-muted-foreground",
       activeTextColor: "text-muted-foreground",
     },
@@ -114,6 +130,7 @@ export default function SettingsBudget() {
       description: "Requests continue when cap exceeded, but logging stops and you're notified.",
       icon: "◐",
       activeColor: "border-yellow-500 bg-yellow-500/10",
+      inactiveBg: "bg-yellow-500/5 dark:bg-yellow-500/10",
       iconColor: "text-yellow-500",
       activeTextColor: "text-yellow-600 dark:text-yellow-400",
     },
@@ -123,6 +140,7 @@ export default function SettingsBudget() {
       description: "Requests return 429 when monthly cap is exceeded. Prevents overspend.",
       icon: "●",
       activeColor: "border-red-500 bg-red-500/10",
+      inactiveBg: "bg-red-500/5 dark:bg-red-500/10",
       iconColor: "text-red-500",
       activeTextColor: "text-red-600 dark:text-red-400",
     },
@@ -186,7 +204,7 @@ export default function SettingsBudget() {
                   className={`flex items-start gap-4 p-4 rounded-lg border text-left transition-colors ${
                     isActive
                       ? opt.activeColor
-                      : "border-border bg-muted/50 hover:border-border/70"
+                      : `border-border ${opt.inactiveBg || "bg-muted/50"} hover:border-border/70`
                   }`}
                 >
                   <span className={`text-lg mt-0.5 ${opt.iconColor}`}>{opt.icon}</span>
@@ -203,24 +221,35 @@ export default function SettingsBudget() {
           </div>
         </div>
 
-        {/* Monthly Cap — only show when enforcement is active */}
-        {currentMode !== "none" && (
-          <div className="space-y-2">
-            <label className="text-sm font-medium text-foreground">Monthly Cost Cap (USD)</label>
-            <div className="flex items-center gap-2">
-              <span className="text-muted-foreground text-sm">$</span>
-              <input
-                type="number"
-                step="0.01"
-                min="0"
-                placeholder="e.g., 500.00"
-                {...register("monthly_spend_cap", { valueAsNumber: true })}
-                className="flex-1 bg-background border border-border rounded-md px-3 py-2 text-sm text-foreground focus:outline-none focus:border-primary"
-              />
-            </div>
-            <p className="text-xs text-muted-foreground">Leave empty for no limit.</p>
+        {/* Monthly Cap — always visible */}
+        <div className="space-y-2">
+          <label className="text-sm font-medium text-foreground">Monthly Cost Cap (USD)</label>
+          <div className="flex items-center gap-2">
+            <span className="text-muted-foreground text-sm">$</span>
+            <input
+              type="number"
+              step="0.01"
+              min="0"
+              placeholder="e.g., 500.00"
+              {...register("monthly_spend_cap", {
+                valueAsNumber: true,
+                onChange: () => setCapRequiredError(false),
+              })}
+              ref={(el) => {
+                register("monthly_spend_cap").ref(el);
+                (capInputRef as React.MutableRefObject<HTMLInputElement | null>).current = el;
+              }}
+              className={`flex-1 bg-background border rounded-md px-3 py-2 text-sm text-foreground focus:outline-none focus:border-primary ${
+                capRequiredError ? "border-red-500" : "border-border"
+              }`}
+            />
           </div>
-        )}
+          {capRequiredError ? (
+            <p className="text-xs text-red-400">Set a monthly cost cap before enabling Hard Block.</p>
+          ) : (
+            <p className="text-xs text-muted-foreground">{CAP_HELPER[currentMode]}</p>
+          )}
+        </div>
 
         {/* Sticky Save Bar */}
         {hasChanges && (
@@ -255,6 +284,7 @@ export default function SettingsBudget() {
               When monthly spend exceeds your cap, <strong className="text-foreground">all LLM requests will return 429</strong> until the next billing cycle.
               Make sure your application handles this gracefully.
             </p>
+            <p className="text-xs text-muted-foreground">You can switch back to Soft Cap or No Enforcement at any time from this page.</p>
             <div className="flex gap-3 pt-2">
               <button
                 onClick={() => { setShowHardBlockModal(false); setPendingMode(null); }}

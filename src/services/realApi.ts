@@ -1458,6 +1458,10 @@ export async function getRoutingPresets(): Promise<{ presets: RoutingPreset[] }>
   return http.get('/routing/presets');
 }
 
+export async function getRoutingModels(): Promise<Record<string, { value: string; label: string }[]>> {
+  return http.get('/routing/models');
+}
+
 export async function applyRoutingPreset(presetId: string): Promise<{
   preset_id: string;
   rules_created: number;
