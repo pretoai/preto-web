@@ -100,11 +100,11 @@ export default function OnboardingVerify() {
 
   // Get the API key and provider from sessionStorage (set during onboarding connect step)
   const pretoApiKey = sessionStorage.getItem('onboarding_api_key') || 'YOUR_PRETO_API_KEY';
-  const selectedProvider = (sessionStorage.getItem('onboarding_provider') || 'openai') as 'openai' | 'anthropic' | 'nvidia';
+  const selectedProvider = (sessionStorage.getItem('onboarding_provider') || 'openai') as 'openai' | 'anthropic' | 'nvidia' | 'gemini';
   const BASE_PROXY_URL = API_CONFIG.proxyURL.replace(/\/openai$/, '');
   const proxyUrl = `${BASE_PROXY_URL}/${selectedProvider}`;
 
-  const TEST_COMMANDS: Record<'openai' | 'anthropic' | 'nvidia', string> = {
+  const TEST_COMMANDS: Record<'openai' | 'anthropic' | 'nvidia' | 'gemini', string> = {
     openai: `curl -X POST ${proxyUrl}/chat/completions \\
   -H "Authorization: Bearer YOUR_OPENAI_KEY" \\
   -H "X-Preto-Key: ${pretoApiKey}" \\
@@ -121,6 +121,11 @@ export default function OnboardingVerify() {
   -H "X-Preto-Key: ${pretoApiKey}" \\
   -H "Content-Type: application/json" \\
   -d '{"model": "meta/llama-3.1-70b-instruct", "messages": [{"role": "user", "content": "Hello from Preto!"}]}'`,
+    gemini: `curl -X POST ${BASE_PROXY_URL}/gemini/models/gemini-2.5-flash:generateContent \\
+  -H "x-goog-api-key: YOUR_GEMINI_KEY" \\
+  -H "X-Preto-Key: ${pretoApiKey}" \\
+  -H "Content-Type: application/json" \\
+  -d '{"contents": [{"parts": [{"text": "Hello from Preto!"}]}]}'`,
   };
 
   const testCommand = TEST_COMMANDS[selectedProvider];

@@ -11,7 +11,7 @@ import OnboardingLayout from '@/components/auth/OnboardingLayout';
 import CodeBlock from '@/components/auth/CodeBlock';
 import { createApiKey } from '@/services/realApi';
 
-type Provider = 'openai' | 'anthropic' | 'nvidia';
+type Provider = 'openai' | 'anthropic' | 'nvidia' | 'gemini';
 
 const PROVIDERS: { id: Provider; label: string; originalUrl: string; keyPlaceholder: string }[] = [
   {
@@ -31,6 +31,12 @@ const PROVIDERS: { id: Provider; label: string; originalUrl: string; keyPlacehol
     label: 'Nvidia',
     originalUrl: 'https://integrate.api.nvidia.com/v1',
     keyPlaceholder: 'nvapi-your-nvidia-key',
+  },
+  {
+    id: 'gemini',
+    label: 'Gemini',
+    originalUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
+    keyPlaceholder: 'AIza-your-gemini-key',
   },
 ];
 
@@ -207,6 +213,41 @@ const response = await client.chat.completions.create({
   -H "X-Preto-Key: ${apiKeyPlaceholder}" \\
   -H "Content-Type: application/json" \\
   -d '{"model": "meta/llama-3.1-70b-instruct", "messages": [{"role": "user", "content": "Hello!"}]}'`,
+    },
+    gemini: {
+      python: `from openai import OpenAI
+
+# Use OpenAI SDK with Gemini's OpenAI-compatible endpoint
+client = OpenAI(
+    api_key="${provider.keyPlaceholder}",
+    base_url="${BASE_PROXY_URL}/gemini-openai",
+    default_headers={
+        "X-Preto-Key": "${apiKeyPlaceholder}"
+    }
+)
+
+response = client.chat.completions.create(
+    model="gemini-2.5-flash",
+    messages=[{"role": "user", "content": "Hello!"}]
+)`,
+      nodejs: `import OpenAI from 'openai';
+
+// Use OpenAI SDK with Gemini's OpenAI-compatible endpoint
+const client = new OpenAI({
+    apiKey: '${provider.keyPlaceholder}',
+    baseURL: '${BASE_PROXY_URL}/gemini-openai',
+    defaultHeaders: { 'X-Preto-Key': '${apiKeyPlaceholder}' }
+});
+
+const response = await client.chat.completions.create({
+    model: 'gemini-2.5-flash',
+    messages: [{ role: 'user', content: 'Hello!' }]
+});`,
+      curl: `curl ${BASE_PROXY_URL}/gemini/models/gemini-2.5-flash:generateContent \\
+  -H "x-goog-api-key: ${provider.keyPlaceholder}" \\
+  -H "X-Preto-Key: ${apiKeyPlaceholder}" \\
+  -H "Content-Type: application/json" \\
+  -d '{"contents": [{"parts": [{"text": "Hello!"}]}]}'`,
     },
   };
 
@@ -476,7 +517,7 @@ const response = await client.chat.completions.create({
               </div>
               <p>
                 Include your {provider.label} key in each request's{' '}
-                {selectedProvider === 'anthropic' ? 'x-api-key header' : 'Authorization header'}.
+                {selectedProvider === 'anthropic' ? 'x-api-key header' : selectedProvider === 'gemini' ? 'x-goog-api-key header' : 'Authorization header'}.
                 Most secure — your key never touches our servers.
               </p>
             </div>

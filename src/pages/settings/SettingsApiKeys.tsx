@@ -754,6 +754,8 @@ export default function SettingsApiKeys() {
             { label: 'OpenAI', path: '/openai' },
             { label: 'Anthropic', path: '/anthropic' },
             { label: 'NVIDIA NIM', path: '/nvidia' },
+            { label: 'Google Gemini (native)', path: '/gemini' },
+            { label: 'Google Gemini (OpenAI-compat)', path: '/gemini-openai' },
           ].map(({ label, path }) => {
             const endpoint = proxyUrl.replace('/openai', path);
             return (
@@ -774,13 +776,6 @@ export default function SettingsApiKeys() {
               </div>
             );
           })}
-
-          <div className="flex items-center gap-2 pt-2 border-t border-border">
-            <span className="text-sm text-muted-foreground">
-              Google Gemini, Cohere
-            </span>
-            <Badge variant="secondary" className="text-xs">Coming soon</Badge>
-          </div>
         </CardContent>
       </Card>
 
@@ -797,6 +792,8 @@ export default function SettingsApiKeys() {
               <TabsTrigger value="openai-node">OpenAI (Node)</TabsTrigger>
               <TabsTrigger value="anthropic-python">Anthropic (Python)</TabsTrigger>
               <TabsTrigger value="nvidia-curl">NVIDIA (cURL)</TabsTrigger>
+              <TabsTrigger value="gemini-openai-python">Gemini (Python)</TabsTrigger>
+              <TabsTrigger value="gemini-native-curl">Gemini (cURL)</TabsTrigger>
             </TabsList>
             {[
               {
@@ -842,6 +839,30 @@ client = anthropic.Anthropic(
   -H "X-Preto-Key: YOUR_PRETO_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{"model": "meta/llama-3.1-8b-instruct", "messages": [...]}'`,
+              },
+              {
+                value: 'gemini-openai-python',
+                code: `from openai import OpenAI
+
+# OpenAI-compatible endpoint — no code changes needed beyond base_url
+client = OpenAI(
+    api_key="YOUR_GEMINI_KEY",
+    base_url="${proxyUrl.replace('/openai', '/gemini-openai')}",
+    default_headers={"X-Preto-Key": "YOUR_PRETO_KEY"}
+)
+
+response = client.chat.completions.create(
+    model="gemini-2.5-flash",
+    messages=[{"role": "user", "content": "Parse this resume..."}]
+)`,
+              },
+              {
+                value: 'gemini-native-curl',
+                code: `curl -X POST "${proxyUrl.replace('/openai', '/gemini')}/models/gemini-2.5-flash:generateContent" \\
+  -H "x-goog-api-key: YOUR_GEMINI_KEY" \\
+  -H "X-Preto-Key: YOUR_PRETO_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{"contents":[{"parts":[{"text":"Parse this resume..."}]}]}'`,
               },
             ].map(({ value, code }) => (
               <TabsContent key={value} value={value} className="mt-4">

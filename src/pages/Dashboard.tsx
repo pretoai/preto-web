@@ -233,6 +233,8 @@ export default function Dashboard() {
     nvidia: '#3b82f6',
     elevenlabs: '#f59e0b',
     deepgram: '#ef4444',
+    gemini: '#4285F4',
+    google: '#4285F4',
   };
   const getProviderColor = (provider: string | undefined, index: number) =>
     PROVIDER_COLORS[(provider ?? '').toLowerCase()] ?? CHART_COLORS[index % CHART_COLORS.length];

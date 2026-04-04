@@ -378,6 +378,7 @@ export default function SettingsRouting() {
                     <option value="openai">OpenAI</option>
                     <option value="anthropic">Anthropic</option>
                     <option value="nvidia">NVIDIA</option>
+                    <option value="gemini">Gemini</option>
                   </select>
                 </div>
               </div>
