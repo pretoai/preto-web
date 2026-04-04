@@ -183,6 +183,7 @@ export const getRecommendationsSummary = USE_MOCK
 // These are pure utility functions (no mock needed — they only build filters / call real /logs)
 export const buildLogsFilter = RealAPI.buildLogsFilter;
 export const getAffectedRequests = RealAPI.getAffectedRequests;
+export const getLogFilterOptions = RealAPI.getLogFilterOptions;
 
 // Phase B analytics — always hit real API (no mock variant)
 export const getRecommendationTrend = RealAPI.getRecommendationTrend;

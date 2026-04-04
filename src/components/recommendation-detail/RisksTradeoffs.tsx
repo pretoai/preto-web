@@ -1,8 +1,5 @@
-import { useState } from 'react';
-import { AlertCircle, Check, Clock, FlaskConical, ChevronDown, ChevronUp } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { AlertCircle, Check, Clock, FlaskConical } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import type { RecommendationType } from '@/types/types';
 
 interface RiskContent {
@@ -142,70 +139,59 @@ const RISK_LEVEL_COLORS: Record<string, string> = {
   high: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-400',
 };
 
-interface RisksTradeoffsProps {
+export interface RisksTradeoffsProps {
   rec_type: RecommendationType;
   risk_level: string;
 }
 
-export default function RisksTradeoffs({ rec_type, risk_level }: RisksTradeoffsProps) {
-  const content = RISK_CONTENT[rec_type] || DEFAULT_RISK;
-  const [open, setOpen] = useState(false);
-
+export function RiskLevelBadge({ risk_level }: { risk_level: string }) {
   return (
-    <Card className="border-border">
-      <CardHeader className="pb-3">
-        <button
-          className="flex items-center justify-between w-full text-left"
-          onClick={() => setOpen((v) => !v)}
-          aria-expanded={open}
-        >
-          <div className="flex items-center gap-3">
-            <CardTitle className="text-base">Risks & Tradeoffs</CardTitle>
-            <Badge className={RISK_LEVEL_COLORS[risk_level] || RISK_LEVEL_COLORS.low}>
-              {risk_level} risk
-            </Badge>
-          </div>
-          <Button variant="ghost" size="sm" className="h-7 w-7 p-0 flex-shrink-0" tabIndex={-1} asChild>
-            <span>{open ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}</span>
-          </Button>
-        </button>
-      </CardHeader>
-      {open && (
-        <CardContent className="space-y-4">
-          <div className="flex items-start gap-3">
-            <AlertCircle className="w-4 h-4 text-yellow-600 mt-0.5 flex-shrink-0" />
-            <div>
-              <p className="text-sm font-semibold text-foreground mb-0.5">Quality Impact</p>
-              <p className="text-sm text-muted-foreground">{content.quality_impact}</p>
-            </div>
-          </div>
+    <Badge className={RISK_LEVEL_COLORS[risk_level] || RISK_LEVEL_COLORS.low}>
+      {risk_level} risk
+    </Badge>
+  );
+}
 
-          <div className="flex items-start gap-3">
-            <Check className="w-4 h-4 text-blue-600 mt-0.5 flex-shrink-0" />
-            <div>
-              <p className="text-sm font-semibold text-foreground mb-0.5">User Experience</p>
-              <p className="text-sm text-muted-foreground">{content.ux_impact}</p>
-            </div>
-          </div>
+export function RisksTradeoffsContent({ rec_type, risk_level }: RisksTradeoffsProps) {
+  const content = RISK_CONTENT[rec_type] || DEFAULT_RISK;
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center gap-2 mb-2">
+        <RiskLevelBadge risk_level={risk_level} />
+      </div>
 
-          <div className="flex items-start gap-3">
-            <Clock className="w-4 h-4 text-green-600 mt-0.5 flex-shrink-0" />
-            <div>
-              <p className="text-sm font-semibold text-foreground mb-0.5">Rollback Plan</p>
-              <p className="text-sm text-muted-foreground">{content.rollback_plan}</p>
-            </div>
-          </div>
+      <div className="flex items-start gap-3">
+        <AlertCircle className="w-4 h-4 text-yellow-600 mt-0.5 flex-shrink-0" />
+        <div>
+          <p className="text-sm font-semibold text-foreground mb-0.5">Quality Impact</p>
+          <p className="text-sm text-muted-foreground">{content.quality_impact}</p>
+        </div>
+      </div>
 
-          {content.ab_test_recommended && (
-            <div className="mt-2 p-3 rounded-lg bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800 flex items-start gap-3">
-              <FlaskConical className="w-4 h-4 text-blue-600 mt-0.5 flex-shrink-0" />
-              <p className="text-sm text-blue-800 dark:text-blue-300">
-                <strong>A/B test recommended.</strong> Route 10% of traffic through the new implementation for 3–7 days before full rollout.
-              </p>
-            </div>
-          )}
-        </CardContent>
+      <div className="flex items-start gap-3">
+        <Check className="w-4 h-4 text-blue-600 mt-0.5 flex-shrink-0" />
+        <div>
+          <p className="text-sm font-semibold text-foreground mb-0.5">User Experience</p>
+          <p className="text-sm text-muted-foreground">{content.ux_impact}</p>
+        </div>
+      </div>
+
+      <div className="flex items-start gap-3">
+        <Clock className="w-4 h-4 text-green-600 mt-0.5 flex-shrink-0" />
+        <div>
+          <p className="text-sm font-semibold text-foreground mb-0.5">Rollback Plan</p>
+          <p className="text-sm text-muted-foreground">{content.rollback_plan}</p>
+        </div>
+      </div>
+
+      {content.ab_test_recommended && (
+        <div className="p-3 rounded-lg bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800 flex items-start gap-3">
+          <FlaskConical className="w-4 h-4 text-blue-600 mt-0.5 flex-shrink-0" />
+          <p className="text-sm text-blue-800 dark:text-blue-300">
+            <strong>A/B test recommended.</strong> Route 10% of traffic through the new implementation for 3–7 days before full rollout.
+          </p>
+        </div>
       )}
-    </Card>
+    </div>
   );
 }

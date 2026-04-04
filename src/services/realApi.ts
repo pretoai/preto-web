@@ -706,6 +706,10 @@ export function buildLogsFilter(rec: Recommendation): Record<string, string | nu
   return base;
 }
 
+export async function getLogFilterOptions(): Promise<{ models: string[]; features: string[] }> {
+  return http.get('/logs/filter-options');
+}
+
 export async function getAffectedRequests(rec: Recommendation): Promise<{ items: any[]; total: number }> {
   const params = buildLogsFilter(rec);
   const today = new Date().toISOString().split('T')[0];
