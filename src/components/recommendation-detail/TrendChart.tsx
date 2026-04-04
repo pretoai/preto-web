@@ -37,6 +37,16 @@ export default function TrendChart({ recommendationId }: TrendChartProps) {
     return () => { cancelled = true; };
   }, [recommendationId]);
 
+  // Derive a short unit suffix from the metric label for axis + tooltip formatting
+  const isPercent = metricLabel.includes('%');
+  const isCurrency = metricLabel.includes('$');
+
+  function formatYTick(v: number) {
+    if (isPercent) return `${v}%`;
+    if (isCurrency) return `$${v}`;
+    return String(v);
+  }
+
   const chartData = points.map((p) => ({ date: formatDate(p.date), value: p.value }));
   const hasData = points.some((p) => p.value > 0);
 
@@ -75,7 +85,8 @@ export default function TrendChart({ recommendationId }: TrendChartProps) {
                 tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }}
                 tickLine={false}
                 axisLine={false}
-                width={48}
+                width={52}
+                tickFormatter={formatYTick}
               />
               <Tooltip
                 contentStyle={{
@@ -85,6 +96,7 @@ export default function TrendChart({ recommendationId }: TrendChartProps) {
                   fontSize: 12,
                 }}
                 labelStyle={{ color: 'hsl(var(--foreground))' }}
+                formatter={(v: number) => [formatYTick(v), metricLabel]}
               />
               <Area
                 type="monotone"

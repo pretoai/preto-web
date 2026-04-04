@@ -28,7 +28,7 @@ function DimensionTable({ rows, dimKey, recommendation }: DimensionTableProps) {
   if (rows.length === 0) {
     return (
       <div className="text-center py-4 space-y-1">
-        <p className="text-sm text-muted-foreground">Breakdown available once requests are logged via the proxy.</p>
+        <p className="text-sm text-muted-foreground">No breakdown data for this dimension in the selected period.</p>
         <button
           className="text-xs text-primary underline-offset-2 hover:underline"
           onClick={() => {
@@ -79,10 +79,12 @@ function DimensionTable({ rows, dimKey, recommendation }: DimensionTableProps) {
             <TableCell className="text-xs tabular-nums text-right">{formatCost(row.cost_cents)}</TableCell>
             <TableCell className="text-xs tabular-nums text-right">
               <span className="inline-flex items-center gap-1.5">
-                <span
-                  className="inline-block h-1.5 rounded-full bg-primary/60"
-                  style={{ width: `${Math.round(row.pct)}px` }}
-                />
+                <span className="inline-block h-1.5 w-16 rounded-full bg-muted overflow-hidden">
+                  <span
+                    className="block h-full rounded-full bg-primary/70"
+                    style={{ width: `${row.pct}%` }}
+                  />
+                </span>
                 {row.pct}%
               </span>
             </TableCell>

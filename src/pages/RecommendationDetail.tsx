@@ -8,7 +8,8 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import {
-  AlertCircle, Check, ArrowLeft, Clock, Loader2, X, Share2,
+  AlertCircle, Check, ArrowLeft, Clock, Loader2, X, Share2, RefreshCw,
+  ShieldAlert, Code2,
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Label } from '@/components/ui/label';
@@ -37,13 +38,25 @@ import { getRecommendation, updateRecommendationStatus } from '@/services/api';
 import type { Recommendation } from '@/types/types';
 import SummaryCards from '@/components/recommendation-detail/SummaryCards';
 import CostImpactSection from '@/components/recommendation-detail/CostImpactSection';
-import RisksTradeoffs from '@/components/recommendation-detail/RisksTradeoffs';
-import ImplementationGuide from '@/components/recommendation-detail/ImplementationGuide';
+import { RisksTradeoffsContent } from '@/components/recommendation-detail/RisksTradeoffs';
+import { ImplementationGuideContent } from '@/components/recommendation-detail/ImplementationGuide';
 import AffectedRequests from '@/components/recommendation-detail/AffectedRequests';
 import StickyActionBar from '@/components/recommendation-detail/StickyActionBar';
 import TrendChart from '@/components/recommendation-detail/TrendChart';
 import ImpactBreakdown from '@/components/recommendation-detail/ImpactBreakdown';
 import PostImplementationChart from '@/components/recommendation-detail/PostImplementationChart';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet';
 
 // Extended recommendation interface for detail view
 interface RecommendationDetail extends Recommendation {
@@ -91,6 +104,10 @@ export default function RecommendationDetail() {
 
   // Share
   const [shareCopied, setShareCopied] = useState(false);
+
+  // Risks & Implementation modals
+  const [showRisksModal, setShowRisksModal] = useState(false);
+  const [showImplModal, setShowImplModal] = useState(false);
 
   useEffect(() => {
     if (id) fetchRecommendation();
@@ -278,7 +295,7 @@ export default function RecommendationDetail() {
 
         {/* ── Title + Badges ── */}
         <div>
-          <div className="flex items-center space-x-2 mb-2">
+          <div className="flex items-center flex-wrap gap-2 mb-2">
             <Badge
               className={
                 recommendation.severity === 'high'
@@ -288,15 +305,38 @@ export default function RecommendationDetail() {
                   : 'bg-blue-600 text-white'
               }
             >
-              {recommendation.monthly_savings > 0 ? recommendation.severity : recommendation.severity} impact
+              {recommendation.severity} impact
             </Badge>
             <Badge variant="outline">{recommendation.effort} effort</Badge>
             <Badge variant="outline">{recommendation.risk_level} risk</Badge>
             {recommendation.monthly_savings === 0 && (
-              <Badge variant="outline" className="text-muted-foreground border-dashed">
+              <Badge variant="outline" className="text-muted-foreground border-dashed gap-1.5">
+                <RefreshCw className="w-3 h-3 animate-spin" />
                 savings estimating…
               </Badge>
             )}
+            <div className="flex items-center gap-1.5 ml-1">
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-6 px-2 text-xs gap-1.5 text-muted-foreground hover:text-foreground"
+                onClick={() => setShowRisksModal(true)}
+              >
+                <ShieldAlert className="w-3 h-3" />
+                Risks
+              </Button>
+              {recommendation.implementation_guide && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-6 px-2 text-xs gap-1.5 text-muted-foreground hover:text-foreground"
+                  onClick={() => setShowImplModal(true)}
+                >
+                  <Code2 className="w-3 h-3" />
+                  How to implement
+                </Button>
+              )}
+            </div>
           </div>
           <h1 className="text-3xl font-bold text-foreground">{recommendation.title}</h1>
           <p className="text-muted-foreground mt-2 max-w-3xl">{recommendation.description}</p>
@@ -399,18 +439,38 @@ export default function RecommendationDetail() {
           );
         })()}
 
-        {/* ── Section 8: Risks & Tradeoffs (collapsed) ── */}
-        <RisksTradeoffs
-          rec_type={recommendation.type}
-          risk_level={recommendation.risk_level}
-        />
-
-        {/* ── Section 9: Implementation Guide (collapsed) ── */}
-        {recommendation.implementation_guide && (
-          <ImplementationGuide implementation_guide={recommendation.implementation_guide} />
-        )}
-
       </div>
+
+      {/* ── Risks & Tradeoffs Modal ── */}
+      <Dialog open={showRisksModal} onOpenChange={setShowRisksModal}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <ShieldAlert className="w-4 h-4" />
+              Risks & Tradeoffs
+            </DialogTitle>
+          </DialogHeader>
+          <RisksTradeoffsContent
+            rec_type={recommendation.type}
+            risk_level={recommendation.risk_level}
+          />
+        </DialogContent>
+      </Dialog>
+
+      {/* ── Implementation Guide Sheet ── */}
+      {recommendation.implementation_guide && (
+        <Sheet open={showImplModal} onOpenChange={setShowImplModal}>
+          <SheetContent side="right" className="w-full sm:max-w-2xl overflow-y-auto">
+            <SheetHeader className="mb-4">
+              <SheetTitle className="flex items-center gap-2">
+                <Code2 className="w-4 h-4" />
+                Implementation Guide
+              </SheetTitle>
+            </SheetHeader>
+            <ImplementationGuideContent implementation_guide={recommendation.implementation_guide} />
+          </SheetContent>
+        </Sheet>
+      )}
 
       {/* ── Sticky Action Bar ── */}
       <StickyActionBar

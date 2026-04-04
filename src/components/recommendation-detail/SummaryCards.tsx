@@ -106,10 +106,21 @@ export default function SummaryCards({ monthly_savings, affected_requests, savin
               <p className="text-xs text-muted-foreground mt-1">per month wasted</p>
             </>
           ) : (
-            <>
-              <p className="text-2xl font-bold text-foreground tabular-nums">—</p>
-              <p className="text-xs text-muted-foreground mt-1">per month wasted</p>
-            </>
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <div>
+                    <p className="text-2xl font-bold text-foreground tabular-nums">$0</p>
+                    <p className="text-xs text-muted-foreground mt-1 underline decoration-dotted cursor-help">
+                      Estimate pending
+                    </p>
+                  </div>
+                </TooltipTrigger>
+                <TooltipContent>
+                  Need 7+ days of traffic to calculate wasted spend estimate.
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
           )}
         </CardContent>
       </Card>
