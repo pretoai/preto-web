@@ -17,6 +17,7 @@ import IntegrationGuide from './pages/IntegrationGuide';
 import Settings from './pages/Settings';
 import CostInsights from './pages/CostInsights';
 import PIIAuditLog from './pages/PIIAuditLog';
+import RequestTrace from './pages/RequestTrace';
 import type { ReactNode } from 'react';
 
 interface RouteConfig {
@@ -136,6 +137,12 @@ const routes: RouteConfig[] = [
     name: 'PII Audit Log',
     path: '/pii-audit',
     element: <PIIAuditLog />,
+    visible: false,
+  },
+  {
+    name: 'Request Trace',
+    path: '/logs/:requestId/trace',
+    element: <RequestTrace />,
     visible: false,
   },
   {

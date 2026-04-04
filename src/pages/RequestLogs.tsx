@@ -12,8 +12,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
-import { Download, Search, Filter, AlertTriangle, ArrowRight, X, ChevronDown, CheckCircle2, XCircle, Clock, AlertCircle } from 'lucide-react';
+import { Download, Search, Filter, AlertTriangle, ArrowRight, X, ChevronDown, CheckCircle2, XCircle, Clock, AlertCircle, Shield, ExternalLink } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { Link } from 'react-router-dom';
 import { useLogs } from '@/hooks/useLogs';
 import { exportLogsCSV, getLogFilterOptions } from '@/services/api';
 import { useToast } from '@/hooks/use-toast';
@@ -604,13 +605,33 @@ export default function RequestLogs() {
                             )}
                           </TableCell>
                           <TableCell>
-                            <Badge
-                              variant={req.status >= 200 && req.status < 300 ? 'default' : 'destructive'}
-                              className={`gap-1 ${req.status >= 200 && req.status < 300 ? 'bg-success text-white' : 'bg-danger text-white'}`}
-                            >
-                              {getStatusIcon(req.status)}
-                              {req.status}
-                            </Badge>
+                            <div className="flex items-center gap-2">
+                              <Badge
+                                variant={req.status >= 200 && req.status < 300 ? 'default' : 'destructive'}
+                                className={`gap-1 ${req.status >= 200 && req.status < 300 ? 'bg-success text-white' : 'bg-danger text-white'}`}
+                              >
+                                {getStatusIcon(req.status)}
+                                {req.status}
+                              </Badge>
+                              {req.pii_entity_count != null && req.pii_entity_count > 0 && (
+                                <div className="relative inline-flex shrink-0">
+                                  <Shield size={14} className="text-amber-500" />
+                                  <span className="absolute -top-1.5 -right-1.5 bg-primary text-primary-foreground text-[9px] rounded-full w-3.5 h-3.5 flex items-center justify-center leading-none">
+                                    {req.pii_entity_count}
+                                  </span>
+                                </div>
+                              )}
+                              {req.has_trace_data && (
+                                <Link
+                                  to={`/logs/${req.id}/trace`}
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="text-primary hover:text-primary/80 shrink-0"
+                                  title="View request trace"
+                                >
+                                  <ExternalLink size={12} />
+                                </Link>
+                              )}
+                            </div>
                           </TableCell>
                         </TableRow>
                       ))}

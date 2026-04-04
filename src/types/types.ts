@@ -85,6 +85,7 @@ export interface Request {
   pii_entities_masked?: string[];
   document_type?: string;
   document_ocr_performed?: boolean;
+  has_trace_data?: boolean; // true when per-stage timestamps are present (proxy ≥ migration 009)
 }
 
 export type RecommendationType =

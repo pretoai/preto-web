@@ -18,6 +18,7 @@ import type {
   TeamInvitation,
   UserRole,
 } from '@/types';
+import type { TraceResponse } from '@/types/trace';
 
 // ============================================================================
 // PROFILE OPERATIONS
@@ -200,6 +201,7 @@ export async function getRequests(params: {
       routing_applied: log.routing_applied,
       routing_reason: log.routing_reason,
       routing_confidence: log.routing_confidence,
+      has_trace_data: log.has_trace_data ?? false,
     })),
     total: response.total,
     page,
@@ -232,6 +234,14 @@ export async function getRequest(requestId: string): Promise<Request> {
     routing_reason: log.routing_reason,
     routing_confidence: log.routing_confidence,
   };
+}
+
+export async function getRequestTrace(
+  requestId: string,
+  includeOriginalPrompt = false,
+): Promise<TraceResponse> {
+  const params = includeOriginalPrompt ? { include_original_prompt: true } : {};
+  return http.get<TraceResponse>(`/logs/${requestId}/trace`, { params });
 }
 
 export async function getRequestCount(filters?: any): Promise<number> {

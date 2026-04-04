@@ -104,6 +104,13 @@ export const getRequestCount = USE_MOCK
   ? MockDataService.getRequestCount.bind(MockDataService)
   : RealAPI.getRequestCount;
 
+export const getRequestTrace = USE_MOCK
+  ? async (requestId: string, includeOriginalPrompt = false) => {
+      const { MOCK_TRACE } = await import('@/mocks/mockTraceData');
+      return MOCK_TRACE;
+    }
+  : RealAPI.getRequestTrace;
+
 export const exportLogsCSV = USE_MOCK
   ? async () => new Blob(['mock,csv,data'], { type: 'text/csv' })
   : RealAPI.exportLogsCSV;
