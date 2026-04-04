@@ -15,7 +15,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { Download, Search, Filter, AlertTriangle, ArrowRight, X, ChevronDown, CheckCircle2, XCircle, Clock, AlertCircle } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useLogs } from '@/hooks/useLogs';
-import { exportLogsCSV, getUsageByModel } from '@/services/api';
+import { exportLogsCSV, getLogFilterOptions } from '@/services/api';
 import { useToast } from '@/hooks/use-toast';
 import { useDebounce } from '@/hooks/use-debounce';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -50,18 +50,14 @@ export default function RequestLogs() {
   const ph = usePostHog();
   const pageSize = 50;
 
-  // Fetch available models for the filter dropdown
+  // Fetch all distinct models seen in this workspace's logs (once, not date-scoped)
   useEffect(() => {
-    const { start_date: sd, end_date: ed } = getDateRange();
-    getUsageByModel({ start_date: sd, end_date: ed })
-      .then((usage) => {
-        const models = usage.map((u: { model: string }) => u.model).filter(Boolean);
-        setAvailableModels(models);
-      })
+    getLogFilterOptions()
+      .then(({ models }) => setAvailableModels(models))
       .catch(() => {
         // Fallback: derive models from currently loaded requests
       });
-  }, [dateRange]);
+  }, []);
 
   // Calculate date range
   const getDateRange = () => {
