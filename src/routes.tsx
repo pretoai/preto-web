@@ -16,6 +16,7 @@ import Alerts from './pages/Alerts';
 import IntegrationGuide from './pages/IntegrationGuide';
 import Settings from './pages/Settings';
 import CostInsights from './pages/CostInsights';
+import PIIAuditLog from './pages/PIIAuditLog';
 import type { ReactNode } from 'react';
 
 interface RouteConfig {
@@ -132,6 +133,12 @@ const routes: RouteConfig[] = [
     visible: false,
   },
   {
+    name: 'PII Audit Log',
+    path: '/pii-audit',
+    element: <PIIAuditLog />,
+    visible: false,
+  },
+  {
     name: 'Integration Guide',
     path: '/integration-guide',
     element: <IntegrationGuide />,
@@ -185,13 +192,13 @@ const routes: RouteConfig[] = [
     element: <Settings />,
     visible: false,
   },
-  // Hidden settings tabs redirect to general
   {
-    name: 'Settings - Guardrails Redirect',
+    name: 'Settings - Guardrails',
     path: '/settings/guardrails',
-    element: <Navigate to="/settings/general" replace />,
+    element: <Settings />,
     visible: false,
   },
+  // Hidden settings tabs redirect to general
   {
     name: 'Settings - Webhooks',
     path: '/settings/webhooks',

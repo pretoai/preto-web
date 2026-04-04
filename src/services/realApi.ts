@@ -1209,6 +1209,92 @@ export interface GuardrailConfig {
   pii_masking_enabled: boolean;
   blocked_topics: string[] | null;
   custom_rules_json: Record<string, unknown> | null;
+  document_pii_masking_enabled: boolean;
+  pii_masking_template: string | null;
+}
+
+// ============================================================================
+// PII MASKING OPERATIONS (Phase 3.1)
+// ============================================================================
+
+export interface EntityRuleConfig {
+  action: 'detect_only' | 'redact' | 'hash' | 'partial_mask';
+  enabled: boolean;
+}
+
+export interface PIIMaskingRule {
+  id: number;
+  workspace_id: number;
+  rule_level: 'workspace' | 'document_type' | 'feature_tag';
+  scope_value: string | null;
+  entity_rules: Record<string, EntityRuleConfig>;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DocumentType {
+  id: number;
+  workspace_id: number;
+  type_key: string;
+  display_name: string;
+  is_predefined: boolean;
+  created_at: string;
+}
+
+export interface PIIAuditRow {
+  request_id: string;
+  timestamp: string;
+  entity_type: string;
+  masking_action: string;
+  document_type: string | null;
+  feature_tag: string | null;
+}
+
+export async function getPIIRules(level?: string, scopeValue?: string): Promise<{ rules: PIIMaskingRule[] }> {
+  const params = new URLSearchParams();
+  if (level) params.set('rule_level', level);
+  if (scopeValue) params.set('scope_value', scopeValue);
+  return http.get(`/pii/rules?${params.toString()}`);
+}
+
+export async function upsertPIIRule(data: {
+  rule_level: string;
+  scope_value?: string | null;
+  entity_rules: Record<string, EntityRuleConfig>;
+}): Promise<PIIMaskingRule> {
+  return http.put('/pii/rules', data);
+}
+
+export async function deletePIIRule(ruleId: number): Promise<void> {
+  return http.delete(`/pii/rules/${ruleId}`);
+}
+
+export async function getDocumentTypes(): Promise<{ document_types: DocumentType[] }> {
+  return http.get('/pii/document-types');
+}
+
+export async function createDocumentType(data: { type_key: string; display_name: string }): Promise<DocumentType> {
+  return http.post('/pii/document-types', data);
+}
+
+export async function deleteDocumentType(typeKey: string): Promise<void> {
+  return http.delete(`/pii/document-types/${typeKey}`);
+}
+
+export async function getPIIAuditLog(params?: {
+  start_date?: string;
+  end_date?: string;
+  entity_type?: string;
+  limit?: number;
+  offset?: number;
+}): Promise<{ rows: PIIAuditRow[]; total: number }> {
+  const query = new URLSearchParams();
+  if (params?.start_date) query.set('start_date', params.start_date);
+  if (params?.end_date) query.set('end_date', params.end_date);
+  if (params?.entity_type) query.set('entity_type', params.entity_type);
+  if (params?.limit) query.set('limit', String(params.limit));
+  if (params?.offset) query.set('offset', String(params.offset));
+  return http.get(`/pii/audit?${query.toString()}`);
 }
 
 export async function getGuardrailConfig(): Promise<GuardrailConfig> {

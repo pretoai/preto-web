@@ -19,6 +19,7 @@ import {
   PanelLeft,
   ArrowUpRight,
   Zap,
+  Shield,
 } from 'lucide-react';
 import { getRecommendationsSummary, getBillingInfo } from '@/services/api';
 import { Button } from '@/components/ui/button';
@@ -72,6 +73,7 @@ const navGroups: NavGroup[] = [
       { name: 'Recommendations', href: '/recommendations', icon: Lightbulb },
       { name: 'Cost Insights', href: '/cost-insights', icon: Telescope, badge: 'Beta' },
       { name: 'Alerts', href: '/alerts', icon: Bell },
+      { name: 'PII Audit', href: '/pii-audit', icon: Shield },
     ],
   },
 ];

@@ -440,8 +440,39 @@ export const getGuardrailConfig = USE_MOCK
   : RealAPI.getGuardrailConfig;
 
 export const updateGuardrailConfig = USE_MOCK
-  ? async (data: any) => ({ pii_masking_enabled: false, blocked_topics: null, custom_rules_json: null, ...data })
+  ? async (data: any) => ({ pii_masking_enabled: false, blocked_topics: null, custom_rules_json: null, document_pii_masking_enabled: false, pii_masking_template: null, ...data })
   : RealAPI.updateGuardrailConfig;
+
+// ============================================================================
+// PII MASKING OPERATIONS (Phase 3.1)
+// ============================================================================
+export const getPIIRules = USE_MOCK
+  ? async () => ({ rules: [] })
+  : RealAPI.getPIIRules;
+
+export const upsertPIIRule = USE_MOCK
+  ? async (data: any) => ({ id: 1, workspace_id: 1, rule_level: data.rule_level, scope_value: data.scope_value ?? null, entity_rules: data.entity_rules, created_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+  : RealAPI.upsertPIIRule;
+
+export const deletePIIRule = USE_MOCK
+  ? async () => {}
+  : RealAPI.deletePIIRule;
+
+export const getDocumentTypes = USE_MOCK
+  ? async () => ({ document_types: [] })
+  : RealAPI.getDocumentTypes;
+
+export const createDocumentType = USE_MOCK
+  ? async (data: any) => ({ id: 1, workspace_id: 1, type_key: data.type_key, display_name: data.display_name, is_predefined: false, created_at: new Date().toISOString() })
+  : RealAPI.createDocumentType;
+
+export const deleteDocumentType = USE_MOCK
+  ? async () => {}
+  : RealAPI.deleteDocumentType;
+
+export const getPIIAuditLog = USE_MOCK
+  ? async () => ({ rows: [], total: 0 })
+  : RealAPI.getPIIAuditLog;
 
 // ============================================================================
 // FORECASTING OPERATIONS (WS1)

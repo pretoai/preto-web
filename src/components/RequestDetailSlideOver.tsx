@@ -220,6 +220,57 @@ export default function RequestDetailSlideOver({
                 </div>
               )}
 
+              {/* PII Detection */}
+              {(request.pii_entity_count != null && request.pii_entity_count > 0) && (
+                <div>
+                  <h3 className="text-sm font-semibold text-foreground mb-3">PII Detection</h3>
+                  <div className="p-4 rounded-lg bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800">
+                    <div className="grid grid-cols-2 gap-3 text-sm">
+                      <div>
+                        <p className="text-xs text-muted-foreground">Entities Detected</p>
+                        <p className="text-foreground mt-0.5 font-medium">{request.pii_entity_count}</p>
+                      </div>
+                      {request.document_type && (
+                        <div>
+                          <p className="text-xs text-muted-foreground">Document Type</p>
+                          <p className="text-foreground mt-0.5">{request.document_type}</p>
+                        </div>
+                      )}
+                      {request.document_ocr_performed && (
+                        <div>
+                          <p className="text-xs text-muted-foreground">OCR</p>
+                          <p className="text-foreground mt-0.5">Performed</p>
+                        </div>
+                      )}
+                    </div>
+                    {request.pii_entities_detected && request.pii_entities_detected.length > 0 && (
+                      <div className="mt-3">
+                        <p className="text-xs text-muted-foreground mb-1.5">Detected</p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {request.pii_entities_detected.map((e) => (
+                            <Badge key={e} variant="outline" className="border-amber-400 text-amber-700 dark:text-amber-300 text-xs">
+                              {e}
+                            </Badge>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    {request.pii_entities_masked && request.pii_entities_masked.length > 0 && (
+                      <div className="mt-3">
+                        <p className="text-xs text-muted-foreground mb-1.5">Masked</p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {request.pii_entities_masked.map((e) => (
+                            <Badge key={e} variant="outline" className="border-green-500 text-green-700 dark:text-green-300 text-xs">
+                              {e}
+                            </Badge>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
               {/* Tags */}
               {(request.feature || request.user_id || request.environment) && (
                 <div>

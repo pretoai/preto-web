@@ -80,6 +80,11 @@ export interface Request {
   input_characters?: number;
   agent_run_id?: string;
   context_utilization_pct?: number;
+  pii_entity_count?: number;
+  pii_entities_detected?: string[];
+  pii_entities_masked?: string[];
+  document_type?: string;
+  document_ocr_performed?: boolean;
 }
 
 export type RecommendationType =
