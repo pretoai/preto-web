@@ -16,7 +16,7 @@ export default function OnboardingTags() {
   const navigate = useNavigate();
   const ph = usePostHog();
   const { completeOnboarding } = useAuth();
-  const selectedProvider = (sessionStorage.getItem('onboarding_provider') || 'openai') as 'openai' | 'anthropic' | 'nvidia';
+  const selectedProvider = (sessionStorage.getItem('onboarding_provider') || 'openai') as 'openai' | 'anthropic' | 'nvidia' | 'gemini';
   const [showCelebration, setShowCelebration] = useState(false);
 
   // Interactive tag inputs
@@ -48,6 +48,12 @@ export default function OnboardingTags() {
       model: 'meta/llama-3.1-70b-instruct',
       curlEndpoint: `${BASE_PROXY_URL}/nvidia/chat/completions`,
       curlAuthHeader: '-H "Authorization: Bearer nvapi-..."',
+    },
+    gemini: {
+      proxyPath: `${BASE_PROXY_URL}/gemini-openai`,
+      model: 'gemini-2.5-flash',
+      curlEndpoint: `${BASE_PROXY_URL}/gemini/models/gemini-2.5-flash:generateContent`,
+      curlAuthHeader: '-H "x-goog-api-key: AIza-..."',
     },
   };
 
