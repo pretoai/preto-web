@@ -1,3 +1,4 @@
+import { useState, useEffect } from 'react';
 import { Check, Clock, X, Loader2, ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
@@ -31,10 +32,23 @@ export default function StickyActionBar({
   onSnooze,
   onDismiss,
 }: StickyActionBarProps) {
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(
+    () => localStorage.getItem('preto_sidebar_collapsed') === 'true'
+  );
+
+  useEffect(() => {
+    const onStorage = () =>
+      setSidebarCollapsed(localStorage.getItem('preto_sidebar_collapsed') === 'true');
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
   if (status !== 'active') return null;
 
+  const leftOffset = sidebarCollapsed ? 'lg:left-16' : 'lg:left-64';
+
   return (
-    <div className="fixed bottom-0 left-0 right-0 z-50 bg-background border-t border-border shadow-lg">
+    <div className={`fixed bottom-0 left-0 right-0 ${leftOffset} z-50 bg-background border-t border-border shadow-lg`}>
       <div className="max-w-screen-xl mx-auto px-6 h-16 flex items-center justify-end gap-3">
         <TooltipProvider>
           {/* Mark as Implemented */}
