@@ -15,8 +15,104 @@ import {
 import type { RoutingConfig, RoutingRule } from "@/services/realApi";
 import type { RoutingPreset } from "@/types";
 import { Switch } from "@/components/ui/switch";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { ArrowDownRight, DollarSign, Shield, Zap } from "lucide-react";
+import { ArrowDownRight, Clock, DollarSign, Plus, Shield, Zap } from "lucide-react";
+
+function PresetsSection({
+  presets,
+  applyingPreset,
+  onApply,
+}: {
+  presets: RoutingPreset[];
+  applyingPreset: string | null;
+  onApply: (id: string) => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const applicablePresets = presets.filter((p) => p.applicable);
+  const allNotApplicable = applicablePresets.length === 0;
+
+  return (
+    <div className="pt-2 border-t border-border">
+      <button
+        type="button"
+        onClick={() => setExpanded((v) => !v)}
+        className="flex items-center justify-between w-full py-2 text-left group"
+      >
+        <div>
+          <span className="text-sm font-medium text-foreground">Quick Start Presets</span>
+          {applicablePresets.length > 0 && (
+            <span className="ml-2 text-xs bg-green-500/15 text-green-600 dark:text-green-400 px-1.5 py-0.5 rounded font-medium">
+              {applicablePresets.length} available
+            </span>
+          )}
+        </div>
+        <span className="text-xs text-muted-foreground group-hover:text-foreground transition-colors">
+          {expanded ? "Hide" : "Show"} presets
+        </span>
+      </button>
+
+      {expanded && (
+        <div className="mt-2 space-y-3">
+          <p className="text-xs text-muted-foreground">
+            A preset instantly creates a bundle of routing rules tuned for a specific use case — no manual configuration.
+            Rules created by a preset can be edited or deleted at any time.
+          </p>
+
+          {allNotApplicable ? (
+            <div className="flex items-start gap-3 p-3 rounded-lg border border-border bg-muted/30">
+              <Clock className="w-4 h-4 text-muted-foreground mt-0.5 shrink-0" />
+              <div>
+                <p className="text-sm font-medium text-foreground">Presets unlock after 7 days of traffic</p>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Preto analyses your request patterns to surface the most relevant presets. Come back once you have a week of traffic, or add rules manually above.
+                </p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {presets.map((p) => (
+                    <span key={p.id} className="text-xs text-muted-foreground bg-muted px-2 py-0.5 rounded">
+                      {p.name} · saves ~{p.typical_savings_pct}%
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="grid gap-2">
+              {presets.map((preset) => (
+                <div
+                  key={preset.id}
+                  className={`p-3.5 rounded-lg border ${
+                    preset.applicable
+                      ? "border-border bg-muted/50"
+                      : "border-border/40 bg-muted/10 opacity-50"
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-sm font-medium text-foreground">{preset.name}</span>
+                        <span className="text-xs text-green-500 font-medium">saves ~{preset.typical_savings_pct}%</span>
+                        {!preset.applicable && (
+                          <span className="text-xs text-muted-foreground">· needs more traffic data</span>
+                        )}
+                      </div>
+                      <p className="text-xs text-muted-foreground mt-1">{preset.description}</p>
+                    </div>
+                    <button
+                      onClick={() => onApply(preset.id)}
+                      disabled={!preset.applicable || applyingPreset === preset.id}
+                      className="shrink-0 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-medium rounded-md transition-colors"
+                    >
+                      {applyingPreset === preset.id ? "Applying…" : "Apply"}
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function SettingsRouting() {
   const [config, setConfig] = useState<RoutingConfig | null>(null);
@@ -149,7 +245,7 @@ export default function SettingsRouting() {
   }
 
   return (
-    <div className="space-y-8 max-w-2xl">
+    <div className="space-y-5 max-w-2xl">
       <div>
         <h2 className="text-lg font-semibold text-foreground">Auto-Routing</h2>
         <p className="text-sm text-muted-foreground mt-1">
@@ -254,78 +350,35 @@ export default function SettingsRouting() {
         </div>
       )}
 
-      {/* Quick Start Presets */}
-      {config?.enabled && presets.length > 0 && (
-        <div className="space-y-4">
-          <div>
-            <label className="text-sm font-medium text-foreground">Quick Start Presets</label>
-            <p className="text-xs text-muted-foreground mt-0.5">Apply a preset to quickly create routing rules for common use cases.</p>
-          </div>
-          <div className="grid gap-3">
-            {presets.map((preset) => (
-              <div
-                key={preset.id}
-                className={`p-4 rounded-lg border ${preset.applicable ? 'border-border bg-muted/50' : 'border-border/50 bg-muted/20 opacity-60'}`}
-              >
-                <div className="flex items-start justify-between">
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-medium text-foreground">{preset.name}</span>
-                      {!preset.applicable && (
-                        <TooltipProvider>
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <span className="text-xs bg-muted-foreground/20 text-muted-foreground px-1.5 py-0.5 rounded cursor-help">
-                                Not applicable
-                              </span>
-                            </TooltipTrigger>
-                            <TooltipContent side="top" sideOffset={6}>
-                              Requires at least 7 days of traffic data to evaluate applicability.
-                            </TooltipContent>
-                          </Tooltip>
-                        </TooltipProvider>
-                      )}
-                    </div>
-                    <p className="text-xs text-muted-foreground mt-1">{preset.description}</p>
-                    <p className="text-xs text-green-500 mt-1">Typically saves {preset.typical_savings_pct}%</p>
-                    {preset.matching_features.length > 0 && (
-                      <div className="flex gap-1 mt-2">
-                        {preset.matching_features.map((f) => (
-                          <span key={f} className="text-xs bg-blue-500/10 text-blue-400 px-1.5 py-0.5 rounded">{f}</span>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                  <button
-                    onClick={() => handleApplyPreset(preset.id)}
-                    disabled={!preset.applicable || applyingPreset === preset.id}
-                    className="ml-4 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-medium rounded-md"
-                  >
-                    {applyingPreset === preset.id ? 'Applying...' : 'Apply'}
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
       {/* Routing Rules */}
       {config?.enabled && (
-        <div className="space-y-4">
+        <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <label className="text-sm font-medium text-foreground">Routing Rules</label>
+            <div>
+              <label className="text-sm font-medium text-foreground">Routing Rules</label>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Each rule defines when to route a request to a cheaper model.
+              </p>
+            </div>
             <button
               onClick={startNewRule}
-              className="text-xs text-blue-400 hover:text-blue-300"
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium rounded-md transition-colors"
             >
-              + Add Rule
+              <Plus className="w-3.5 h-3.5" />
+              Add Rule
             </button>
           </div>
 
           {rules.length === 0 && !showRuleForm && (
-            <div className="text-center py-8 text-muted-foreground text-sm border border-dashed border-border rounded-lg">
-              No routing rules yet. Add a rule to get started.
+            <div className="py-10 border border-dashed border-border rounded-lg flex flex-col items-center gap-3">
+              <p className="text-sm text-muted-foreground">No routing rules yet.</p>
+              <button
+                onClick={startNewRule}
+                className="flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-md transition-colors"
+              >
+                <Plus className="w-4 h-4" />
+                Create your first rule
+              </button>
             </div>
           )}
 
@@ -355,6 +408,15 @@ export default function SettingsRouting() {
               </div>
             ))}
           </div>
+
+          {/* Quick Start Presets — shown inline below rules list */}
+          {presets.length > 0 && !showRuleForm && (
+            <PresetsSection
+              presets={presets}
+              applyingPreset={applyingPreset}
+              onApply={handleApplyPreset}
+            />
+          )}
 
           {/* Rule Form (Create / Edit) */}
           {showRuleForm && (
