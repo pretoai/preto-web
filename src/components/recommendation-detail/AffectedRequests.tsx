@@ -42,7 +42,7 @@ export default function AffectedRequests({ recommendation }: AffectedRequestsPro
     getAffectedRequests(recommendation)
       .then((res) => {
         if (cancelled) return;
-        const items = Array.isArray(res) ? res : (res as any).items ?? [];
+        const items = Array.isArray(res) ? res : (res as any).logs ?? (res as any).items ?? [];
         const count = (res as any).total ?? items.length;
         setRequests(items.slice(0, 5));
         setTotal(count);
@@ -133,7 +133,7 @@ export default function AffectedRequests({ recommendation }: AffectedRequestsPro
                     {req.feature || '—'}
                   </TableCell>
                   <TableCell>
-                    {req.status != null ? <StatusBadge status={req.status} /> : '—'}
+                    {req.status_code != null ? <StatusBadge status={req.status_code} /> : '—'}
                   </TableCell>
                 </TableRow>
               ))}
