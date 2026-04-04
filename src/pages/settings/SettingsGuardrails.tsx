@@ -436,84 +436,86 @@ export default function SettingsGuardrails() {
                 masking.
               </p>
             )}
-            <div className="rounded-lg border border-border overflow-hidden">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-border bg-muted/50">
-                    <th className="text-left px-4 py-2.5 text-xs font-medium text-muted-foreground w-8">
-                      On
-                    </th>
-                    <th className="text-left px-4 py-2.5 text-xs font-medium text-muted-foreground">
-                      Entity Type
-                    </th>
-                    <th className="text-left px-4 py-2.5 text-xs font-medium text-muted-foreground">
-                      <span className="flex items-center gap-1">
-                        Action
-                        <button
-                          type="button"
-                          onClick={() => setShowActionHelp((v) => !v)}
-                          aria-label="Explain action types"
-                          className="text-muted-foreground hover:text-foreground transition-colors"
-                        >
-                          <Info className="w-3.5 h-3.5" />
-                        </button>
-                      </span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {/* Standard entities */}
-                  {standardEntities.map((entity, idx) =>
-                    renderEntityRow(entity, idx, mode === "observe")
-                  )}
-
-                  {/* India-specific group header */}
-                  <tr
-                    className="border-b border-border bg-muted/40 cursor-pointer hover:bg-muted/60 transition-colors"
-                    onClick={() => setIndiaExpanded((v) => !v)}
-                  >
-                    <td colSpan={3} className="px-4 py-2">
-                      <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                        {indiaExpanded ? (
-                          <ChevronDown className="w-3.5 h-3.5" />
-                        ) : (
-                          <ChevronRight className="w-3.5 h-3.5" />
-                        )}
-                        India-specific ({indiaEntities.length})
-                      </span>
-                    </td>
-                  </tr>
-
-                  {/* India entities — collapsible */}
-                  {indiaExpanded &&
-                    indiaEntities.map((entity, idx) =>
+            <div className="flex gap-4 items-start">
+              <div className="rounded-lg border border-border overflow-hidden flex-1 min-w-0">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-border bg-muted/50">
+                      <th className="text-left px-4 py-2.5 text-xs font-medium text-muted-foreground w-8">
+                        On
+                      </th>
+                      <th className="text-left px-4 py-2.5 text-xs font-medium text-muted-foreground">
+                        Entity Type
+                      </th>
+                      <th className="text-left px-4 py-2.5 text-xs font-medium text-muted-foreground">
+                        <span className="flex items-center gap-1">
+                          Action
+                          <button
+                            type="button"
+                            onClick={() => setShowActionHelp((v) => !v)}
+                            aria-label="Explain action types"
+                            className="text-muted-foreground hover:text-foreground transition-colors"
+                          >
+                            <Info className="w-3.5 h-3.5" />
+                          </button>
+                        </span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {/* Standard entities */}
+                    {standardEntities.map((entity, idx) =>
                       renderEntityRow(entity, idx, mode === "observe")
                     )}
-                </tbody>
-              </table>
-            </div>
 
-            {/* Action help panel */}
-            {showActionHelp && (
-              <div className="border border-border rounded-lg p-4 bg-muted/30 space-y-3 text-sm">
-                <p className="font-medium text-foreground text-xs uppercase tracking-wide text-muted-foreground">
-                  Action types explained
-                </p>
-                {MASKING_ACTIONS.map((action) => (
-                  <div key={action}>
-                    <span className="text-sm font-medium text-foreground">
-                      {ACTION_LABELS[action]}:
-                    </span>{" "}
-                    <span className="text-sm text-muted-foreground">
-                      {ACTION_DESCRIPTIONS[action].desc}
-                    </span>
-                    <code className="block mt-1 text-xs text-muted-foreground bg-muted px-2 py-1.5 rounded font-mono">
-                      {ACTION_DESCRIPTIONS[action].example}
-                    </code>
-                  </div>
-                ))}
+                    {/* India-specific group header */}
+                    <tr
+                      className="border-b border-border bg-muted/40 cursor-pointer hover:bg-muted/60 transition-colors"
+                      onClick={() => setIndiaExpanded((v) => !v)}
+                    >
+                      <td colSpan={3} className="px-4 py-2">
+                        <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                          {indiaExpanded ? (
+                            <ChevronDown className="w-3.5 h-3.5" />
+                          ) : (
+                            <ChevronRight className="w-3.5 h-3.5" />
+                          )}
+                          India-specific ({indiaEntities.length})
+                        </span>
+                      </td>
+                    </tr>
+
+                    {/* India entities — collapsible */}
+                    {indiaExpanded &&
+                      indiaEntities.map((entity, idx) =>
+                        renderEntityRow(entity, idx, mode === "observe")
+                      )}
+                  </tbody>
+                </table>
               </div>
-            )}
+
+              {/* Action help panel — right side */}
+              {showActionHelp && (
+                <div className="w-72 shrink-0 border border-border rounded-lg p-4 bg-muted/30 space-y-3 text-sm self-start sticky top-4">
+                  <p className="font-medium text-foreground text-xs uppercase tracking-wide text-muted-foreground">
+                    Action types explained
+                  </p>
+                  {MASKING_ACTIONS.map((action) => (
+                    <div key={action}>
+                      <span className="text-sm font-medium text-foreground">
+                        {ACTION_LABELS[action]}:
+                      </span>{" "}
+                      <span className="text-sm text-muted-foreground">
+                        {ACTION_DESCRIPTIONS[action].desc}
+                      </span>
+                      <code className="block mt-1 text-xs text-muted-foreground bg-muted px-2 py-1.5 rounded font-mono">
+                        {ACTION_DESCRIPTIONS[action].example}
+                      </code>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
 
           {/* Document Masking */}
