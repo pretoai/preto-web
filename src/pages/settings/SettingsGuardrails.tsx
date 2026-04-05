@@ -285,7 +285,7 @@ export default function SettingsGuardrails() {
   }
 
   return (
-    <div className="space-y-5 max-w-3xl">
+    <div className="space-y-5">
       <div>
         <h2 className="text-lg font-semibold text-foreground">PII Masking &amp; Guardrails</h2>
         <p className="text-sm text-muted-foreground mt-1">

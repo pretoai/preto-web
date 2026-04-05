@@ -245,7 +245,7 @@ export default function SettingsRouting() {
   }
 
   return (
-    <div className="space-y-5 max-w-2xl">
+    <div className="space-y-5">
       <div>
         <h2 className="text-lg font-semibold text-foreground">Auto-Routing</h2>
         <p className="text-sm text-muted-foreground mt-1">

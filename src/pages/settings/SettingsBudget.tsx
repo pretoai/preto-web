@@ -155,7 +155,7 @@ export default function SettingsBudget() {
   }
 
   return (
-    <div className="space-y-8 max-w-2xl">
+    <div className="space-y-8">
       <div>
         <h2 className="text-lg font-semibold text-foreground">Budget & Limits</h2>
         <p className="text-sm text-muted-foreground mt-1">
