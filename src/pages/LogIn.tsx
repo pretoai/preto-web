@@ -37,16 +37,18 @@ export default function LogIn() {
 
   // Redirect if already logged in
   useEffect(() => {
-    if (user && redirectUrl) {
-      // Check for stored redirect from deep linking
-      const storedRedirect = localStorage.getItem('preto_login_redirect');
-      if (storedRedirect) {
-        localStorage.removeItem('preto_login_redirect');
-        navigate(storedRedirect, { replace: true });
-        return;
-      }
+    if (!user) return;
 
-      // Use redirect URL from backend (based on onboarding status)
+    // Deep-link redirect takes highest priority (e.g. /join/:token)
+    const storedRedirect = localStorage.getItem('preto_login_redirect');
+    if (storedRedirect) {
+      localStorage.removeItem('preto_login_redirect');
+      navigate(storedRedirect, { replace: true });
+      return;
+    }
+
+    // Fall back to backend-driven redirect (onboarding status)
+    if (redirectUrl) {
       navigate(redirectUrl, { replace: true });
     }
   }, [user, redirectUrl, navigate]);
