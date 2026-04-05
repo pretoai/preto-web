@@ -278,6 +278,10 @@ export const revokeInviteLink = USE_MOCK
   ? async () => {}
   : RealAPI.revokeInviteLink;
 
+export const acceptInviteLink = USE_MOCK
+  ? async (_token: string) => ({ workspace_id: 'mock-ws', workspace_name: 'Mock Workspace', role: 'viewer' })
+  : RealAPI.acceptInviteLink;
+
 export const transferOwnership = USE_MOCK
   ? async () => {}
   : RealAPI.transferOwnership;

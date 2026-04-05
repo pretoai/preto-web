@@ -943,6 +943,14 @@ export async function revokeInviteLink(): Promise<void> {
   return http.delete('/team/invite-link');
 }
 
+export async function acceptInviteLink(token: string): Promise<{
+  workspace_id: string;
+  workspace_name: string;
+  role: string;
+}> {
+  return http.post(`/team/join/${token}`);
+}
+
 export async function transferOwnership(newOwnerId: string): Promise<void> {
   return http.post('/team/transfer-ownership', { new_owner_id: newOwnerId });
 }

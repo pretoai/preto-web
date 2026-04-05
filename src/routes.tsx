@@ -1,4 +1,5 @@
 import { Navigate } from 'react-router-dom';
+import JoinWorkspace from './pages/JoinWorkspace';
 import SignUp from './pages/SignUp';
 import LogIn from './pages/LogIn';
 import ForgotPassword from './pages/ForgotPassword';
@@ -222,6 +223,12 @@ const routes: RouteConfig[] = [
     name: 'Settings - Caching Redirect',
     path: '/settings/caching',
     element: <Navigate to="/settings/general" replace />,
+    visible: false,
+  },
+  {
+    name: 'Join Workspace',
+    path: '/join/:token',
+    element: <JoinWorkspace />,
     visible: false,
   },
   {
