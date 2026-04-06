@@ -70,7 +70,7 @@ export default function SettingsCache() {
   }
 
   return (
-    <div className="space-y-8 max-w-2xl">
+    <div className="space-y-8">
       <div>
         <h2 className="text-lg font-semibold text-foreground">Caching</h2>
         <p className="text-sm text-muted-foreground mt-1">
