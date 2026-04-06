@@ -212,6 +212,7 @@ export async function getRequests(params: {
       routing_applied: log.routing_applied,
       routing_reason: log.routing_reason,
       routing_confidence: log.routing_confidence,
+      thinking_tokens: log.thinking_tokens || 0,
       has_trace_data: log.has_trace_data ?? false,
     })),
     total: response.total,
@@ -244,6 +245,7 @@ export async function getRequest(requestId: string): Promise<Request> {
     routing_applied: log.routing_applied,
     routing_reason: log.routing_reason,
     routing_confidence: log.routing_confidence,
+    thinking_tokens: log.thinking_tokens || 0,
   };
 }
 

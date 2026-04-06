@@ -77,6 +77,7 @@ export interface Request {
   routing_applied?: boolean;
   routing_reason?: string;
   routing_confidence?: number;
+  thinking_tokens?: number;
   input_characters?: number;
   agent_run_id?: string;
   context_utilization_pct?: number;

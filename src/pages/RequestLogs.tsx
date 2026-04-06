@@ -225,6 +225,7 @@ export default function RequestLogs() {
   const hasRoutingData = requests.some(r => r.model_routed && r.model_routed !== r.model);
   const hasContextData = requests.some(r => r.context_utilization_pct != null);
   const hasLatencyData = requests.some(r => r.latency != null);
+  const hasThinkingData = requests.some(r => r.thinking_tokens != null && r.thinking_tokens > 0);
 
   // Active filter count for badge
   const activeFilterCount = [
@@ -517,6 +518,7 @@ export default function RequestLogs() {
                         <TableHead className="text-right">Input</TableHead>
                         <TableHead className="text-right">Output</TableHead>
                         <TableHead className="text-right">Cost</TableHead>
+                        {hasThinkingData && <TableHead className="text-right">Thinking</TableHead>}
                         {hasLatencyData && <TableHead className="text-right">Latency</TableHead>}
                         {hasContextData && <TableHead className="text-right">Context %</TableHead>}
                         <TableHead>Feature</TableHead>
@@ -587,6 +589,15 @@ export default function RequestLogs() {
                               {req.cost > 0 ? formatCurrency(req.cost) : <span className="text-muted-foreground">—</span>}
                             </div>
                           </TableCell>
+                          {hasThinkingData && (
+                            <TableCell className="text-right text-foreground tabular-nums">
+                              {req.thinking_tokens != null && req.thinking_tokens > 0 ? (
+                                <span className="text-violet-500 font-medium">{req.thinking_tokens.toLocaleString()}</span>
+                              ) : (
+                                <span className="text-muted-foreground text-sm">—</span>
+                              )}
+                            </TableCell>
+                          )}
                           {hasLatencyData && (
                             <TableCell className="text-right text-foreground tabular-nums">
                               {req.latency != null ? (

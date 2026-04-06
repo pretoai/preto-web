@@ -129,10 +129,18 @@ export default function RequestDetailSlideOver({
                       {request.output_tokens.toLocaleString()}
                     </p>
                   </div>
-                  {request.latency && (
+                  {request.thinking_tokens != null && request.thinking_tokens > 0 && (
                     <div>
-                      <p className="text-xs text-muted-foreground">Latency</p>
-                      <p className="text-sm text-foreground mt-1">{request.latency}ms</p>
+                      <p className="text-xs text-muted-foreground">Thinking Tokens</p>
+                      <p className="text-sm text-foreground mt-1">{request.thinking_tokens.toLocaleString()}</p>
+                    </div>
+                  )}
+                  {request.latency != null && (
+                    <div>
+                      <p className="text-xs text-muted-foreground">Proxy Latency</p>
+                      <p className={`text-sm mt-1 ${request.latency > 5000 ? 'text-yellow-500' : 'text-foreground'}`}>
+                        {request.latency < 1000 ? `${request.latency}ms` : `${(request.latency / 1000).toFixed(1)}s`}
+                      </p>
                     </div>
                   )}
                 </div>
