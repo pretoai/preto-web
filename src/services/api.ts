@@ -502,9 +502,13 @@ export const getPIIRules = USE_MOCK
   ? async () => ({ rules: [] })
   : RealAPI.getPIIRules;
 
-export const upsertPIIRule = USE_MOCK
-  ? async (data: any) => ({ id: 1, workspace_id: 1, rule_level: data.rule_level, scope_value: data.scope_value ?? null, entity_rules: data.entity_rules, created_at: new Date().toISOString(), updated_at: new Date().toISOString() })
-  : RealAPI.upsertPIIRule;
+export const createPIIRule = USE_MOCK
+  ? async (_wsId: any, data: any) => ({ id: 1, workspace_id: 1, rule_level: data.rule_level, scope_value: data.scope_value ?? null, entity_rules: data.entity_rules, created_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+  : RealAPI.createPIIRule;
+
+export const updatePIIRule = USE_MOCK
+  ? async (_wsId: any, _ruleId: any, data: any) => ({ id: _ruleId, workspace_id: 1, rule_level: "workspace", scope_value: null, entity_rules: data.entity_rules, created_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+  : RealAPI.updatePIIRule;
 
 export const deletePIIRule = USE_MOCK
   ? async () => {}

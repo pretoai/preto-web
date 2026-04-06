@@ -1,9 +1,11 @@
 import { useState, useEffect, useCallback, useRef } from "react";
+import { useAuth } from "@/contexts/AuthContext";
 import {
   getGuardrailConfig,
   updateGuardrailConfig,
   getPIIRules,
-  upsertPIIRule,
+  createPIIRule,
+  updatePIIRule,
 } from "@/services/api";
 import type { GuardrailConfig, PIIMaskingRule, EntityRuleConfig } from "@/services/realApi";
 import { AlertTriangle, Info, X, ShieldOff, ChevronDown, ChevronRight, Shield, Zap, FileCode } from "lucide-react";
@@ -91,6 +93,8 @@ function buildDefaultEntityRules(): EntityRuleMap {
 }
 
 export default function SettingsGuardrails() {
+  const { workspace: currentWorkspace } = useAuth();
+  const workspaceId = currentWorkspace?.id;
   const [config, setConfig] = useState<GuardrailConfig | null>(null);
   const [workspaceRule, setWorkspaceRule] = useState<PIIMaskingRule | null>(null);
   const [loading, setLoading] = useState(true);
@@ -142,11 +146,12 @@ export default function SettingsGuardrails() {
   }, [enforcePreset]);
 
   async function loadAll() {
+    if (!workspaceId) return;
     setLoading(true);
     try {
       const [cfg, rulesRes] = await Promise.all([
         getGuardrailConfig(),
-        getPIIRules("workspace", null as any),
+        getPIIRules(workspaceId, "workspace", null as any),
       ]);
 
       setConfig(cfg);
@@ -219,11 +224,13 @@ export default function SettingsGuardrails() {
       for (const [key, val] of Object.entries(entityRules)) {
         entityRulesPayload[key] = { action: val.action, enabled: val.enabled };
       }
-      const savedRule = await upsertPIIRule({
-        rule_level: "workspace",
-        scope_value: null,
-        entity_rules: entityRulesPayload,
-      });
+      const savedRule = workspaceRule?.id
+        ? await updatePIIRule(workspaceId!, workspaceRule.id, { entity_rules: entityRulesPayload })
+        : await createPIIRule(workspaceId!, {
+            rule_level: "workspace",
+            scope_value: null,
+            entity_rules: entityRulesPayload,
+          });
       setWorkspaceRule(savedRule as PIIMaskingRule);
       setSaveSuccess(true);
       setTimeout(() => setSaveSuccess(false), 3000);
