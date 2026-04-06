@@ -50,6 +50,14 @@ export default function TrendChart({ recommendationId }: TrendChartProps) {
   const chartData = points.map((p) => ({ date: formatDate(p.date), value: p.value }));
   const hasData = points.some((p) => p.value > 0);
 
+  if (!loading && !hasData) {
+    return (
+      <p className="text-xs text-muted-foreground">
+        Cost trend will appear here once proxy traffic is logged — check back in 24–48 hours.
+      </p>
+    );
+  }
+
   return (
     <Card className="border-border">
       <CardHeader className="pb-2">
@@ -59,11 +67,6 @@ export default function TrendChart({ recommendationId }: TrendChartProps) {
       <CardContent>
         {loading ? (
           <Skeleton className="h-[200px] w-full" />
-        ) : !hasData ? (
-          <div className="h-[200px] flex flex-col items-center justify-center gap-1 text-sm text-muted-foreground">
-            <p>No cost data recorded yet for this recommendation.</p>
-            <p className="text-xs">Trend builds as proxy traffic is logged — check back in 24–48 hours.</p>
-          </div>
         ) : (
           <ResponsiveContainer width="100%" height={200}>
             <AreaChart data={chartData} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>

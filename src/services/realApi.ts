@@ -1,6 +1,17 @@
 // Real API Service Layer for Preto.ai
 // All methods call actual backend endpoints
 
+/** Infer provider name from model string when the API doesn't return it. */
+function inferProviderFromModel(model: string | undefined | null): string {
+  if (!model) return '';
+  const m = model.toLowerCase();
+  if (m.startsWith('gemini')) return 'gemini';
+  if (m.startsWith('gpt-') || m.startsWith('o1') || m.startsWith('o3') || m.startsWith('text-embedding') || m.startsWith('dall-e') || m.startsWith('tts-')) return 'openai';
+  if (m.startsWith('claude')) return 'anthropic';
+  if (m.startsWith('meta/') || m.startsWith('mistralai/') || m.startsWith('nvidia/') || m.startsWith('llama') || m.startsWith('mixtral') || m.startsWith('nemotron')) return 'nvidia';
+  return '';
+}
+
 import { http } from '@/lib/http/client';
 import type { PaginatedResponse } from '@/lib/http/types';
 import type {
@@ -184,10 +195,10 @@ export async function getRequests(params: {
       id: log.request_id,
       workspace_id: log.workspace_id ?? '',
       timestamp: log.timestamp,
-      provider: log.provider,
+      provider: log.provider || inferProviderFromModel(log.model),
       model: log.model,
       input_tokens: log.prompt_tokens,
-      output_tokens: log.completion_tokens,
+      output_tokens: log.completion_tokens || (log.total_tokens > log.prompt_tokens ? log.total_tokens - log.prompt_tokens : 0),
       cost: (log.total_cost_cents || 0) / 100,
       feature: log.feature,
       user_id: log.end_user_id,
