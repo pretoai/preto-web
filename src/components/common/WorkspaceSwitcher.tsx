@@ -99,26 +99,26 @@ export default function WorkspaceSwitcher() {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button className="w-full flex items-center justify-between px-3 py-2 rounded-md hover:bg-gray-50 transition-colors border border-gray-200">
+        <button className="w-full flex items-center justify-between px-3 py-2 rounded-md hover:bg-muted transition-colors border border-border">
           <div className="flex items-center space-x-2 min-w-0">
             <div className="w-8 h-8 rounded bg-brand-primary flex items-center justify-center flex-shrink-0">
               <Building2 className="w-4 h-4 text-white" />
             </div>
             <div className="flex-1 text-left min-w-0">
-              <p className="text-sm font-medium text-gray-900 truncate">
+              <p className="text-sm font-medium text-foreground truncate">
                 {workspace?.name || 'My Workspace'}
               </p>
-              <Badge variant="secondary" className="text-xs capitalize bg-gray-100 text-gray-600 hover:bg-gray-100">
+              <Badge variant="secondary" className="text-xs capitalize">
                 {workspace ? getPlanDisplayName(workspace) : 'Free Plan'}
               </Badge>
             </div>
           </div>
-          <ChevronsUpDown className="w-4 h-4 text-gray-400 flex-shrink-0 ml-2" />
+          <ChevronsUpDown className="w-4 h-4 text-muted-foreground flex-shrink-0 ml-2" />
         </button>
       </PopoverTrigger>
       <PopoverContent className="w-72 p-0" align="start" side="top">
         <div className="p-2">
-          <p className="text-xs font-medium text-gray-500 px-2 py-1.5">WORKSPACES</p>
+          <p className="text-xs font-medium text-muted-foreground px-2 py-1.5">WORKSPACES</p>
 
           {loading ? (
             <div className="py-8">
@@ -135,19 +135,19 @@ export default function WorkspaceSwitcher() {
                     className={`w-full flex items-center space-x-2 px-2 py-2 rounded-md transition-colors ${
                       isCurrentWorkspace
                         ? 'bg-brand-primary-light text-brand-primary'
-                        : 'hover:bg-gray-50 text-gray-700'
+                        : 'hover:bg-muted text-foreground'
                     }`}
                   >
                     <div className={`w-8 h-8 rounded flex items-center justify-center flex-shrink-0 ${
-                      isCurrentWorkspace ? 'bg-brand-primary' : 'bg-gray-200'
+                      isCurrentWorkspace ? 'bg-brand-primary' : 'bg-muted'
                     }`}>
                       <Building2 className={`w-4 h-4 ${
-                        isCurrentWorkspace ? 'text-white' : 'text-gray-600'
+                        isCurrentWorkspace ? 'text-white' : 'text-muted-foreground'
                       }`} />
                     </div>
                     <div className="flex-1 text-left min-w-0">
                       <p className="text-sm font-medium truncate">{ws.name}</p>
-                      <p className="text-xs text-gray-500">{getPlanDisplayName(ws)}</p>
+                      <p className="text-xs text-muted-foreground">{getPlanDisplayName(ws)}</p>
                     </div>
                     {isCurrentWorkspace && (
                       <Check className="w-4 h-4 flex-shrink-0" />
@@ -157,7 +157,7 @@ export default function WorkspaceSwitcher() {
               })}
             </div>
           ) : (
-            <div className="py-8 text-center text-sm text-gray-500">
+            <div className="py-8 text-center text-sm text-muted-foreground">
               No workspaces found
             </div>
           )}
