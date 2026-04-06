@@ -207,6 +207,8 @@ export default function RecommendationInsights({ recommendations }: Recommendati
                     borderRadius: '8px',
                     color: 'hsl(var(--foreground))',
                   }}
+                  labelStyle={{ color: 'hsl(var(--foreground))' }}
+                  itemStyle={{ color: 'hsl(var(--foreground))' }}
                 />
                 <Bar dataKey="savings" radius={[0, 4, 4, 0]}>
                   {chartData.map((_entry, index) => (
