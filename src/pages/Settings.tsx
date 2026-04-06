@@ -11,6 +11,7 @@ import SettingsBudget from './settings/SettingsBudget';
 import SettingsRouting from './settings/SettingsRouting';
 import SettingsWebhooks from './settings/SettingsWebhooks';
 import SettingsGuardrails from './settings/SettingsGuardrails';
+import SettingsCache from './settings/SettingsCache';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -24,7 +25,7 @@ import {
 import { useState } from 'react';
 
 const HIDDEN_TABS = ['integrations', 'caching'];
-const VALID_TABS = ['general', 'api-keys', 'team', 'billing', 'privacy', 'budget', 'routing', 'webhooks', 'guardrails'];
+const VALID_TABS = ['general', 'api-keys', 'team', 'billing', 'privacy', 'budget', 'cache', 'routing', 'webhooks', 'guardrails'];
 
 export default function Settings() {
   const navigate = useNavigate();
@@ -77,6 +78,7 @@ export default function Settings() {
               <TabsTrigger value="billing" className="whitespace-nowrap">Billing</TabsTrigger>
               <TabsTrigger value="privacy" className="whitespace-nowrap">Privacy</TabsTrigger>
               <TabsTrigger value="budget" className="whitespace-nowrap">Budget</TabsTrigger>
+              <TabsTrigger value="cache" className="whitespace-nowrap">Response Cache</TabsTrigger>
               <TabsTrigger value="routing" className="whitespace-nowrap">Auto-Routing</TabsTrigger>
               <TabsTrigger value="webhooks" className="whitespace-nowrap">Webhooks</TabsTrigger>
               <TabsTrigger value="guardrails" className="whitespace-nowrap">Guardrails</TabsTrigger>
@@ -105,6 +107,10 @@ export default function Settings() {
 
           <TabsContent value="budget">
             <SettingsBudget />
+          </TabsContent>
+
+          <TabsContent value="cache">
+            <SettingsCache />
           </TabsContent>
 
           <TabsContent value="routing">

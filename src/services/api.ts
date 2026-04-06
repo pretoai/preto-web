@@ -473,11 +473,11 @@ export const getRoutingModels = USE_MOCK
 // GUARDRAILS OPERATIONS (WS11)
 // ============================================================================
 export const getGuardrailConfig = USE_MOCK
-  ? async () => ({ pii_masking_enabled: false, blocked_topics: null, custom_rules_json: null, document_pii_masking_enabled: false, pii_masking_template: null })
+  ? async () => ({ pii_masking_enabled: false, blocked_topics: null, custom_rules_json: null, document_pii_masking_enabled: false, pii_masking_template: null, toxicity_detection_enabled: false, injection_detection_enabled: false })
   : RealAPI.getGuardrailConfig;
 
 export const updateGuardrailConfig = USE_MOCK
-  ? async (data: any) => ({ pii_masking_enabled: false, blocked_topics: null, custom_rules_json: null, document_pii_masking_enabled: false, pii_masking_template: null, ...data })
+  ? async (data: any) => ({ pii_masking_enabled: false, blocked_topics: null, custom_rules_json: null, document_pii_masking_enabled: false, pii_masking_template: null, toxicity_detection_enabled: false, injection_detection_enabled: false, ...data })
   : RealAPI.updateGuardrailConfig;
 
 // ============================================================================
@@ -582,6 +582,10 @@ export const getCacheStats = USE_MOCK
       estimated_savings_usd: 0,
     })
   : RealAPI.getCacheStats;
+
+export const flushCache = USE_MOCK
+  ? async () => {}
+  : RealAPI.flushCache;
 
 // ============================================================================
 // AGENT RUN OPERATIONS (Phase 2 ICP)

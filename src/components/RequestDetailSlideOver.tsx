@@ -5,6 +5,7 @@ import { Progress } from '@/components/ui/progress';
 import { Copy, ArrowRight } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import type { Request } from '@/types';
+import { LongContextBadge } from '@/components/badges/LongContextBadge';
 
 interface RequestDetailSlideOverProps {
   request: Request | null;
@@ -136,6 +137,37 @@ export default function RequestDetailSlideOver({
                   )}
                 </div>
               </div>
+
+              {/* Long-Context Pricing Detail */}
+              {request.long_context_pricing_applied && (
+                <div className="bg-purple-50 border border-purple-200 rounded-lg p-4">
+                  <div className="flex items-center gap-2 mb-3">
+                    <LongContextBadge />
+                    <h3 className="text-sm font-semibold text-purple-800">Long-Context Pricing Applied</h3>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3 text-sm">
+                    <div>
+                      <p className="text-xs text-purple-600">Pricing Tier</p>
+                      <p className="text-purple-800 font-medium mt-0.5">Long-Context (2×)</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-purple-600">Threshold</p>
+                      <p className="text-purple-800 font-medium mt-0.5">200,000 tokens</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-purple-600">Input Tokens</p>
+                      <p className="text-purple-800 font-medium mt-0.5">{request.input_tokens.toLocaleString()}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-purple-600">Actual Cost</p>
+                      <p className="text-purple-800 font-semibold tabular-nums mt-0.5">${request.cost.toFixed(4)}</p>
+                    </div>
+                  </div>
+                  <p className="text-xs text-purple-600 mt-3">
+                    Input tokens exceeded the 200K threshold — Gemini billed at the 2× long-context rate.
+                  </p>
+                </div>
+              )}
 
               {/* Agent Run ID */}
               {request.agent_run_id && (

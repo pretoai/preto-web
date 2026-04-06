@@ -1229,6 +1229,8 @@ export interface GuardrailConfig {
   custom_rules_json: Record<string, unknown> | null;
   document_pii_masking_enabled: boolean;
   pii_masking_template: string | null;
+  toxicity_detection_enabled?: boolean;
+  injection_detection_enabled?: boolean;
 }
 
 // ============================================================================
@@ -1420,6 +1422,10 @@ export async function updateCacheConfig(data: Partial<CacheConfig>): Promise<Cac
 
 export async function getCacheStats(): Promise<CacheStats> {
   return http.get<CacheStats>('/settings/cache/stats');
+}
+
+export async function flushCache(): Promise<void> {
+  await http.post<void>('/settings/cache/flush', {});
 }
 
 // ============================================================================

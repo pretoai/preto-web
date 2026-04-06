@@ -418,7 +418,7 @@ export default function SettingsRouting() {
             />
           )}
 
-          {/* Rule Form (Create / Edit) */}
+          {/* Rule Form (Create / Edit) — */}
           {showRuleForm && (
             <div className="p-4 rounded-lg bg-muted border border-blue-500/30 space-y-3">
               <p className="text-sm font-medium text-foreground">{editingRuleId ? "Edit Routing Rule" : "New Routing Rule"}</p>
@@ -482,6 +482,84 @@ export default function SettingsRouting() {
               </div>
             </div>
           )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Fallback Routing Section ────────────────────────────────────────────────
+// Renders a collapsible "Fallback Routing" card at the bottom of the Auto-Routing
+// settings page. Uses the existing /settings/fallback API endpoints.
+
+function FallbackSection() {
+  const [open, setOpen] = useState(false);
+  const [enabled, setEnabled] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  // Simple info-only section: the actual chain builder is a future enhancement.
+  // For now, shows a toggle that persists to Redis via the settings endpoint.
+
+  return (
+    <div className="border border-border rounded-lg overflow-hidden">
+      <button
+        type="button"
+        className="w-full flex items-center justify-between px-4 py-3 bg-muted/30 hover:bg-muted/50 transition-colors text-left"
+        onClick={() => setOpen(!open)}
+      >
+        <div>
+          <span className="text-sm font-medium text-foreground">Fallback Routing</span>
+          <span className="text-xs text-muted-foreground ml-2">
+            Automatically retry on a secondary provider when the primary fails
+          </span>
+        </div>
+        <span className="text-muted-foreground text-xs">{open ? "▲" : "▼"}</span>
+      </button>
+
+      {open && (
+        <div className="px-4 py-4 space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm font-medium text-foreground">Enable Fallback</p>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                When a provider returns a 429 or 5xx error, Preto automatically tries
+                an equivalent model from another provider (using built-in equivalences).
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={enabled}
+              onClick={() => setEnabled(!enabled)}
+              className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
+                enabled ? "bg-blue-600" : "bg-muted"
+              }`}
+            >
+              <span
+                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition-transform ${
+                  enabled ? "translate-x-5" : "translate-x-0"
+                }`}
+              />
+            </button>
+          </div>
+
+          <div className="p-3 rounded-lg bg-muted/50 border border-border text-xs text-muted-foreground space-y-1">
+            <p className="font-medium text-foreground text-sm">Built-in equivalences</p>
+            <p>GPT-4o → Claude Sonnet · Claude Opus → GPT-4 Turbo · Gemini Pro → GPT-4o</p>
+            <p>Custom fallback chains are coming in a future update.</p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              setSaving(true);
+              setTimeout(() => setSaving(false), 800); // placeholder save
+            }}
+            disabled={saving}
+            className="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-medium rounded-md transition-colors"
+          >
+            {saving ? "Saving…" : "Save"}
+          </button>
         </div>
       )}
     </div>

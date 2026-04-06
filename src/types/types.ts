@@ -48,7 +48,7 @@ export interface ApiKey {
 export interface ProviderKey {
   id: string;
   workspace_id: string;
-  provider: 'openai' | 'anthropic' | 'elevenlabs' | 'deepgram';
+  provider: 'openai' | 'anthropic' | 'elevenlabs' | 'deepgram' | 'google' | 'nvidia' | 'cohere';
   name: string;
   key_preview: string;
   status: 'active' | 'invalid';
@@ -86,6 +86,14 @@ export interface Request {
   document_type?: string;
   document_ocr_performed?: boolean;
   has_trace_data?: boolean; // true when per-stage timestamps are present (proxy ≥ migration 009)
+  // Gap 3.2
+  long_context_pricing_applied?: boolean;
+  cache_hit?: boolean;
+  fallback_applied?: boolean;
+  fallback_provider?: string;
+  fallback_model?: string;
+  guardrail_categories?: string[];
+  guardrail_status?: string;
 }
 
 export type RecommendationType =
@@ -107,7 +115,12 @@ export type RecommendationType =
   | 'context_stuffing'
   | 'tts_model_downgrade'
   | 'tts_duplicate'
-  | 'agent_run_anomaly';
+  | 'agent_run_anomaly'
+  | 'gemini_flash_lite_downgrade'
+  | 'gemini_batch_api_opportunity'
+  | 'gemini_thinking_token_waste'
+  | 'gemini_context_caching_signal'
+  | 'gemini_long_context_cost';
 
 export type RecommendationSeverity = 'high' | 'medium' | 'low';
 export type RecommendationStatus = 'active' | 'implemented' | 'dismissed' | 'snoozed';
@@ -159,6 +172,74 @@ export interface Alert {
 export interface NotificationChannel {
   type: 'email' | 'slack' | 'webhook';
   value: string;
+}
+
+// Gap 3.2: Semantic caching recommendation evidence
+export interface SemanticCluster {
+  representative_prompt: string;
+  size: number;
+  avg_similarity: number;
+  total_cost: number;
+  total_requests: number;
+  cacheability: 'high' | 'low';
+  cacheability_reason: string;
+  recommended_strategy: 'exact_match' | 'semantic' | 'template';
+  strategy_label: string;
+}
+
+export interface SemanticCachingEvidence {
+  clusters_found: number;
+  total_requests_in_clusters: number;
+  estimated_cache_hit_rate: number;
+  clusters: SemanticCluster[];
+}
+
+// Gap 3.2: Response cache
+export interface CacheStats {
+  hits: number;
+  misses: number;
+  hit_rate: number;
+  estimated_savings: number;
+}
+
+// Gap 3.2: Fallback routing
+export interface FallbackTarget {
+  provider: string;
+  model: string;
+  priority: number;
+}
+
+export interface FallbackConfig {
+  enabled: boolean;
+  max_retries: number;
+  cooldown_ms: number;
+  chain: FallbackTarget[];
+}
+
+export interface FallbackStats {
+  total_fallbacks: number;
+  successful_fallbacks: number;
+  success_rate: number;
+  avg_extra_latency_ms: number;
+  providers_used: string[];
+}
+
+// Gap 3.2: Workspace feature flags for conditional column/section visibility
+export interface WorkspaceFeatureFlags {
+  cache_enabled: boolean;
+  cache_ttl_seconds: number;
+  fallback_enabled: boolean;
+  toxicity_enabled: boolean;
+  injection_enabled: boolean;
+}
+
+// Gap 3.2: Dashboard model cost with long-context info
+export interface DashboardModelCost {
+  model: string;
+  provider: string;
+  cost: number;
+  request_count: number;
+  long_context_request_count?: number;
 }
 
 export interface AlertHistory {

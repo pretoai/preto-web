@@ -28,6 +28,11 @@ const TYPE_LABELS: Record<RecommendationType, string> = {
   tts_model_downgrade: 'TTS Downgrade',
   tts_duplicate: 'TTS Duplicate',
   agent_run_anomaly: 'Agent Anomaly',
+  gemini_batch_api_opportunity: 'Gemini Batch',
+  gemini_context_caching_signal: 'Gemini Context Cache',
+  gemini_flash_lite_downgrade: 'Gemini Flash Lite',
+  gemini_long_context_cost: 'Gemini Long Context',
+  gemini_thinking_token_waste: 'Gemini Thinking',
 };
 
 const CHART_COLORS = [

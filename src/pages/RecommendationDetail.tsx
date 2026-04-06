@@ -9,7 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import {
   AlertCircle, Check, ArrowLeft, Clock, Loader2, X, Share2, RefreshCw,
-  ShieldAlert, Code2,
+  ShieldAlert, Code2, Expand,
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Label } from '@/components/ui/label';
@@ -403,6 +403,77 @@ export default function RecommendationDetail() {
         {recommendation.status === 'implemented' && (
           <PostImplementationChart recommendationId={recommendation.id} />
         )}
+
+        {/* ── Gemini Long-Context Cost: Evidence ── */}
+        {recommendation.type === 'gemini_long_context_cost' && (() => {
+          const e = recommendation.raw_evidence as {
+            total_gemini_requests?: number;
+            long_context_requests?: number;
+            long_context_pct?: number;
+            extra_cost_usd?: number;
+            avg_input_tokens?: number;
+            lookback_days?: number;
+          } | undefined;
+          if (!e) return null;
+          const confidence = (e.long_context_requests ?? 0) >= 50 ? 'High' : (e.long_context_requests ?? 0) >= 10 ? 'Medium' : 'Low';
+          return (
+            <Card className="border-border">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Expand className="w-4 h-4 text-purple-600" />
+                  Long-Context Usage Evidence
+                </CardTitle>
+                <CardDescription>Gemini requests billed at 2× rate over the last {e.lookback_days ?? 7} days</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Metric</TableHead>
+                      <TableHead className="text-right">Value</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    <TableRow>
+                      <TableCell className="font-medium">Total Gemini Requests</TableCell>
+                      <TableCell className="text-right tabular-nums">{(e.total_gemini_requests ?? 0).toLocaleString()}</TableCell>
+                    </TableRow>
+                    <TableRow>
+                      <TableCell className="font-medium">Long-Context Requests (&gt;200K tokens)</TableCell>
+                      <TableCell className="text-right tabular-nums">{(e.long_context_requests ?? 0).toLocaleString()}</TableCell>
+                    </TableRow>
+                    <TableRow>
+                      <TableCell className="font-medium">Long-Context Rate</TableCell>
+                      <TableCell className="text-right tabular-nums text-purple-600 font-semibold">{((e.long_context_pct ?? 0) * 100).toFixed(1)}%</TableCell>
+                    </TableRow>
+                    <TableRow>
+                      <TableCell className="font-medium">Extra Cost from 2× Premium</TableCell>
+                      <TableCell className="text-right tabular-nums text-red-600 font-semibold">${(e.extra_cost_usd ?? 0).toFixed(2)}</TableCell>
+                    </TableRow>
+                    <TableRow>
+                      <TableCell className="font-medium">Avg Input Tokens (long-context)</TableCell>
+                      <TableCell className="text-right tabular-nums">{(e.avg_input_tokens ?? 0).toLocaleString()}</TableCell>
+                    </TableRow>
+                    <TableRow>
+                      <TableCell className="font-medium">Detection Confidence</TableCell>
+                      <TableCell className="text-right">
+                        <span className={`font-semibold ${confidence === 'High' ? 'text-green-600' : confidence === 'Medium' ? 'text-yellow-600' : 'text-gray-500'}`}>
+                          {confidence}
+                        </span>
+                      </TableCell>
+                    </TableRow>
+                  </TableBody>
+                </Table>
+                <div className="mt-4 p-3 bg-purple-50 border border-purple-200 rounded-lg">
+                  <p className="text-sm text-purple-800 font-medium mb-1">Suggested Action</p>
+                  <p className="text-sm text-purple-700">
+                    Compress or truncate prompts to stay below 200,000 tokens. Consider summarizing long documents, using sliding window context, or breaking requests into smaller chunks.
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+          );
+        })()}
 
         {/* ── Semantic Caching: Cluster Details ── */}
         {recommendation.type === 'semantic_caching' && (() => {

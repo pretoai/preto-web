@@ -1096,7 +1096,14 @@ export default function Dashboard() {
                       >
                         <div className="flex items-center gap-3">
                           <div className="w-3 h-3 rounded-full" style={{ backgroundColor: getProviderColor(model.provider, index) }} />
-                          <span className="text-sm font-medium text-foreground">{model.name}</span>
+                          <div>
+                            <span className="text-sm font-medium text-foreground">{model.name}</span>
+                            {model.long_context_request_count > 0 && (
+                              <p className="text-xs text-purple-600 mt-0.5">
+                                {model.long_context_request_count.toLocaleString()} long-context requests (inputs &gt; 200K tokens, 2× rate)
+                              </p>
+                            )}
+                          </div>
                         </div>
                         <div className="text-right">
                           <span className="text-sm font-semibold text-foreground tabular-nums">{formatCurrency(model.cost)}</span>

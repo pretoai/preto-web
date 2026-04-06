@@ -6,7 +6,7 @@ import {
   upsertPIIRule,
 } from "@/services/api";
 import type { GuardrailConfig, PIIMaskingRule, EntityRuleConfig } from "@/services/realApi";
-import { AlertTriangle, Info, X, ShieldOff, ChevronDown, ChevronRight } from "lucide-react";
+import { AlertTriangle, Info, X, ShieldOff, ChevronDown, ChevronRight, Shield, Zap, FileCode } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 const ENTITY_TYPES = [
@@ -107,6 +107,8 @@ export default function SettingsGuardrails() {
   const [blockedTopics, setBlockedTopics] = useState<string[]>([]);
   const [topicInput, setTopicInput] = useState("");
   const [indiaExpanded, setIndiaExpanded] = useState(true);
+  const [toxicityEnabled, setToxicityEnabled] = useState(false);
+  const [injectionEnabled, setInjectionEnabled] = useState(false);
 
   const topicInputRef = useRef<HTMLInputElement>(null);
   const isFirstPresetRender = useRef(true);
@@ -150,6 +152,8 @@ export default function SettingsGuardrails() {
       setConfig(cfg);
       setPiiEnabled(cfg.pii_masking_enabled);
       setDocumentMaskingEnabled(cfg.document_pii_masking_enabled ?? false);
+      setToxicityEnabled(cfg.toxicity_detection_enabled ?? false);
+      setInjectionEnabled(cfg.injection_detection_enabled ?? false);
       setBlockedTopics(
         cfg.blocked_topics
           ? cfg.blocked_topics.map((t) => t.trim()).filter(Boolean)
@@ -206,6 +210,8 @@ export default function SettingsGuardrails() {
         document_pii_masking_enabled: documentMaskingEnabled,
         pii_masking_template: templateValue,
         blocked_topics: blockedTopics.length > 0 ? blockedTopics : null,
+        toxicity_detection_enabled: toxicityEnabled,
+        injection_detection_enabled: injectionEnabled,
       });
       setConfig(updated);
 
@@ -544,7 +550,135 @@ export default function SettingsGuardrails() {
         </>
       )}
 
-      {/* Blocked Topics — chip/tag input */}
+      {/* Active Checks Summary */}
+      <div className="space-y-2">
+        <label className="text-sm font-medium text-foreground">Active Checks</label>
+        <div className="rounded-lg border border-border overflow-hidden divide-y divide-border">
+          {[
+            {
+              key: "pii",
+              label: "PII Masking",
+              icon: Shield,
+              active: piiEnabled,
+              mode: piiEnabled ? (mode === "enforce" ? "Enforce" : "Observe") : null,
+              color: piiEnabled ? "text-green-600" : "text-muted-foreground",
+            },
+            {
+              key: "toxicity",
+              label: "Toxicity Detection",
+              icon: Zap,
+              active: toxicityEnabled,
+              mode: toxicityEnabled ? "Observe" : null,
+              color: toxicityEnabled ? "text-blue-600" : "text-muted-foreground",
+            },
+            {
+              key: "injection",
+              label: "Prompt Injection",
+              icon: FileCode,
+              active: injectionEnabled,
+              mode: injectionEnabled ? "Observe" : null,
+              color: injectionEnabled ? "text-green-600" : "text-muted-foreground",
+            },
+          ].map(({ key, label, icon: Icon, active, mode: checkMode, color }) => (
+            <div key={key} className="flex items-center gap-3 px-4 py-2.5 bg-background">
+              <span className={`w-2 h-2 rounded-full shrink-0 ${active ? "bg-green-500" : "bg-muted-foreground/30"}`} />
+              <Icon className={`w-3.5 h-3.5 shrink-0 ${color}`} />
+              <span className="text-sm text-foreground flex-1">{label}</span>
+              {active && checkMode ? (
+                <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${
+                  checkMode === "Enforce" ? "bg-green-100 text-green-700" : "bg-blue-100 text-blue-700"
+                }`}>{checkMode}</span>
+              ) : (
+                <span className="text-xs text-muted-foreground">Inactive</span>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Toxicity Detection Section */}
+      <div className="space-y-3">
+        <label className="text-sm font-medium text-foreground">Toxicity Detection</label>
+        <div className="rounded-lg border border-border bg-background p-4 space-y-3">
+          <div className="flex items-start gap-4">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={toxicityEnabled}
+              onClick={() => setToxicityEnabled(!toxicityEnabled)}
+              className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
+                toxicityEnabled ? "bg-blue-600" : "bg-muted-foreground/30"
+              }`}
+            >
+              <span
+                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition-transform ${
+                  toxicityEnabled ? "translate-x-5" : "translate-x-0"
+                }`}
+              />
+            </button>
+            <div>
+              <div className="text-sm font-medium text-foreground">
+                {toxicityEnabled ? "Enabled" : "Disabled"}
+              </div>
+              <div className="text-xs text-muted-foreground mt-0.5">
+                Powered by OpenAI Moderation API (free — no additional cost).
+                Follows the global guardrail mode ({mode === "enforce" ? "currently: Enforce" : "currently: Observe"}).
+              </div>
+            </div>
+          </div>
+          {toxicityEnabled && (
+            <div className="pl-14 space-y-2">
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Detection categories</p>
+              <div className="flex flex-wrap gap-1.5">
+                {["hate", "hate/threatening", "harassment", "harassment/threatening", "self-harm",
+                  "self-harm/intent", "self-harm/instructions", "sexual", "sexual/minors",
+                  "violence", "violence/graphic"].map((cat) => (
+                  <span key={cat} className="text-xs px-2 py-0.5 bg-muted text-muted-foreground rounded-full">{cat}</span>
+                ))}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Requires an OpenAI API key stored under{" "}
+                <span className="font-medium text-foreground">Provider Keys → OpenAI</span>.
+              </p>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Prompt Injection Section */}
+      <div className="space-y-3">
+        <label className="text-sm font-medium text-foreground">Prompt Injection Detection</label>
+        <div className="rounded-lg border border-border bg-background p-4 space-y-3">
+          <div className="flex items-start gap-4">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={injectionEnabled}
+              onClick={() => setInjectionEnabled(!injectionEnabled)}
+              className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
+                injectionEnabled ? "bg-blue-600" : "bg-muted-foreground/30"
+              }`}
+            >
+              <span
+                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition-transform ${
+                  injectionEnabled ? "translate-x-5" : "translate-x-0"
+                }`}
+              />
+            </button>
+            <div>
+              <div className="text-sm font-medium text-foreground">
+                {injectionEnabled ? "Enabled" : "Disabled"}
+              </div>
+              <div className="text-xs text-muted-foreground mt-0.5">
+                No external API required. Detection runs locally using 13 regex patterns.
+                Covers instruction overrides, jailbreak attempts, delimiter injection, and more.
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Blocked Topics — chip/tag input (used by injection detection) */}
       <div className="space-y-2">
         <label className="text-sm font-medium text-foreground">Blocked Topics</label>
         <div
@@ -593,8 +727,8 @@ export default function SettingsGuardrails() {
           />
         </div>
         <p className="text-xs text-muted-foreground">
-          Press Enter or comma to add a keyword. Requests containing any of these will be blocked
-          with a 403.
+          Press Enter or comma to add a keyword. Used by Prompt Injection Detection above —
+          requests containing these topics are flagged (blocked in Enforce mode).
         </p>
       </div>
 

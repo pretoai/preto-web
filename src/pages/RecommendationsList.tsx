@@ -14,7 +14,7 @@ import {
   BarChart3, Zap, Search, AlertTriangle,
   ArrowDownToLine, Database, Timer, Type, Scissors, RotateCcw, PieChart,
   Clock, ArrowUpToLine, Ruler, Droplets, Shuffle, FileText, Minimize2,
-  BrainCircuit, Volume2, Repeat, Package, Bot, XCircle, Archive,
+  BrainCircuit, Volume2, Repeat, Package, Bot, XCircle, Archive, Expand,
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import LoadingSpinner from '@/components/common/LoadingSpinner';
@@ -43,6 +43,11 @@ const RECOMMENDATION_ICONS: Record<string, React.ElementType> = {
   tts_duplicate: Repeat,
   context_stuffing: Package,
   agent_run_anomaly: Bot,
+  gemini_flash_lite_downgrade: Zap,
+  gemini_batch_api_opportunity: Archive,
+  gemini_thinking_token_waste: BrainCircuit,
+  gemini_context_caching_signal: Database,
+  gemini_long_context_cost: Expand,
 };
 
 export default function RecommendationsList() {

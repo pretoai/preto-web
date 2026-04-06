@@ -24,6 +24,7 @@ import LoadingSpinner from '@/components/common/LoadingSpinner';
 import ErrorMessage from '@/components/common/ErrorMessage';
 import EmptyState from '@/components/common/EmptyState';
 import RequestDetailSlideOver from '@/components/RequestDetailSlideOver';
+import { LongContextBadge } from '@/components/badges/LongContextBadge';
 
 export default function RequestLogs() {
   const [searchParams] = useSearchParams();
@@ -41,6 +42,7 @@ export default function RequestLogs() {
     userId: '',
     environment: '',
     status: '',
+    pricingTier: 'all',
   });
   const [selectedRequest, setSelectedRequest] = useState<import('@/types').Request | null>(null);
   const [showSlideOver, setShowSlideOver] = useState(false);
@@ -95,6 +97,7 @@ export default function RequestLogs() {
     status_code: advancedFilters.status && advancedFilters.status !== 'all' ? Number(advancedFilters.status) : undefined,
     cost_min: advancedFilters.costMin ? Number(advancedFilters.costMin) : undefined,
     cost_max: advancedFilters.costMax ? Number(advancedFilters.costMax) : undefined,
+    long_context_pricing_applied: advancedFilters.pricingTier === 'long_context' ? true : advancedFilters.pricingTier === 'standard' ? false : undefined,
     start_date,
     end_date,
     search: debouncedSearch || undefined,
@@ -231,6 +234,7 @@ export default function RequestLogs() {
     advancedFilters.userId,
     advancedFilters.environment && advancedFilters.environment !== 'all' ? advancedFilters.environment : '',
     advancedFilters.status && advancedFilters.status !== 'all' ? advancedFilters.status : '',
+    advancedFilters.pricingTier && advancedFilters.pricingTier !== 'all' ? advancedFilters.pricingTier : '',
   ].filter(Boolean).length;
 
   return (
@@ -351,6 +355,14 @@ export default function RequestLogs() {
                   </button>
                 </Badge>
               )}
+              {advancedFilters.pricingTier && advancedFilters.pricingTier !== 'all' && (
+                <Badge variant="secondary" className="bg-purple-100 text-purple-700 gap-1 pr-1">
+                  Pricing: {advancedFilters.pricingTier === 'long_context' ? 'Long-Context' : 'Standard'}
+                  <button onClick={() => setAdvancedFilters({ ...advancedFilters, pricingTier: 'all' })} className="ml-1 hover:bg-purple-200 rounded p-0.5">
+                    <X className="w-3 h-3" />
+                  </button>
+                </Badge>
+              )}
             </div>
           ) : null}
 
@@ -426,9 +438,12 @@ export default function RequestLogs() {
                               </Badge>
                             </div>
                             {req.cost > 0 && (
-                              <span className="text-sm font-mono text-foreground font-semibold tabular-nums ml-2 shrink-0">
-                                {formatCurrency(req.cost)}
-                              </span>
+                              <div className="flex items-center gap-1 ml-2 shrink-0">
+                                {req.long_context_pricing_applied && <LongContextBadge />}
+                                <span className="text-sm font-mono text-foreground font-semibold tabular-nums">
+                                  {formatCurrency(req.cost)}
+                                </span>
+                              </div>
                             )}
                           </div>
 
@@ -567,7 +582,10 @@ export default function RequestLogs() {
                           </TableCell>
                           <TableCell className="text-right text-foreground tabular-nums">{req.output_tokens.toLocaleString()}</TableCell>
                           <TableCell className="text-right font-mono text-foreground tabular-nums">
-                            {req.cost > 0 ? formatCurrency(req.cost) : <span className="text-muted-foreground">—</span>}
+                            <div className="flex items-center justify-end gap-1">
+                              {req.long_context_pricing_applied && <LongContextBadge />}
+                              {req.cost > 0 ? formatCurrency(req.cost) : <span className="text-muted-foreground">—</span>}
+                            </div>
                           </TableCell>
                           {hasLatencyData && (
                             <TableCell className="text-right text-foreground tabular-nums">
@@ -812,10 +830,26 @@ export default function RequestLogs() {
                 </SelectContent>
               </Select>
             </div>
+            <div className="space-y-2">
+              <Label htmlFor="pricingTier">Pricing Tier</Label>
+              <Select
+                value={advancedFilters.pricingTier}
+                onValueChange={(v) => setAdvancedFilters({ ...advancedFilters, pricingTier: v })}
+              >
+                <SelectTrigger id="pricingTier">
+                  <SelectValue placeholder="Select pricing tier" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Requests</SelectItem>
+                  <SelectItem value="standard">Standard</SelectItem>
+                  <SelectItem value="long_context">Long-Context (2x rate)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => {
-              setAdvancedFilters({ costMin: '', costMax: '', feature: '', userId: '', environment: '', status: '' });
+              setAdvancedFilters({ costMin: '', costMax: '', feature: '', userId: '', environment: '', status: '', pricingTier: 'all' });
             }}>
               Clear All
             </Button>

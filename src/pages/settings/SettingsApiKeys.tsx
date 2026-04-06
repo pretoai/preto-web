@@ -9,7 +9,8 @@ import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Copy, Plus, Trash2, CheckCircle, XCircle, Lock, AlertTriangle, DollarSign, Gauge, Zap } from 'lucide-react';
+import { Copy, Plus, Trash2, CheckCircle, XCircle, Lock, AlertTriangle, DollarSign, Gauge, Zap, Info } from 'lucide-react';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import {
@@ -682,7 +683,21 @@ export default function SettingsApiKeys() {
                 {providerKeys.map((key) => (
                   <TableRow key={key.id}>
                     <TableCell className="font-medium">
-                      {getProviderDisplayName(key.provider)}
+                      <div className="flex items-center gap-1.5">
+                        {getProviderDisplayName(key.provider)}
+                        {key.provider === 'google' && (
+                          <TooltipProvider>
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Info size={14} className="text-gray-400 cursor-help shrink-0" />
+                              </TooltipTrigger>
+                              <TooltipContent className="max-w-[240px]">
+                                <p>Gemini charges 2× for inputs exceeding 200K tokens (Pro and Flash models). Preto tracks this automatically.</p>
+                              </TooltipContent>
+                            </Tooltip>
+                          </TooltipProvider>
+                        )}
+                      </div>
                     </TableCell>
                     <TableCell>{key.name}</TableCell>
                     <TableCell>
