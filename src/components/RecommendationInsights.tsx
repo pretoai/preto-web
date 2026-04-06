@@ -190,6 +190,7 @@ export default function RecommendationInsights({ recommendations }: Recommendati
                   type="number"
                   tickFormatter={(v: number) => `$${v}`}
                   fontSize={12}
+                  tick={{ fill: 'currentColor' }}
                 />
                 <YAxis
                   type="category"
@@ -204,6 +205,7 @@ export default function RecommendationInsights({ recommendations }: Recommendati
                     backgroundColor: 'hsl(var(--card))',
                     border: '1px solid hsl(var(--border))',
                     borderRadius: '8px',
+                    color: 'hsl(var(--foreground))',
                   }}
                 />
                 <Bar dataKey="savings" radius={[0, 4, 4, 0]}>
