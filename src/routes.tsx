@@ -195,6 +195,12 @@ const routes: RouteConfig[] = [
     visible: false,
   },
   {
+    name: 'Settings - Cache',
+    path: '/settings/cache',
+    element: <Settings />,
+    visible: false,
+  },
+  {
     name: 'Settings - Routing',
     path: '/settings/routing',
     element: <Settings />,

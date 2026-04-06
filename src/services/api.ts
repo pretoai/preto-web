@@ -470,6 +470,21 @@ export const getRoutingModels = USE_MOCK
   : RealAPI.getRoutingModels;
 
 // ============================================================================
+// FALLBACK ROUTING (Gap 4)
+// ============================================================================
+export const getFallbackConfig = USE_MOCK
+  ? async () => ({ enabled: false, max_retries: 2, cooldown_ms: 100, chain: [] })
+  : RealAPI.getFallbackConfig;
+
+export const updateFallbackConfig = USE_MOCK
+  ? async (_config: any) => ({ enabled: false, max_retries: 2, cooldown_ms: 100, chain: [], ..._config })
+  : RealAPI.updateFallbackConfig;
+
+export const getFallbackStats = USE_MOCK
+  ? async () => ({ total_fallbacks: 0, successful_fallbacks: 0, success_rate: 0, avg_extra_latency_ms: 0, providers_used: [] })
+  : RealAPI.getFallbackStats;
+
+// ============================================================================
 // GUARDRAILS OPERATIONS (WS11)
 // ============================================================================
 export const getGuardrailConfig = USE_MOCK

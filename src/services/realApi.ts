@@ -1194,6 +1194,44 @@ export async function deleteRoutingRule(id: number): Promise<void> {
 }
 
 // ============================================================================
+// FALLBACK ROUTING (Gap 4)
+// ============================================================================
+
+export interface FallbackTargetConfig {
+  id?: string;
+  provider: string;
+  model: string;
+  priority: number;
+}
+
+export interface FallbackConfig {
+  enabled: boolean;
+  max_retries: number;
+  cooldown_ms: number;
+  chain: FallbackTargetConfig[];
+}
+
+export interface FallbackStats {
+  total_fallbacks: number;
+  successful_fallbacks: number;
+  success_rate: number;
+  avg_extra_latency_ms: number;
+  providers_used: string[];
+}
+
+export async function getFallbackConfig(): Promise<FallbackConfig> {
+  return http.get<FallbackConfig>('/fallback');
+}
+
+export async function updateFallbackConfig(config: FallbackConfig): Promise<FallbackConfig> {
+  return http.put<FallbackConfig>('/fallback', config);
+}
+
+export async function getFallbackStats(): Promise<FallbackStats> {
+  return http.get<FallbackStats>('/fallback/stats');
+}
+
+// ============================================================================
 // SAVINGS (Phase 1)
 // ============================================================================
 

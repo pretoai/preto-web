@@ -11,8 +11,11 @@ import {
   applyRoutingPreset,
   getDryRunSavings,
   getRoutingModels,
+  getFallbackConfig,
+  updateFallbackConfig,
+  getFallbackStats,
 } from "@/services/api";
-import type { RoutingConfig, RoutingRule } from "@/services/realApi";
+import type { RoutingConfig, RoutingRule, FallbackConfig, FallbackStats } from "@/services/realApi";
 import type { RoutingPreset } from "@/types";
 import { Switch } from "@/components/ui/switch";
 import { ArrowDownRight, Clock, DollarSign, Plus, Shield, Zap } from "lucide-react";
@@ -490,15 +493,50 @@ export default function SettingsRouting() {
 
 // ─── Fallback Routing Section ────────────────────────────────────────────────
 // Renders a collapsible "Fallback Routing" card at the bottom of the Auto-Routing
-// settings page. Uses the existing /settings/fallback API endpoints.
+// settings page. Loads/saves config via /fallback API endpoints.
+
+const DEFAULT_FALLBACK: FallbackConfig = {
+  enabled: false,
+  max_retries: 2,
+  cooldown_ms: 100,
+  chain: [],
+};
 
 function FallbackSection() {
   const [open, setOpen] = useState(false);
-  const [enabled, setEnabled] = useState(false);
+  const [config, setConfig] = useState<FallbackConfig>(DEFAULT_FALLBACK);
+  const [stats, setStats] = useState<FallbackStats | null>(null);
+  const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saveSuccess, setSaveSuccess] = useState(false);
 
-  // Simple info-only section: the actual chain builder is a future enhancement.
-  // For now, shows a toggle that persists to Redis via the settings endpoint.
+  useEffect(() => {
+    setLoading(true);
+    Promise.all([getFallbackConfig(), getFallbackStats()])
+      .then(([cfg, st]) => {
+        setConfig(cfg);
+        setStats(st);
+      })
+      .catch(() => {}) // fail silently — feature not critical
+      .finally(() => setLoading(false));
+  }, []);
+
+  async function handleSave() {
+    setSaving(true);
+    setSaveError(null);
+    setSaveSuccess(false);
+    try {
+      const updated = await updateFallbackConfig(config);
+      setConfig(updated);
+      setSaveSuccess(true);
+      setTimeout(() => setSaveSuccess(false), 3000);
+    } catch {
+      setSaveError("Failed to save. Please try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
 
   return (
     <div className="border border-border rounded-lg overflow-hidden">
@@ -512,49 +550,179 @@ function FallbackSection() {
           <span className="text-xs text-muted-foreground ml-2">
             Automatically retry on a secondary provider when the primary fails
           </span>
+          {config.enabled && (
+            <span className="ml-2 text-xs bg-green-500/15 text-green-600 dark:text-green-400 px-1.5 py-0.5 rounded font-medium">
+              Active
+            </span>
+          )}
         </div>
         <span className="text-muted-foreground text-xs">{open ? "▲" : "▼"}</span>
       </button>
 
       {open && (
-        <div className="px-4 py-4 space-y-4">
+        <div className="px-4 py-4 space-y-5">
+          {loading && (
+            <p className="text-xs text-muted-foreground">Loading…</p>
+          )}
+
+          {/* Enable toggle */}
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm font-medium text-foreground">Enable Fallback</p>
               <p className="text-xs text-muted-foreground mt-0.5">
-                When a provider returns a 429 or 5xx error, Preto automatically tries
-                an equivalent model from another provider (using built-in equivalences).
+                When a provider returns 429 or 5xx, Preto retries on the next target in your chain.
               </p>
             </div>
             <button
               type="button"
               role="switch"
-              aria-checked={enabled}
-              onClick={() => setEnabled(!enabled)}
+              aria-checked={config.enabled}
+              onClick={() => setConfig((c) => ({ ...c, enabled: !c.enabled }))}
               className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
-                enabled ? "bg-blue-600" : "bg-muted"
+                config.enabled ? "bg-blue-600" : "bg-muted"
               }`}
             >
               <span
                 className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition-transform ${
-                  enabled ? "translate-x-5" : "translate-x-0"
+                  config.enabled ? "translate-x-5" : "translate-x-0"
                 }`}
               />
             </button>
           </div>
 
-          <div className="p-3 rounded-lg bg-muted/50 border border-border text-xs text-muted-foreground space-y-1">
-            <p className="font-medium text-foreground text-sm">Built-in equivalences</p>
-            <p>GPT-4o → Claude Sonnet · Claude Opus → GPT-4 Turbo · Gemini Pro → GPT-4o</p>
-            <p>Custom fallback chains are coming in a future update.</p>
+          {/* Settings row */}
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="text-xs font-medium text-foreground block mb-1">
+                Max Retries (1–5)
+              </label>
+              <input
+                type="number"
+                min={1}
+                max={5}
+                value={config.max_retries}
+                onChange={(e) =>
+                  setConfig((c) => ({
+                    ...c,
+                    max_retries: Math.min(5, Math.max(1, Number(e.target.value))),
+                  }))
+                }
+                className="w-full text-sm border border-border rounded-md px-2 py-1.5 bg-background text-foreground"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-medium text-foreground block mb-1">
+                Cooldown between retries (ms)
+              </label>
+              <input
+                type="number"
+                min={0}
+                max={5000}
+                step={50}
+                value={config.cooldown_ms}
+                onChange={(e) =>
+                  setConfig((c) => ({
+                    ...c,
+                    cooldown_ms: Math.min(5000, Math.max(0, Number(e.target.value))),
+                  }))
+                }
+                className="w-full text-sm border border-border rounded-md px-2 py-1.5 bg-background text-foreground"
+              />
+            </div>
           </div>
 
+          {/* Fallback chain */}
+          <div>
+            <p className="text-xs font-medium text-foreground mb-2">
+              Fallback Chain ({config.chain.length} targets)
+            </p>
+            {config.chain.length === 0 ? (
+              <p className="text-xs text-muted-foreground italic">
+                No fallback targets. Add at least one provider+model to enable automatic retries.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {config.chain
+                  .slice()
+                  .sort((a, b) => a.priority - b.priority)
+                  .map((target, idx) => (
+                    <div
+                      key={target.id ?? idx}
+                      className="flex items-center gap-2 p-2 rounded-md bg-muted/40 border border-border text-sm"
+                    >
+                      <span className="text-xs text-muted-foreground w-4 text-center">
+                        {idx + 1}
+                      </span>
+                      <span className="font-medium text-foreground capitalize">
+                        {target.provider}
+                      </span>
+                      <span className="text-muted-foreground">/</span>
+                      <span className="text-foreground flex-1">{target.model}</span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setConfig((c) => ({
+                            ...c,
+                            chain: c.chain
+                              .filter((_, i) => i !== idx)
+                              .map((t, i) => ({ ...t, priority: i + 1 })),
+                          }))
+                        }
+                        className="text-xs text-red-500 hover:text-red-700"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  ))}
+              </div>
+            )}
+
+            {/* Quick add row */}
+            {config.chain.length < 5 && (
+              <AddFallbackTargetInline
+                onAdd={(provider, model) =>
+                  setConfig((c) => ({
+                    ...c,
+                    chain: [
+                      ...c.chain,
+                      { provider, model, priority: c.chain.length + 1 },
+                    ],
+                  }))
+                }
+              />
+            )}
+          </div>
+
+          {/* Stats (7d) */}
+          {stats && stats.total_fallbacks > 0 && (
+            <div className="grid grid-cols-3 gap-3">
+              <div className="p-3 rounded-lg bg-muted/40 border border-border text-center">
+                <p className="text-lg font-bold text-foreground">{stats.total_fallbacks}</p>
+                <p className="text-xs text-muted-foreground">Fallbacks (7d)</p>
+              </div>
+              <div className="p-3 rounded-lg bg-muted/40 border border-border text-center">
+                <p className="text-lg font-bold text-green-600">{stats.success_rate.toFixed(0)}%</p>
+                <p className="text-xs text-muted-foreground">Success Rate</p>
+              </div>
+              <div className="p-3 rounded-lg bg-muted/40 border border-border text-center">
+                <p className="text-lg font-bold text-foreground">
+                  {stats.avg_extra_latency_ms.toFixed(0)}ms
+                </p>
+                <p className="text-xs text-muted-foreground">Avg Extra Latency</p>
+              </div>
+            </div>
+          )}
+
+          {/* Save controls */}
+          {saveError && (
+            <p className="text-xs text-red-500">{saveError}</p>
+          )}
+          {saveSuccess && (
+            <p className="text-xs text-green-600">Saved successfully.</p>
+          )}
           <button
             type="button"
-            onClick={() => {
-              setSaving(true);
-              setTimeout(() => setSaving(false), 800); // placeholder save
-            }}
+            onClick={handleSave}
             disabled={saving}
             className="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-medium rounded-md transition-colors"
           >
@@ -562,6 +730,49 @@ function FallbackSection() {
           </button>
         </div>
       )}
+    </div>
+  );
+}
+
+function AddFallbackTargetInline({
+  onAdd,
+}: {
+  onAdd: (provider: string, model: string) => void;
+}) {
+  const [provider, setProvider] = useState("");
+  const [model, setModel] = useState("");
+
+  function handleAdd() {
+    if (!provider.trim() || !model.trim()) return;
+    onAdd(provider.trim(), model.trim());
+    setProvider("");
+    setModel("");
+  }
+
+  return (
+    <div className="flex items-center gap-2 mt-2">
+      <input
+        type="text"
+        placeholder="Provider (e.g. anthropic)"
+        value={provider}
+        onChange={(e) => setProvider(e.target.value)}
+        className="flex-1 text-xs border border-border rounded-md px-2 py-1.5 bg-background text-foreground"
+      />
+      <input
+        type="text"
+        placeholder="Model (e.g. claude-3-5-sonnet-20241022)"
+        value={model}
+        onChange={(e) => setModel(e.target.value)}
+        className="flex-1 text-xs border border-border rounded-md px-2 py-1.5 bg-background text-foreground"
+      />
+      <button
+        type="button"
+        onClick={handleAdd}
+        disabled={!provider.trim() || !model.trim()}
+        className="text-xs px-3 py-1.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white rounded-md"
+      >
+        Add
+      </button>
     </div>
   );
 }
