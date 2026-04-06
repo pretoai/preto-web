@@ -31,7 +31,7 @@ export default function SettingsBudget() {
     monthly_spend_cap: null,
   });
 
-  const { register, handleSubmit, watch, setValue, reset, formState: { errors } } = useForm<BudgetFormValues>({
+  const { register, handleSubmit, watch, setValue, formState: { errors } } = useForm<BudgetFormValues>({
     resolver: zodResolver(budgetSchema),
     defaultValues: {
       enforcement_mode: "none",
@@ -109,8 +109,10 @@ export default function SettingsBudget() {
     }
   }
 
-  const spendPercent = status && status.monthly_spend_cap
-    ? Math.min((status.current_month_spend_usd / status.monthly_spend_cap) * 100, 100)
+  const spendAmount = status?.current_month_spend_usd ?? 0;
+  const capAmount = status?.monthly_spend_cap ?? null;
+  const spendPercent = capAmount && capAmount > 0
+    ? Math.min((spendAmount / capAmount) * 100, 100)
     : 0;
 
   const modeOptions = [
@@ -118,31 +120,28 @@ export default function SettingsBudget() {
       value: "none" as const,
       label: "No Enforcement",
       description: "Requests are never blocked, regardless of spend.",
-      icon: "○",
-      activeColor: "border-border bg-muted/80",
-      inactiveBg: "",
-      iconColor: "text-muted-foreground",
-      activeTextColor: "text-muted-foreground",
+      dot: <span className="w-4 h-4 rounded-full border-2 border-muted-foreground/40 mt-0.5 shrink-0" />,
+      activeDot: <span className="w-4 h-4 rounded-full border-2 border-primary mt-0.5 shrink-0 bg-primary/20 ring-2 ring-primary/20" />,
+      activeCard: "border-primary/40 bg-primary/5",
+      badgeCls: "bg-primary/10 text-primary",
     },
     {
       value: "soft" as const,
       label: "Soft Cap",
       description: "Requests continue when cap exceeded, but logging stops and you're notified.",
-      icon: "◐",
-      activeColor: "border-yellow-500 bg-yellow-500/10",
-      inactiveBg: "bg-yellow-500/5 dark:bg-yellow-500/10",
-      iconColor: "text-yellow-500",
-      activeTextColor: "text-yellow-600 dark:text-yellow-400",
+      dot: <span className="w-4 h-4 rounded-full border-2 border-muted-foreground/40 mt-0.5 shrink-0" />,
+      activeDot: <span className="w-4 h-4 rounded-full border-2 border-yellow-500 mt-0.5 shrink-0 bg-yellow-500/20 ring-2 ring-yellow-500/20" />,
+      activeCard: "border-yellow-500 bg-yellow-500/10",
+      badgeCls: "bg-yellow-100 text-yellow-700 dark:bg-yellow-500/20 dark:text-yellow-400",
     },
     {
       value: "hard" as const,
       label: "Hard Block",
       description: "Requests return 429 when monthly cap is exceeded. Prevents overspend.",
-      icon: "●",
-      activeColor: "border-red-500 bg-red-500/10",
-      inactiveBg: "bg-red-500/5 dark:bg-red-500/10",
-      iconColor: "text-red-500",
-      activeTextColor: "text-red-600 dark:text-red-400",
+      dot: <span className="w-4 h-4 rounded-full border-2 border-muted-foreground/40 mt-0.5 shrink-0" />,
+      activeDot: <span className="w-4 h-4 rounded-full border-2 border-red-500 mt-0.5 shrink-0 bg-red-500/20 ring-2 ring-red-500/20" />,
+      activeCard: "border-red-500 bg-red-500/10",
+      badgeCls: "bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-400",
     },
   ];
 
@@ -155,7 +154,7 @@ export default function SettingsBudget() {
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 pb-24">
       <div>
         <h2 className="text-lg font-semibold text-foreground">Budget & Limits</h2>
         <p className="text-sm text-muted-foreground mt-1">
@@ -169,21 +168,29 @@ export default function SettingsBudget() {
           <div className="flex items-center justify-between text-sm">
             <span className="text-muted-foreground">Current month spend</span>
             <span className="font-medium text-foreground">
-              ${status.current_month_spend_usd.toFixed(2)}
-              {status.monthly_spend_cap ? ` / $${status.monthly_spend_cap.toFixed(2)}` : ''}
+              ${spendAmount.toFixed(2)}
+              {capAmount ? ` / $${capAmount.toFixed(2)}` : ""}
             </span>
           </div>
-          {status.monthly_spend_cap && status.monthly_spend_cap > 0 && (
+          {/* Progress bar — always shown when a cap is set */}
+          {capAmount && capAmount > 0 ? (
             <>
-              <div className="w-full bg-muted rounded-full h-2">
+              <div className="w-full bg-muted rounded-full h-2 overflow-hidden">
                 <div
-                  className={`h-2 rounded-full transition-all ${
+                  className={`h-2 rounded-full transition-all duration-500 ${
                     spendPercent >= 90 ? "bg-red-500" : spendPercent >= 70 ? "bg-yellow-500" : "bg-primary"
                   }`}
                   style={{ width: `${spendPercent}%` }}
                 />
               </div>
               <p className="text-xs text-muted-foreground">{spendPercent.toFixed(1)}% of monthly cap used</p>
+            </>
+          ) : (
+            <>
+              <div className="w-full bg-muted rounded-full h-2 overflow-hidden">
+                <div className="h-2 rounded-full bg-primary" style={{ width: "0%" }} />
+              </div>
+              <p className="text-xs text-muted-foreground">No monthly cap set — spend is tracked for reference only.</p>
             </>
           )}
         </div>
@@ -201,28 +208,34 @@ export default function SettingsBudget() {
                   key={opt.value}
                   type="button"
                   onClick={() => handleModeChange(opt.value)}
-                  className={`flex items-start gap-4 p-4 rounded-lg border text-left transition-colors ${
+                  className={`flex items-start gap-4 p-4 rounded-lg border text-left transition-all ${
                     isActive
-                      ? opt.activeColor
-                      : `border-border ${opt.inactiveBg || "bg-muted/50"} hover:border-border/70`
+                      ? `${opt.activeCard} shadow-sm`
+                      : "border-border bg-muted/30 hover:bg-muted/50 hover:border-border/70"
                   }`}
                 >
-                  <span className={`text-lg mt-0.5 ${opt.iconColor}`}>{opt.icon}</span>
-                  <div>
-                    <div className="text-sm font-medium text-foreground">{opt.label}</div>
+                  {/* Radio dot */}
+                  {isActive ? opt.activeDot : opt.dot}
+
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-medium text-foreground">{opt.label}</span>
+                      {isActive && (
+                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${opt.badgeCls}`}>
+                          Active
+                        </span>
+                      )}
+                    </div>
                     <div className="text-xs text-muted-foreground mt-0.5">{opt.description}</div>
                   </div>
-                  {isActive && (
-                    <span className={`ml-auto text-xs font-medium mt-0.5 ${opt.activeTextColor}`}>Active</span>
-                  )}
                 </button>
               );
             })}
           </div>
         </div>
 
-        {/* Monthly Cap — always visible */}
-        <div className="space-y-2">
+        {/* Monthly Cap — de-emphasised when No Enforcement is active */}
+        <div className={`space-y-2 transition-opacity duration-200 ${currentMode === "none" ? "opacity-60" : ""}`}>
           <label className="text-sm font-medium text-foreground">Monthly Cost Cap (USD)</label>
           <div className="flex items-center gap-2">
             <span className="text-muted-foreground text-sm">$</span>
@@ -249,12 +262,18 @@ export default function SettingsBudget() {
           ) : (
             <p className="text-xs text-muted-foreground">{CAP_HELPER[currentMode]}</p>
           )}
+          {errors.monthly_spend_cap && (
+            <p className="text-xs text-red-400">{errors.monthly_spend_cap.message}</p>
+          )}
         </div>
 
         {/* Sticky Save Bar */}
-        {hasChanges && (
-          <div className="sticky bottom-0 z-10 -mx-6 px-6 py-3 bg-background/95 backdrop-blur border-t border-border flex items-center justify-between">
-            <p className="text-sm text-muted-foreground">You have unsaved changes</p>
+        {hasChanges ? (
+          <div className="fixed bottom-0 left-0 right-0 z-50 px-6 py-3 bg-background/95 backdrop-blur border-t border-border flex items-center justify-between">
+            <p className="text-sm text-muted-foreground flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-amber-400 inline-block" />
+              You have unsaved changes
+            </p>
             <div className="flex gap-2">
               <button
                 type="button"
@@ -271,6 +290,16 @@ export default function SettingsBudget() {
                 {saving ? "Saving..." : "Save Changes"}
               </button>
             </div>
+          </div>
+        ) : (
+          <div className="flex justify-end">
+            <button
+              type="submit"
+              disabled={saving}
+              className="px-4 py-1.5 border border-border text-sm text-muted-foreground rounded-md hover:bg-muted disabled:opacity-50 transition-colors"
+            >
+              {saving ? "Saving..." : "Save"}
+            </button>
           </div>
         )}
       </form>
