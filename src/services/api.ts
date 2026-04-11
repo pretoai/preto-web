@@ -324,6 +324,10 @@ export const acknowledgeAllNotifications = USE_MOCK
   ? async () => {}
   : RealAPI.acknowledgeAllNotifications;
 
+export const getNotifications = USE_MOCK
+  ? async () => []
+  : RealAPI.getNotifications;
+
 // ============================================================================
 // SETTINGS OPERATIONS
 // ============================================================================
@@ -631,4 +635,51 @@ export const getRoutingPresets = USE_MOCK
 export const applyRoutingPreset = USE_MOCK
   ? async (presetId: string) => ({ preset_id: presetId, rules_created: 0, message: 'Mock applied' })
   : RealAPI.applyRoutingPreset;
+
+// ============================================================================
+// DEVELOPER TOOL OPERATIONS
+// ============================================================================
+export const getDevOverview = USE_MOCK
+  ? async () => ({ total_sessions: 0, total_cost_usd: 0, total_tokens: 0, sessions_by_tool: [] })
+  : RealAPI.getDevOverview;
+
+export const getDevSessions = USE_MOCK
+  ? async () => ({ sessions: [], total: 0 })
+  : RealAPI.getDevSessions;
+
+export const getDevSessionDetail = USE_MOCK
+  ? async (_sessionId: string) => null
+  : RealAPI.getDevSessionDetail;
+
+export const getDevTools = USE_MOCK
+  ? async () => []
+  : RealAPI.getDevTools;
+
+export const getDevRecommendations = USE_MOCK
+  ? async (_status?: string) => []
+  : RealAPI.getDevRecommendations;
+
+export const getDevDigest = USE_MOCK
+  ? async () => null
+  : RealAPI.getDevDigest;
+
+export const dismissDevRecommendation = USE_MOCK
+  ? async (_id: string | number, _reason?: string) => {}
+  : RealAPI.dismissDevRecommendation;
+
+export const getDevQuota = USE_MOCK
+  ? async () => null
+  : RealAPI.getDevQuota;
+
+export const getDeveloperProfile = USE_MOCK
+  ? async () => null
+  : RealAPI.getDeveloperProfile;
+
+export const updateDeveloperProfile = USE_MOCK
+  ? async (_data: unknown) => null
+  : RealAPI.updateDeveloperProfile;
+
+export const updateDeveloperTools = USE_MOCK
+  ? async (_data: unknown) => null
+  : RealAPI.updateDeveloperTools;
 

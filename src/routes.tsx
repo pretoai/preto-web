@@ -18,7 +18,9 @@ import IntegrationGuide from './pages/IntegrationGuide';
 import Settings from './pages/Settings';
 import CostInsights from './pages/CostInsights';
 import PIIAuditLog from './pages/PIIAuditLog';
+import DeveloperDashboard from './pages/DeveloperDashboard';
 import RequestTrace from './pages/RequestTrace';
+import Notifications from './pages/Notifications';
 import type { ReactNode } from 'react';
 
 interface RouteConfig {
@@ -229,6 +231,24 @@ const routes: RouteConfig[] = [
     name: 'Settings - Caching Redirect',
     path: '/settings/caching',
     element: <Navigate to="/settings/general" replace />,
+    visible: false,
+  },
+  // Developer Intelligence
+  {
+    name: 'Notifications',
+    path: '/notifications',
+    element: <Notifications />,
+    visible: false,
+  },
+  {
+    name: 'Developer Dashboard',
+    path: '/developer',
+    element: <DeveloperDashboard />,
+  },
+  {
+    name: 'Developer Dashboard - Tab',
+    path: '/developer/:tab',
+    element: <DeveloperDashboard />,
     visible: false,
   },
   {

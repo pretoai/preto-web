@@ -1,15 +1,17 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { usePostHog } from 'posthog-js/react';
 import { Button } from '@/components/ui/button';
 import { Events } from '@/lib/analytics/events';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { ChevronDown, ChevronRight, Copy, Check, Loader2 } from 'lucide-react';
+import { ChevronDown, ChevronRight, Copy, Check, Loader2, Server, Terminal, Layers, CheckCircle2 } from 'lucide-react';
 import { toast } from '@/lib/toast';
 import { API_CONFIG } from '@/config/api';
 import OnboardingLayout from '@/components/auth/OnboardingLayout';
 import CodeBlock from '@/components/auth/CodeBlock';
-import { createApiKey } from '@/services/realApi';
+import { createApiKey, getDeveloperProfile } from '@/services/realApi';
+
+type OnboardingMode = 'app' | 'developer' | 'both';
 
 type Provider = 'openai' | 'anthropic' | 'nvidia' | 'gemini';
 
@@ -45,6 +47,7 @@ const BASE_PROXY_URL = API_CONFIG.proxyURL.replace(/\/openai$/, '');
 export default function OnboardingConnect() {
   const navigate = useNavigate();
   const ph = usePostHog();
+  const [onboardingMode, setOnboardingMode] = useState<OnboardingMode | null>(null);
   const [selectedProvider, setSelectedProvider] = useState<Provider>('openai');
   const [showKeyOptions, setShowKeyOptions] = useState(false);
   const [copiedUrl, setCopiedUrl] = useState(false);
@@ -53,6 +56,8 @@ export default function OnboardingConnect() {
   const [isLoadingKey, setIsLoadingKey] = useState(true);
   const [keyError, setKeyError] = useState<string | null>(null);
   const [isCreatingKey, setIsCreatingKey] = useState(false);
+  const [daemonConnected, setDaemonConnected] = useState(false);
+  const pollRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const provider = PROVIDERS.find(p => p.id === selectedProvider)!;
   const proxyUrl = `${BASE_PROXY_URL}/${selectedProvider}`;
@@ -258,9 +263,42 @@ const response = await client.chat.completions.create({
   };
 
   const handleContinue = () => {
+    if (onboardingMode === 'developer') {
+      sessionStorage.setItem('onboarding_mode', 'developer');
+      navigate('/dashboard');
+      return;
+    }
     sessionStorage.setItem('onboarding_provider', selectedProvider);
     navigate('/onboarding/verify');
   };
+
+  const handleModeSelect = (mode: OnboardingMode) => {
+    setOnboardingMode(mode);
+    sessionStorage.setItem('onboarding_mode', mode);
+
+    if (mode === 'developer' || mode === 'both') {
+      // Start polling for daemon first heartbeat
+      const poll = async () => {
+        try {
+          const profile = await getDeveloperProfile();
+          if (profile?.last_daemon_heartbeat_at) {
+            setDaemonConnected(true);
+            return;
+          }
+        } catch {
+          // ignore, keep polling
+        }
+        pollRef.current = setTimeout(poll, 5000);
+      };
+      poll();
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      if (pollRef.current) clearTimeout(pollRef.current);
+    };
+  }, []);
 
   const handleCopyUrl = async () => {
     try {
@@ -320,12 +358,130 @@ const response = await client.chat.completions.create({
         </>
       }
     >
-      {/* Heading */}
-      <h1 className="text-2xl font-bold text-gray-900 mb-4">
-        Connect your {provider.label} API
-      </h1>
+      {/* Mode Selector — shown first if not yet chosen */}
+      {onboardingMode === null && (
+        <div className="mb-8">
+          <h1 className="text-2xl font-bold text-gray-900 mb-2">How do you use AI?</h1>
+          <p className="text-sm text-muted-foreground mb-6">
+            Choose how you want to connect Preto to your workflow.
+          </p>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            {([
+              {
+                mode: 'developer',
+                icon: Terminal,
+                title: 'AI coding tools',
+                description: 'You use AI coding tools like Claude Code, Codex, or Aider. Install the preto daemon to track your usage.',
+              },
+              {
+                mode: 'app',
+                icon: Server,
+                title: 'AI-powered apps',
+                description: "You're building an app that calls LLM APIs (OpenAI, Anthropic, etc.). Route traffic through the Preto proxy.",
+              },
+              {
+                mode: 'both',
+                icon: Layers,
+                title: 'I do both',
+                description: 'You build AI apps and use AI coding tools. Set up both the proxy and the daemon.',
+              },
+            ] as const).map(({ mode, icon: Icon, title, description }) => (
+              <button
+                key={mode}
+                onClick={() => handleModeSelect(mode)}
+                tabIndex={0}
+                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleModeSelect(mode); } }}
+                className="flex flex-col items-start gap-3 rounded-xl border-2 border-gray-200 p-5 text-left cursor-pointer transition-colors duration-150 hover:border-brand-primary hover:bg-brand-primary/5 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
+              >
+                <Icon className="w-6 h-6 text-brand-primary" />
+                <div>
+                  <div className="font-semibold text-gray-900">{title}</div>
+                  <div className="text-sm text-gray-500 mt-1">{description}</div>
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
-      {/* Provider Selector */}
+      {/* Developer mode install instructions */}
+      {(onboardingMode === 'developer' || onboardingMode === 'both') && (
+        <div className="mb-6">
+          <div className="flex items-center gap-2 mb-4">
+            <button
+              onClick={() => setOnboardingMode(null)}
+              className="text-sm text-muted-foreground hover:text-gray-900"
+            >
+              ← Back
+            </button>
+          </div>
+          <h1 className="text-2xl font-bold text-gray-900 mb-2">Install the preto daemon</h1>
+          <p className="text-sm text-muted-foreground mb-6">
+            The daemon runs in the background, reads your AI coding tool logs, and sends usage
+            telemetry to Preto. No code changes needed.
+          </p>
+          <div className="space-y-4">
+            <div>
+              <h3 className="text-sm font-semibold text-gray-900 mb-2">1. Install</h3>
+              <CodeBlock code="pip install preto" language="bash" />
+            </div>
+            <div>
+              <h3 className="text-sm font-semibold text-gray-900 mb-2">
+                2. Initialise (connects your API key and imports history)
+              </h3>
+              <CodeBlock code="preto init" language="bash" />
+            </div>
+            <div>
+              <h3 className="text-sm font-semibold text-gray-900 mb-2">3. Start the daemon</h3>
+              <CodeBlock code="preto start" language="bash" />
+            </div>
+            <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 text-sm text-blue-800">
+              <strong>Cursor users:</strong> Connect via the Preto proxy instead — change your
+              Cursor base URL to <code className="font-mono">proxy.preto.ai</code> in settings.
+            </div>
+
+            {/* Daemon connection polling feedback */}
+            {daemonConnected ? (
+              <div className="flex items-center gap-2 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
+                <CheckCircle2 className="h-4 w-4 shrink-0" />
+                Daemon connected! Your first data is being processed.
+                <Button
+                  size="sm"
+                  className="ml-auto bg-brand-primary hover:bg-brand-primary-hover"
+                  onClick={() => navigate('/developer')}
+                >
+                  Go to Dashboard →
+                </Button>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2 rounded-lg border bg-muted/50 px-4 py-3 text-sm text-muted-foreground">
+                <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+                Waiting for first connection…
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Heading for app mode */}
+      {onboardingMode === 'app' && (
+        <>
+          <div className="flex items-center gap-2 mb-4">
+            <button
+              onClick={() => setOnboardingMode(null)}
+              className="text-sm text-muted-foreground hover:text-gray-900"
+            >
+              ← Back
+            </button>
+          </div>
+          <h1 className="text-2xl font-bold text-gray-900 mb-4">
+            Connect your {provider.label} API
+          </h1>
+        </>
+      )}
+
+      {/* Provider Selector — only shown in app mode */}
+      {onboardingMode === 'app' && (<>
       <div className="flex gap-2 mb-6">
         {PROVIDERS.map(p => (
           <button
@@ -535,6 +691,7 @@ const response = await client.chat.completions.create({
           </div>
         )}
       </div>
+      </>)}
     </OnboardingLayout>
   );
 }

@@ -1009,6 +1009,10 @@ export async function getRecentNotifications(limit: number = 5): Promise<any[]> 
   return http.get('/notifications/recent', { params: { limit } });
 }
 
+export async function getNotifications(limit: number = 50): Promise<any[]> {
+  return http.get('/notifications/recent', { params: { limit } });
+}
+
 export async function acknowledgeNotification(id: string): Promise<void> {
   return http.post(`/notifications/${id}/acknowledge`);
 }
@@ -1575,4 +1579,77 @@ export async function getRecommendationBreakdown(id: string | number, lookback_d
 
 export async function getRecommendationTracking(id: string | number): Promise<TrackingResponse> {
   return http.get(`/recommendations/${id}/tracking`);
+}
+
+// ---------------------------------------------------------------------------
+// === DEVELOPER INTELLIGENCE ===
+// ---------------------------------------------------------------------------
+
+import type {
+  DevDigestResponse,
+  DevOverviewResponse,
+  DevQuotaResponse,
+  DevRecommendationResponse,
+  DevSessionDetail,
+  DevSessionListItem,
+  DevToolBreakdown,
+  DeveloperProfileResponse,
+  DeveloperProfileUpdate,
+  ToolConfigRequest,
+} from '@/types/developer';
+
+export async function getDevOverview(): Promise<DevOverviewResponse> {
+  return http.get('/dev/overview');
+}
+
+export async function getDevSessions(params?: {
+  tool?: string;
+  days?: number;
+  page?: number;
+  page_size?: number;
+}): Promise<DevSessionListItem[]> {
+  return http.get('/dev/sessions', { params });
+}
+
+export async function getDevSessionDetail(sessionId: string): Promise<DevSessionDetail> {
+  return http.get(`/dev/sessions/${sessionId}`);
+}
+
+export async function getDevTools(): Promise<DevToolBreakdown[]> {
+  return http.get('/dev/tools');
+}
+
+export async function getDevRecommendations(status?: string): Promise<DevRecommendationResponse[]> {
+  return http.get('/dev/recommendations', { params: status ? { status } : undefined });
+}
+
+export async function dismissDevRecommendation(
+  id: number,
+  reason?: string,
+): Promise<void> {
+  return http.post(`/dev/recommendations/${id}/dismiss`, { reason });
+}
+
+export async function getDevDigest(): Promise<DevDigestResponse> {
+  return http.get('/dev/digest/latest');
+}
+
+export async function getDevQuota(): Promise<DevQuotaResponse> {
+  return http.get('/dev/quota');
+}
+
+export async function getDeveloperProfile(): Promise<DeveloperProfileResponse> {
+  return http.get('/dev/profile');
+}
+
+export async function updateDeveloperProfile(
+  updates: DeveloperProfileUpdate,
+): Promise<DeveloperProfileResponse> {
+  return http.put('/dev/profile', updates);
+}
+
+export async function updateDeveloperTools(
+  config: ToolConfigRequest,
+): Promise<DeveloperProfileResponse> {
+  return http.post('/dev/profile/tools', config);
 }

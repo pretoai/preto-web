@@ -12,6 +12,7 @@ import {
   LogOut,
   User,
   ChevronUp,
+  ChevronDown,
   Building2,
   Check,
   Telescope,
@@ -20,6 +21,7 @@ import {
   ArrowUpRight,
   Zap,
   Shield,
+  Terminal,
 } from 'lucide-react';
 import { getRecommendationsSummary, getBillingInfo } from '@/services/api';
 import { Button } from '@/components/ui/button';
@@ -38,9 +40,16 @@ import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import WorkspaceSwitcher from '@/components/common/WorkspaceSwitcher';
 import { NotificationBell } from '@/components/NotificationBell';
 import { useNotifications } from '@/hooks/useNotifications';
+import { useDeveloperProfile } from '@/hooks/useDeveloper';
 
 interface AppLayoutProps {
   children: ReactNode;
@@ -59,7 +68,7 @@ interface NavGroup {
   items: NavItem[];
 }
 
-const navGroups: NavGroup[] = [
+const baseNavGroups: NavGroup[] = [
   {
     label: 'CORE',
     items: [
@@ -78,6 +87,13 @@ const navGroups: NavGroup[] = [
   },
 ];
 
+const developerNavGroup: NavGroup = {
+  label: 'DEVELOPER',
+  items: [
+    { name: 'Dev Dashboard', href: '/developer', icon: Terminal },
+  ],
+};
+
 const bottomNavGroups: NavGroup[] = [
   {
     label: 'ACCOUNT',
@@ -94,6 +110,7 @@ function Sidebar({ collapsed, onToggleCollapse }: { collapsed: boolean; onToggle
   const navigate = useNavigate();
   const [userPopoverOpen, setUserPopoverOpen] = useState(false);
   const { unreadCount } = useNotifications();
+  const { update: updateDeveloperProfile } = useDeveloperProfile();
   const [activeRecommendationsCount, setActiveRecommendationsCount] = useState(0);
   const [billingInfo, setBillingInfo] = useState({
     plan: 'Free Plan',
@@ -148,6 +165,13 @@ function Sidebar({ collapsed, onToggleCollapse }: { collapsed: boolean; onToggle
     const username = email.split('@')[0];
     return username.charAt(0).toUpperCase() + username.slice(1);
   };
+
+  // Build nav groups — add DEVELOPER group for developer/both onboarding modes
+  const onboardingMode = sessionStorage.getItem('onboarding_mode') || (profile as any)?.onboarding_mode;
+  const showDeveloperNav = onboardingMode === 'developer' || onboardingMode === 'both';
+  const navGroups: NavGroup[] = showDeveloperNav
+    ? [...baseNavGroups, developerNavGroup]
+    : baseNavGroups;
 
   // Calculate usage data from billing info
   const usage = {
@@ -403,6 +427,59 @@ function Sidebar({ collapsed, onToggleCollapse }: { collapsed: boolean; onToggle
           </div>
         </div>
       )}
+
+      {/* Mode Switcher */}
+      <div className="px-3 pb-1">
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="w-full justify-start gap-2 text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent"
+              aria-label="Switch dashboard mode"
+            >
+              <Terminal className="h-4 w-4 shrink-0" />
+              {!collapsed && (
+                <>
+                  <span className="text-xs">
+                    Mode: {onboardingMode === 'developer' ? 'Developer' : onboardingMode === 'both' ? 'Both' : 'Production'}
+                  </span>
+                  <ChevronDown className="h-3 w-3 ml-auto" />
+                </>
+              )}
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent side="right" align="end">
+            <DropdownMenuItem
+              onClick={async () => {
+                await updateDeveloperProfile({ onboarding_mode: 'developer' });
+                sessionStorage.setItem('onboarding_mode', 'developer');
+                window.location.reload();
+              }}
+            >
+              Developer
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={async () => {
+                await updateDeveloperProfile({ onboarding_mode: 'app' });
+                sessionStorage.setItem('onboarding_mode', 'app');
+                window.location.reload();
+              }}
+            >
+              Production
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={async () => {
+                await updateDeveloperProfile({ onboarding_mode: 'both' });
+                sessionStorage.setItem('onboarding_mode', 'both');
+                window.location.reload();
+              }}
+            >
+              Both
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
 
       {/* User Section at Bottom */}
       <div className={`p-3 border-t border-sidebar-border ${collapsed ? 'flex flex-col items-center gap-2' : ''}`}>

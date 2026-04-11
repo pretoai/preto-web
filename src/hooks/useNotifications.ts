@@ -8,7 +8,9 @@ import {
 
 export interface Notification {
   id: string;
-  type: 'alert' | 'recommendation' | 'error' | 'info';
+  type: 'alert' | 'recommendation' | 'error' | 'info' | string;
+  severity?: 'critical' | 'warning' | 'info' | 'positive' | string;
+  title: string;
   message: string;
   timestamp: string;
   is_read: boolean;
@@ -37,6 +39,8 @@ export function useNotifications() {
         (data || []).map((n: any) => ({
           id: String(n.id),
           type: n.type || 'info',
+          severity: n.severity,
+          title: n.title || n.message || '',
           message: n.message || n.title || '',
           timestamp: n.created_at || n.timestamp || new Date().toISOString(),
           is_read: n.is_read ?? n.acknowledged ?? false,

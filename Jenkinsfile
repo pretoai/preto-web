@@ -1,11 +1,36 @@
 pipeline {
   agent any
 
+  parameters {
+    choice(
+      name: 'ENV',
+      choices: ['production', 'development'],
+      description: 'Target environment'
+    )
+    string(
+      name: 'API_DOMAIN',
+      defaultValue: 'api.preto.ai',
+      description: 'API domain for VITE_API_URL (e.g. api.preto.ai or dev-api.preto.ai)'
+    )
+    string(
+      name: 'S3_BUCKET_OVERRIDE',
+      defaultValue: '',
+      description: 'Override S3 bucket (leave blank to auto-select from ENV)'
+    )
+    string(
+      name: 'CF_SSM_KEY_OVERRIDE',
+      defaultValue: '',
+      description: 'Override SSM key for CloudFront distribution ID (leave blank to auto-select)'
+    )
+  }
+
   environment {
-    AWS_REGION   = 'us-east-1'
-    S3_BUCKET    = "preto-web-prod-943418192494"
-    IMAGE_TAG    = "${BUILD_NUMBER}"
-    SERVICE_NAME = 'preto-web'
+    AWS_REGION    = 'us-east-1'
+    // Resolve bucket: explicit override → env-based default
+    S3_BUCKET     = "${params.S3_BUCKET_OVERRIDE ?: (params.ENV == 'development' ? 'preto-web-dev-943418192494' : 'preto-web-prod-943418192494')}"
+    CF_SSM_KEY    = "${params.CF_SSM_KEY_OVERRIDE ?: (params.ENV == 'development' ? '/preto/development/CF_DIST_ID' : '/preto/production/CF_DIST_ID')}"
+    IMAGE_TAG     = "${BUILD_NUMBER}"
+    SERVICE_NAME  = "preto-web-${params.ENV}"
     SLACK_CHANNEL = '#jenkins-build'
   }
 
@@ -56,7 +81,7 @@ pipeline {
     stage('Build') {
 
       environment {
-        VITE_API_URL       = 'https://api.preto.ai/api/v1'
+        VITE_API_URL       = "https://${params.API_DOMAIN}/api/v1"
         VITE_USE_MOCK_DATA = 'false'
       }
       steps {
@@ -92,16 +117,16 @@ pipeline {
 
       steps {
         sh '''
-          # Read distribution ID from SSM (set once via: make secrets-init)
+          # Read distribution ID from SSM — key is env-aware (set via: make secrets-init)
           CF_DIST_ID=$(aws ssm get-parameter \
-            --name /preto/production/CF_DIST_ID \
+            --name $CF_SSM_KEY \
             --query Parameter.Value \
             --output text \
             --region $AWS_REGION 2>/dev/null || echo "")
 
           if [ -z "$CF_DIST_ID" ]; then
-            echo "WARNING: /preto/production/CF_DIST_ID not set in SSM — skipping invalidation"
-            echo "Run: aws ssm put-parameter --name /preto/production/CF_DIST_ID --value <distribution-id> --type String"
+            echo "WARNING: $CF_SSM_KEY not set in SSM — skipping invalidation"
+            echo "Run: aws ssm put-parameter --name $CF_SSM_KEY --value <distribution-id> --type String"
           else
             aws cloudfront create-invalidation \
               --distribution-id $CF_DIST_ID \
