@@ -349,10 +349,10 @@ const response = await client.chat.completions.create({
       step={1}
       footer={
         <>
-          <Button variant="ghost" onClick={handleSkip}>
+          <Button variant="ghost" onClick={handleSkip} className="text-gray-400 hover:text-white">
             Skip for now
           </Button>
-          <Button onClick={handleContinue} className="bg-brand-primary hover:bg-brand-primary-hover">
+          <Button onClick={handleContinue} className="bg-brand-primary hover:bg-brand-primary-hover text-[#0A0A0A] font-semibold">
             Next: Verify Connection →
           </Button>
         </>
@@ -361,8 +361,8 @@ const response = await client.chat.completions.create({
       {/* Mode Selector — shown first if not yet chosen */}
       {onboardingMode === null && (
         <div className="mb-8">
-          <h1 className="text-2xl font-bold text-gray-900 mb-2">How do you use AI?</h1>
-          <p className="text-sm text-muted-foreground mb-6">
+          <h1 className="text-2xl font-bold text-white mb-2">How do you use AI?</h1>
+          <p className="text-sm text-gray-400 mb-6">
             Choose how you want to connect Preto to your workflow.
           </p>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -391,11 +391,11 @@ const response = await client.chat.completions.create({
                 onClick={() => handleModeSelect(mode)}
                 tabIndex={0}
                 onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleModeSelect(mode); } }}
-                className="flex flex-col items-start gap-3 rounded-xl border-2 border-gray-200 p-5 text-left cursor-pointer transition-colors duration-150 hover:border-brand-primary hover:bg-brand-primary/5 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
+                className="flex flex-col items-start gap-3 rounded-xl border border-[#2a2a2a] bg-[#1a1a1a] p-5 text-left cursor-pointer transition-colors duration-150 hover:border-brand-primary hover:bg-brand-primary/5 focus:outline-none focus:ring-2 focus:ring-brand-primary focus:ring-offset-2 focus:ring-offset-[#111111]"
               >
                 <Icon className="w-6 h-6 text-brand-primary" />
                 <div>
-                  <div className="font-semibold text-gray-900">{title}</div>
+                  <div className="font-semibold text-white">{title}</div>
                   <div className="text-sm text-gray-500 mt-1">{description}</div>
                 </div>
               </button>
@@ -410,51 +410,100 @@ const response = await client.chat.completions.create({
           <div className="flex items-center gap-2 mb-4">
             <button
               onClick={() => setOnboardingMode(null)}
-              className="text-sm text-muted-foreground hover:text-gray-900"
+              className="text-sm text-gray-500 hover:text-white transition-colors"
             >
               ← Back
             </button>
           </div>
-          <h1 className="text-2xl font-bold text-gray-900 mb-2">Install the preto daemon</h1>
-          <p className="text-sm text-muted-foreground mb-6">
+          <h1 className="text-2xl font-bold text-white mb-2">Install the preto daemon</h1>
+          <p className="text-sm text-gray-400 mb-6">
             The daemon runs in the background, reads your AI coding tool logs, and sends usage
             telemetry to Preto. No code changes needed.
           </p>
           <div className="space-y-4">
             <div>
-              <h3 className="text-sm font-semibold text-gray-900 mb-2">1. Install</h3>
+              <h3 className="text-sm font-semibold text-gray-300 mb-2">1. Install</h3>
               <CodeBlock code="pip install preto" language="bash" />
             </div>
             <div>
-              <h3 className="text-sm font-semibold text-gray-900 mb-2">
+              <h3 className="text-sm font-semibold text-gray-300 mb-2">
                 2. Initialise (connects your API key and imports history)
               </h3>
               <CodeBlock code="preto init" language="bash" />
+
+              {/* API key display — shown inline so users can paste when preto init prompts */}
+              <div className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-4">
+                <p className="text-xs font-medium text-amber-400 mb-2">
+                  When prompted, paste your Preto API key:
+                </p>
+                {isLoadingKey ? (
+                  <div className="flex items-center gap-2 text-sm text-amber-500">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
+                    Loading your API key…
+                  </div>
+                ) : keyError ? (
+                  <div className="space-y-2">
+                    <p className="text-sm text-red-400">{keyError}</p>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="border-amber-500/40 text-amber-400 hover:bg-amber-500/10"
+                      onClick={handleCreateNewKey}
+                      disabled={isCreatingKey}
+                    >
+                      {isCreatingKey ? (
+                        <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />Creating…</>
+                      ) : (
+                        'Retry'
+                      )}
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <code className="flex-1 truncate rounded bg-[#1a1a1a] px-3 py-1.5 text-sm font-mono text-gray-100 border border-[#2a2a2a] select-all">
+                      {pretoApiKey ?? '—'}
+                    </code>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="shrink-0 border-amber-500/40 text-amber-400 hover:bg-amber-500/10"
+                      onClick={handleCopyKey}
+                      disabled={!pretoApiKey}
+                    >
+                      {copiedKey ? (
+                        <><Check className="mr-1.5 h-3.5 w-3.5" />Copied!</>
+                      ) : (
+                        <><Copy className="mr-1.5 h-3.5 w-3.5" />Copy</>
+                      )}
+                    </Button>
+                  </div>
+                )}
+              </div>
             </div>
             <div>
-              <h3 className="text-sm font-semibold text-gray-900 mb-2">3. Start the daemon</h3>
+              <h3 className="text-sm font-semibold text-gray-300 mb-2">3. Start the daemon</h3>
               <CodeBlock code="preto start" language="bash" />
             </div>
-            <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 text-sm text-blue-800">
+            <div className="bg-[#0d1f2d] border border-blue-500/20 rounded-lg p-4 text-sm text-blue-300">
               <strong>Cursor users:</strong> Connect via the Preto proxy instead — change your
-              Cursor base URL to <code className="font-mono">proxy.preto.ai</code> in settings.
+              Cursor base URL to <code className="font-mono text-blue-200">proxy.preto.ai</code> in settings.
             </div>
 
             {/* Daemon connection polling feedback */}
             {daemonConnected ? (
-              <div className="flex items-center gap-2 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
+              <div className="flex items-center gap-2 rounded-lg border border-brand-primary/30 bg-brand-primary/10 px-4 py-3 text-sm text-brand-primary">
                 <CheckCircle2 className="h-4 w-4 shrink-0" />
                 Daemon connected! Your first data is being processed.
                 <Button
                   size="sm"
-                  className="ml-auto bg-brand-primary hover:bg-brand-primary-hover"
+                  className="ml-auto bg-brand-primary hover:bg-brand-primary-hover text-[#0A0A0A] font-semibold"
                   onClick={() => navigate('/developer')}
                 >
                   Go to Dashboard →
                 </Button>
               </div>
             ) : (
-              <div className="flex items-center gap-2 rounded-lg border bg-muted/50 px-4 py-3 text-sm text-muted-foreground">
+              <div className="flex items-center gap-2 rounded-lg border border-[#2a2a2a] bg-[#1a1a1a] px-4 py-3 text-sm text-gray-500">
                 <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
                 Waiting for first connection…
               </div>
@@ -469,12 +518,12 @@ const response = await client.chat.completions.create({
           <div className="flex items-center gap-2 mb-4">
             <button
               onClick={() => setOnboardingMode(null)}
-              className="text-sm text-muted-foreground hover:text-gray-900"
+              className="text-sm text-gray-500 hover:text-white transition-colors"
             >
               ← Back
             </button>
           </div>
-          <h1 className="text-2xl font-bold text-gray-900 mb-4">
+          <h1 className="text-2xl font-bold text-white mb-4">
             Connect your {provider.label} API
           </h1>
         </>
@@ -489,8 +538,8 @@ const response = await client.chat.completions.create({
             onClick={() => setSelectedProvider(p.id)}
             className={`px-4 py-2 rounded-lg text-sm font-medium border transition-colors ${
               selectedProvider === p.id
-                ? 'bg-brand-primary text-white border-brand-primary'
-                : 'bg-white text-gray-600 border-gray-200 hover:border-gray-400'
+                ? 'bg-brand-primary text-[#0A0A0A] border-brand-primary font-semibold'
+                : 'bg-[#1a1a1a] text-gray-400 border-[#2a2a2a] hover:border-gray-500 hover:text-gray-200'
             }`}
           >
             {p.label}
@@ -500,22 +549,22 @@ const response = await client.chat.completions.create({
 
       {/* How It Works Info Box — Prominent callout */}
       <div className="bg-brand-primary/5 border border-brand-primary/20 rounded-xl p-5 mb-6">
-        <p className="text-sm text-gray-700 mb-3">
+        <p className="text-sm text-gray-300 mb-3">
           Preto sits between your app and {provider.label} as a transparent proxy.
           We log every request, calculate costs, and find savings.
-          <span className="font-semibold"> Zero code logic changes needed.</span>
+          <span className="font-semibold text-white"> Zero code logic changes needed.</span>
         </p>
         <div className="flex items-center gap-6 text-xs text-gray-500">
-          <span className="font-mono bg-white/60 px-2 py-1 rounded">
+          <span className="font-mono bg-[#1a1a1a] px-2 py-1 rounded border border-[#2a2a2a]">
             Your app → Preto proxy → {provider.label} → response back through Preto
           </span>
-          <span className="text-gray-400 whitespace-nowrap">Latency: &lt;50ms</span>
+          <span className="text-gray-600 whitespace-nowrap">Latency: &lt;50ms</span>
         </div>
       </div>
 
       {/* Section 1: Proxy URL */}
       <div className="mb-6">
-        <h3 className="text-base font-semibold text-gray-900 mb-3">
+        <h3 className="text-base font-semibold text-gray-200 mb-3">
           1. Replace your base URL
         </h3>
         <div className="bg-gray-900 p-4 rounded-lg relative">
@@ -556,7 +605,7 @@ const response = await client.chat.completions.create({
 
       {/* Section 2: API Key */}
       <div className="mb-6">
-        <h3 className="text-base font-semibold text-gray-900 mb-3">
+        <h3 className="text-base font-semibold text-gray-200 mb-3">
           2. Your Preto API key
         </h3>
         <div className="bg-gray-900 p-4 rounded-lg relative">
@@ -627,7 +676,7 @@ const response = await client.chat.completions.create({
 
       {/* Section 3: Code Example */}
       <div className="mb-6">
-        <h3 className="text-base font-semibold text-gray-900 mb-3">
+        <h3 className="text-base font-semibold text-gray-200 mb-3">
           3. Integration example
         </h3>
         <Tabs defaultValue="python" className="w-full">
@@ -649,10 +698,10 @@ const response = await client.chat.completions.create({
       </div>
 
       {/* Collapsible: Provider Key Options */}
-      <div className="border-t pt-4">
+      <div className="border-t border-[#2a2a2a] pt-4">
         <button
           onClick={() => setShowKeyOptions(!showKeyOptions)}
-          className="flex items-center space-x-2 text-sm font-medium text-gray-600 hover:text-gray-900 transition-colors"
+          className="flex items-center space-x-2 text-sm font-medium text-gray-500 hover:text-gray-200 transition-colors"
         >
           {showKeyOptions ? (
             <ChevronDown className="w-4 h-4" />
@@ -663,11 +712,11 @@ const response = await client.chat.completions.create({
         </button>
 
         {showKeyOptions && (
-          <div className="mt-3 pl-6 space-y-4 text-sm text-gray-600">
+          <div className="mt-3 pl-6 space-y-4 text-sm text-gray-400">
             <div>
               <div className="flex items-center space-x-2 mb-1">
-                <span className="font-semibold text-gray-900">Pass-through (recommended)</span>
-                <span className="px-2 py-0.5 bg-green-100 text-green-700 text-xs rounded-full">
+                <span className="font-semibold text-gray-200">Pass-through (recommended)</span>
+                <span className="px-2 py-0.5 bg-brand-primary/20 text-brand-primary text-xs rounded-full">
                   Recommended
                 </span>
               </div>
@@ -678,7 +727,7 @@ const response = await client.chat.completions.create({
               </p>
             </div>
             <div>
-              <div className="font-semibold text-gray-900 mb-1">Store in Preto</div>
+              <div className="font-semibold text-gray-200 mb-1">Store in Preto</div>
               <p className="mb-2">
                 Save your {provider.label} key in Settings → API Keys. Simpler code
                 (no auth header needed) but your key is stored

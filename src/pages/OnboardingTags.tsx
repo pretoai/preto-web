@@ -106,7 +106,7 @@ export default function OnboardingTags() {
 
   if (showCelebration) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+      <div className="min-h-screen bg-[#0A0A0A] flex items-center justify-center">
         <motion.div
           className="text-center"
           initial={{ scale: 0.8, opacity: 0 }}
@@ -114,15 +114,15 @@ export default function OnboardingTags() {
           transition={{ type: 'spring', stiffness: 200, damping: 15 }}
         >
           <motion.div
-            className="w-20 h-20 rounded-full bg-green-100 flex items-center justify-center mx-auto mb-6"
+            className="w-20 h-20 rounded-full bg-brand-primary/20 border border-brand-primary/30 flex items-center justify-center mx-auto mb-6"
             initial={{ scale: 0 }}
             animate={{ scale: 1 }}
             transition={{ delay: 0.2, type: 'spring', stiffness: 300 }}
           >
-            <Sparkles className="w-10 h-10 text-green-600" />
+            <Sparkles className="w-10 h-10 text-brand-primary" />
           </motion.div>
           <motion.h2
-            className="text-2xl font-bold text-gray-900 mb-2"
+            className="text-2xl font-bold text-white mb-2"
             initial={{ y: 20, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             transition={{ delay: 0.4 }}
@@ -147,20 +147,20 @@ export default function OnboardingTags() {
       step={3}
       footer={
         <>
-          <Button variant="ghost" onClick={handleBack}>
+          <Button variant="ghost" onClick={handleBack} className="text-gray-400 hover:text-white">
             ← Back
           </Button>
           <div className="flex items-center space-x-3">
             <Button
               variant="ghost"
               onClick={handleComplete}
-              className="text-gray-500"
+              className="text-gray-500 hover:text-gray-300"
             >
               Skip — I'll add tags later
             </Button>
             <Button
               onClick={handleComplete}
-              className="bg-brand-primary hover:bg-brand-primary-hover h-11 px-6 text-base"
+              className="bg-brand-primary hover:bg-brand-primary-hover text-[#0A0A0A] font-semibold h-11 px-6 text-base"
             >
               Go to Dashboard →
             </Button>
@@ -169,39 +169,39 @@ export default function OnboardingTags() {
       }
     >
       {/* Heading */}
-      <h1 className="text-2xl font-bold text-gray-900 mb-2">
+      <h1 className="text-2xl font-bold text-white mb-2">
         Tag your requests{' '}
-        <span className="font-normal text-gray-400">(optional)</span>
+        <span className="font-normal text-gray-600">(optional)</span>
       </h1>
-      <p className="text-sm text-gray-500 mb-6">
+      <p className="text-sm text-gray-400 mb-6">
         Add custom headers to see cost breakdowns by feature, user, and environment.
       </p>
 
       {/* Tag Cards */}
       <div className="space-y-3 mb-6">
         {/* X-Preto-Feature — Recommended */}
-        <div className="border-2 border-brand-primary/30 bg-brand-primary/[0.02] rounded-lg p-5 relative">
+        <div className="border border-brand-primary/30 bg-brand-primary/5 rounded-lg p-5 relative">
           <div className="absolute -top-2.5 right-4">
-            <span className="px-2 py-0.5 bg-brand-primary text-white text-xs font-medium rounded-full">
+            <span className="px-2 py-0.5 bg-brand-primary text-[#0A0A0A] text-xs font-semibold rounded-full">
               Recommended
             </span>
           </div>
           <div className="flex items-start space-x-3 mb-3">
             <Tag className="w-6 h-6 text-brand-primary flex-shrink-0 mt-0.5" />
             <div className="flex-1">
-              <h3 className="font-mono text-sm font-semibold text-gray-900 mb-1">
+              <h3 className="font-mono text-sm font-semibold text-gray-200 mb-1">
                 X-Preto-Feature
               </h3>
-              <p className="text-sm text-gray-600 mb-2">
+              <p className="text-sm text-gray-400 mb-2">
                 Tag which product feature triggered this API call.
               </p>
               <Input
                 value={featureValue}
                 onChange={(e) => setFeatureValue(e.target.value)}
                 placeholder="e.g., chat, summarize, code-gen"
-                className="h-8 text-sm font-mono bg-white max-w-[280px]"
+                className="h-8 text-sm font-mono bg-[#1a1a1a] border-[#2a2a2a] text-gray-200 placeholder:text-gray-600 max-w-[280px]"
               />
-              <p className="text-xs font-medium text-green-600 mt-2">
+              <p className="text-xs font-medium text-brand-primary mt-2">
                 ✓ Unlocks: Cost by Feature breakdown
               </p>
             </div>
@@ -209,23 +209,23 @@ export default function OnboardingTags() {
         </div>
 
         {/* X-Preto-User-Id */}
-        <div className="border border-gray-200 rounded-lg p-5">
+        <div className="border border-[#2a2a2a] bg-[#1a1a1a] rounded-lg p-5">
           <div className="flex items-start space-x-3 mb-3">
             <User className="w-6 h-6 text-brand-primary flex-shrink-0 mt-0.5" />
             <div className="flex-1">
-              <h3 className="font-mono text-sm font-semibold text-gray-900 mb-1">
+              <h3 className="font-mono text-sm font-semibold text-gray-200 mb-1">
                 X-Preto-User-Id
               </h3>
-              <p className="text-sm text-gray-600 mb-2">
+              <p className="text-sm text-gray-400 mb-2">
                 Tag which of YOUR end-users triggered this call.
               </p>
               <Input
                 value={userIdValue}
                 onChange={(e) => setUserIdValue(e.target.value)}
                 placeholder="e.g., user_123, cust_abc"
-                className="h-8 text-sm font-mono bg-white max-w-[280px]"
+                className="h-8 text-sm font-mono bg-[#0A0A0A] border-[#2a2a2a] text-gray-200 placeholder:text-gray-600 max-w-[280px]"
               />
-              <p className="text-xs font-medium text-green-600 mt-2">
+              <p className="text-xs font-medium text-brand-primary mt-2">
                 ✓ Unlocks: Cost per User breakdown
               </p>
             </div>
@@ -233,23 +233,23 @@ export default function OnboardingTags() {
         </div>
 
         {/* X-Preto-Environment */}
-        <div className="border border-gray-200 rounded-lg p-5">
+        <div className="border border-[#2a2a2a] bg-[#1a1a1a] rounded-lg p-5">
           <div className="flex items-start space-x-3 mb-3">
             <Globe className="w-6 h-6 text-brand-primary flex-shrink-0 mt-0.5" />
             <div className="flex-1">
-              <h3 className="font-mono text-sm font-semibold text-gray-900 mb-1">
+              <h3 className="font-mono text-sm font-semibold text-gray-200 mb-1">
                 X-Preto-Environment
               </h3>
-              <p className="text-sm text-gray-600 mb-2">
+              <p className="text-sm text-gray-400 mb-2">
                 Tag the deployment environment. Helps filter out dev/test noise.
               </p>
               <Input
                 value={envValue}
                 onChange={(e) => setEnvValue(e.target.value)}
                 placeholder="e.g., production, staging"
-                className="h-8 text-sm font-mono bg-white max-w-[280px]"
+                className="h-8 text-sm font-mono bg-[#0A0A0A] border-[#2a2a2a] text-gray-200 placeholder:text-gray-600 max-w-[280px]"
               />
-              <p className="text-xs font-medium text-green-600 mt-2">
+              <p className="text-xs font-medium text-brand-primary mt-2">
                 ✓ Unlocks: Environment filter across all views
               </p>
             </div>
@@ -259,10 +259,10 @@ export default function OnboardingTags() {
 
       {/* Code Example — Updates live */}
       <div>
-        <p className="text-sm text-gray-700 font-medium mb-1">
+        <p className="text-sm text-gray-300 font-medium mb-1">
           Here's what it looks like in code:
         </p>
-        <p className="text-xs text-gray-400 mb-3">
+        <p className="text-xs text-gray-600 mb-3">
           Edit the values above and watch the code update in real-time.
         </p>
         <Tabs defaultValue="python" className="w-full">
@@ -281,7 +281,7 @@ export default function OnboardingTags() {
             <CodeBlock code={curlCode} language="bash" />
           </TabsContent>
         </Tabs>
-        <p className="text-xs text-gray-400 italic mt-2">
+        <p className="text-xs text-gray-600 italic mt-2">
           All headers are optional. Add them gradually — you can start with just X-Preto-Feature
           and add others later.
         </p>
